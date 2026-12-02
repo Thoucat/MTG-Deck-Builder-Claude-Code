@@ -13,8 +13,8 @@ await open('Hearthhull'); await p.waitForTimeout(200); await click('[data-act=ta
 const s0 = await state('Hearthhull');
 ok('no undo button before any change', !(await p.$('.deck-head [data-act=undo]')));
 // 1 swap -> undo via header button
-const sw = await p.evaluate(()=>{ const r=document.querySelector('.swap:not(.cutonly)'); return r.querySelector('.side.in .nm .cardlink').innerText+' / '+r.querySelector('.side.out .nm .cardlink').innerText; });
-await click('.swap:not(.cutonly) [data-act=swap]'); await p.waitForTimeout(200);
+const sw = await p.evaluate(()=>{ const r=[...document.querySelectorAll('section.swaps .swap2')].find(x=>x.querySelector('[data-act=swap]')); return r.querySelector('.s-in .s-nm .cardlink').innerText+' / '+r.querySelector('.s-out .s-nm .cardlink').innerText; });
+await click('section.swaps .swap2 [data-act=swap]'); await p.waitForTimeout(200);
 const toastTxt = await p.evaluate(()=>document.querySelector('#toast').innerText); const hasToastUndo = !!(await p.$('#toast [data-act=undo]'));
 const btn = await p.evaluate(()=>document.querySelector('.deck-head [data-act=undo]')?.getAttribute('title'));
 ok('swap shows Undo in the toast', hasToastUndo, toastTxt); ok('header has an Undo button naming the swap', !!btn, btn);
@@ -25,7 +25,7 @@ await click('[data-act=swap-plan]'); await p.waitForTimeout(250); const n1 = awa
 await click('#toast [data-act=undo]'); await p.waitForTimeout(250);
 ok('swap all undone in one step from the toast', (await state('Hearthhull'))===s0, n1);
 // 3 dismiss + push-back-free actions, then Ctrl+Z twice
-await click('.swap [data-act=dismiss]'); await p.waitForTimeout(150);
+await click('section.swaps .swap2 [data-act=dismiss]'); await p.waitForTimeout(150);
 await click('[data-act=tab][data-t="curve"]'); await p.waitForTimeout(150); await click('[data-act=cprof]:not(.on)'); await p.waitForTimeout(150);
 const lab2 = await p.evaluate(()=>document.querySelector('.deck-head [data-act=undo]')?.getAttribute('title'));
 await p.click('body'); await p.keyboard.press('Control+z'); await p.waitForTimeout(150); await p.keyboard.press('Control+z'); await p.waitForTimeout(150);
@@ -33,7 +33,7 @@ ok('Ctrl+Z undoes curve profile, then the dismiss', (await state('Hearthhull'))=
 // 4 list edit then undo
 await click('[data-act=tab][data-t="list"]'); await p.waitForTimeout(150);
 const txt = await p.evaluate(()=>document.querySelector('#deck-text').value);
-await p.evaluate(()=>{ const e=document.querySelector('details.editbox'); if (e) e.open=true; }); await p.fill('#deck-text', txt.replace(/^1 Zuran Orb\n/m,'')); await click('[data-act=list-save]'); await p.waitForTimeout(200);
+await p.evaluate(()=>{ const e=document.querySelector('details.editbox'); window.__lab.S.editOpen=true; if (e) e.open=true; }); await p.fill('#deck-text', txt.replace(/^1 Zuran Orb\n/m,'')); await click('[data-act=list-save]'); await p.waitForTimeout(200);
 await click('.deck-head [data-act=undo]'); await p.waitForTimeout(200);
 ok('hand edit of the list undone', (await state('Hearthhull'))===s0);
 // 5 replacement dropdown
@@ -43,7 +43,7 @@ const lab3 = await p.evaluate(()=>document.querySelector('.deck-head [data-act=u
 await click('.deck-head [data-act=undo]'); await p.waitForTimeout(200);
 ok('changing the card to replace is undoable', (await state('Hearthhull'))===s0, lab3);
 // 6 history survives a reload
-await click('.swap:not(.cutonly) [data-act=swap]'); await p.waitForTimeout(900);
+await click('section.swaps .swap2 [data-act=swap]'); await p.waitForTimeout(900);
 const saved = await p.evaluate(()=>window.__saved); const merged = {...docs}; for (const [k,v] of Object.entries(saved)) merged[k]=v;
 await p.close(); p = await mk(merged);
 await open('Hearthhull'); await p.waitForTimeout(200);

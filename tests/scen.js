@@ -18,16 +18,16 @@ async function settle(){ await p.waitForTimeout(250); }
 await openDeck('Giada'); await settle();
 const before = await listText();
 await click('[data-act=tab][data-t="sugg"]'); await settle();
-const sw = await p.evaluate(()=>{ const r=document.querySelector('.swap:not(.cutonly)'); return {add:r.querySelector('.side.in .nm .cardlink').innerText, cut:r.querySelector('.side.out .nm .cardlink')?.innerText}; });
+const sw = await p.evaluate(()=>{ const r=document.querySelector('section.swaps .swap2'); return {add:r.querySelector('.s-in .s-nm .cardlink').innerText, cut:r.querySelector('.s-out .s-nm .cardlink')?.innerText}; });
 const t1 = await trackerRow(sw.add); await openDeck('Giada'); await settle(); await click('[data-act=tab][data-t="sugg"]'); await settle();
-await click('.swap:not(.cutonly) [data-act=swap]'); await settle();
+await click('section.swaps .swap2 [data-act=swap]'); await settle();
 const t2 = await trackerRow(sw.add); const tc = await trackerRow(sw.cut);
 await openDeck('Giada'); await settle(); const mid = await listText();
 ok('swap changes the list', mid.includes(sw.add) && !new RegExp('^1 '+sw.cut.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'$','m').test(mid), `${sw.add} in, ${sw.cut} out`);
 ok('tracker follows the swap', t1!==t2, `before: ${t1} | after: ${t2} | cut card: ${tc}`);
-await click('[data-act=tab][data-t="sugg"]'); await settle(); await p.evaluate(()=>{ const d=document.querySelector('details.fbox'); d.open=true; }); await p.selectOption('#f-show','all'); await settle();
+await click('[data-act=tab][data-t="sugg"]'); await settle(); await click('[data-act=hist-tog]'); await settle();
 await p.evaluate(a=>{ const it=[...document.querySelectorAll('.sugg-item')].find(x=>x.querySelector('.name')?.innerText.includes(a)); it.querySelector('[data-act=reopen]').click(); }, sw.add); await settle();
-await p.selectOption('#f-show','open'); await settle();
+await click('[data-act=hist-tog]'); await settle();
 const after = await listText();
 ok('undo restores the exact list', after===before);
 await click('[data-act=tab][data-t="list"]'); await settle();
@@ -44,16 +44,16 @@ ok('following the plan doesn’t mark analysis stale', staleBefore || !staleAfte
 
 // 3. Editing the list by hand: removing a card a plan cuts drops that cut
 await openDeck('Ghalta'); await settle(); await click('[data-act=tab][data-t="sugg"]'); await settle();
-const cutName = await p.evaluate(()=>document.querySelector('.swap:not(.cutonly) .side.out .nm .cardlink')?.innerText);
-if (cutName){ const txt = await listText(); await p.evaluate(()=>{ const e=document.querySelector('details.editbox'); if (e) e.open=true; }); await p.fill('#deck-text', txt.split('\n').filter(l=>!l.endsWith(' '+cutName)).join('\n')); await click('[data-act=list-save]'); await settle();
+const cutName = await p.evaluate(()=>document.querySelector('section.swaps .swap2 .s-out .s-nm .cardlink')?.innerText);
+if (cutName){ const txt = await listText(); await p.evaluate(()=>{ const e=document.querySelector('details.editbox'); window.__lab.S.editOpen=true; if (e) e.open=true; }); await p.fill('#deck-text', txt.split('\n').filter(l=>!l.endsWith(' '+cutName)).join('\n')); await click('[data-act=list-save]'); await settle();
   await click('[data-act=tab][data-t="sugg"]'); await settle();
-  const still = await p.evaluate(n=>[...document.querySelectorAll('.swap .side.out .nm .cardlink')].some(x=>x.innerText===n), cutName);
+  const still = await p.evaluate(n=>[...document.querySelectorAll('.swap .s-out .s-nm .cardlink')].some(x=>x.innerText===n), cutName);
   ok('plan no longer cuts a card you removed by hand', !still, cutName); }
 
 // 4. Maybe -> undo
 await click('[data-act=tab][data-t="sugg"]'); await settle();
-const mb = await p.evaluate(()=>document.querySelector('.swap:not(.cutonly) .side.in .nm .cardlink')?.innerText);
-await click('.swap:not(.cutonly) [data-act=maybe]'); await settle();
+const mb = await p.evaluate(()=>document.querySelector('section.swaps .swap2 .s-in .s-nm .cardlink')?.innerText);
+await click('section.swaps .swap2 [data-act=maybe]'); await settle();
 const inMaybe = await p.evaluate(()=>document.querySelector('[data-t="maybe"]').innerText);
 ok('maybe moves the card to the maybeboard', /\d/.test(inMaybe), `${mb}; tab: ${inMaybe}`);
 

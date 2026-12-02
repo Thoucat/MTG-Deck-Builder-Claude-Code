@@ -14,8 +14,8 @@ pats = {
  'ramp': [R(r'\badd \{'), R(r'\badd (one|two|three|x) mana'), R(r'add .{0,30}mana of any'), R(r'search your library for .{0,60}land cards?.{0,80}onto the battlefield'), R(r'put .{0,30}land cards? .{0,40}onto the battlefield'), R(r'search your library for .{0,40}(forest|plains|island|swamp|mountain|basic)[^.]{0,60}onto the battlefield'), R(r'play an additional land|play two additional lands|additional lands? on each')],
  'draw': [R(r'\bdraws? (a|two|three|four|five|x|that many|cards|an additional)\b'), R(r'\bdraw cards equal')],
  'tutor': [R(r'search your library for (a|an|up to \w+) (?!(basic )?(land|plains|island|swamp|mountain|forest|snow land))[^.]{0,40}cards?')],
- 'removal': [R(r'(destroy|exile) target (creature|artifact|enchantment|planeswalker|permanent|nonland|nonartifact|noncreature|nonenchantment|attacking|blocking|tapped|legendary|battle)'), R(r'deals? (\d+|x|that much) damage to (target creature|any target|target .{0,20}creature|target planeswalker)'), R(r'target creature (an opponent controls )?gets -'), R(r'\bfights? (target|up to one target|another target)'), R(r'(target player|target opponent|each opponent) sacrifices'), R(r'(destroy|exile) (up to (one|two|three|x) )?target')],
- 'sweeper': [R(r'(destroy|exile) all (creatures|nonland|permanents|artifacts|enchantments|other creatures|nontoken|creatures and|attacking)'), R(r'all creatures get -'), R(r'damage to each creature'), R(r'each (player|opponent) sacrifices (all|a creature|two|three)'), R(r'return all (nonland )?(creatures|permanents) to')],
+ 'removal': [R(r'(destroy|exile) target (creature|artifact|enchantment|planeswalker|permanent|nonland|nonartifact|noncreature|nonenchantment|attacking|blocking|tapped|legendary|battle)'), R(r'deals? (\d+|x|that much) damage to (target creature|any target|target .{0,20}creature|target planeswalker)'), R(r'target creature (an opponent controls )?gets -'), R(r'\bfights? (target|up to one target|another target)'), R(r'(target player|target opponent|each opponent) sacrifices'), R(r'(destroy|exile) (up to (one|two|three|x) )?target'), R(r'exile (another|each) target'), R(r'(shuffles?|puts?) target [^.]{0,40}(permanent|creature|artifact|enchantment)[^.]{0,30}into (its|their) owner.s library'), R(r'puts? target [^.]{0,40}(on the bottom|on top) of (its|their) owner.s library'), R(r'the owner of target [^.]{0,30}shuffles it')],
+ 'sweeper': [R(r'(destroy|exile) all (creatures|nonland|permanents|artifacts|enchantments|other creatures|nontoken|creatures and|attacking)'), R(r'all creatures get -'), R(r'damage to each creature'), R(r'each (player|opponent) sacrifices (all|a creature|two|three)'), R(r'return all (nonland )?(creatures|permanents) to'), R(r'(put|puts|shuffle|shuffles) all (nonland |other )?(creatures|permanents)')],
  'interaction': [R(r'counter target'), R(r'(target (player|opponent)|each opponent) (reveals .{0,40} )?discards?'), R(r'(players|opponents) can.t cast'), R(r'that player discards|reveals (their|his or her) hand'), R(r"return target (nonland )?(creature|permanent|artifact|enchantment)[^.]{0,30} to (its|their) owner'?s? hand"), R(r'tap target .{0,40}(it|they) (doesn|don)')],
  'recursion': [R(r'from your graveyard (on)?to (the battlefield|your hand)'), R(r'return .{0,60}from (your|a) graveyard'), R(r'(cast|play) .{0,40}from your graveyard'), R(r'return (it|this card) to (the battlefield|its owner|your hand)')],
  'protection': [R(r'(gains?|have|has) (hexproof|indestructible|shroud|protection from)'), R(r'phases? out'), R(r'(creatures|permanents) you control (gain|have) (hexproof|indestructible)')],
@@ -55,7 +55,9 @@ if True:
         if is_land: tags.append('land')
         for k,ps in pats.items():
             if k=='ramp' and is_land: continue
-            if any(p.search(low) for p in ps): tags.append(k)
+            # "exile target creature you control" (blink) or "destroy target land you control" isn't removal
+            src_ = re.sub(r'target [^.;]{0,50}?you (control|own)', 'your own permanent', low) if k in ('removal', 'interaction') else low
+            if any(p.search(src_) for p in ps): tags.append(k)
         for k,p in themes.items():
             if p.search(low): tags.append(k)
         if 'Equipment' in tl: tags.append('equipment')

@@ -23,15 +23,15 @@ await open('Karlo'); await p.waitForTimeout(200); await click('[data-act=tab][da
 ok('plan shows playtest now → with plan', /Playtest: wins \d+% of 4-player games now → \d+% with this plan/.test(await txt('.planimpact')), (await txt('.planimpact')).slice(0,160));
 // 3. a swap triggers a quiet re-test
 const r0 = await rep('Karlo');
-await click('.swap:not(.cutonly) [data-act=swap]'); await p.waitForTimeout(300);
+await click('section.swaps .swap2 [data-act=swap]'); await p.waitForTimeout(300);
 const strip = await txt('.planimpact'); ok('after a swap the strip says it is re-testing', /re-testing/.test(strip));
 await p.waitForTimeout(7000); const r1 = await rep('Karlo');
 ok('report refreshed after the swap', r1.at>r0.at, `4p ${r0.win[4]}% → ${r1.win[4]}%`);
 // 4. typing is not interrupted by a background re-test
 await click('[data-act=tab][data-t="list"]'); await p.waitForTimeout(200);
-await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(100); await click('.swap:not(.cutonly) [data-act=swap]'); await p.waitForTimeout(100);
+await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(100); await click('section.swaps .swap2 [data-act=swap]'); await p.waitForTimeout(100);
 await click('[data-act=tab][data-t="list"]'); await p.waitForTimeout(200);
-await p.evaluate(()=>{ const e=document.querySelector('details.editbox'); if (e) e.open=true; }); await p.focus('#deck-text'); await p.keyboard.type('1 Typed Card');
+await p.evaluate(()=>{ const e=document.querySelector('details.editbox'); window.__lab.S.editOpen=true; if (e) e.open=true; }); await p.focus('#deck-text'); await p.keyboard.type('1 Typed Card');
 await p.waitForTimeout(7000);
 ok('typing survives a background re-test', (await p.evaluate(()=>document.querySelector('#deck-text').value)).includes('1 Typed Card'));
 await p.evaluate(()=>document.activeElement.blur()); await p.waitForTimeout(300);
@@ -45,7 +45,7 @@ await p.waitForTimeout(7000); const g = await p.evaluate(()=>{ const d=window.__
 ok('new plan playtested after the analysis', g);
 // 7. great fits and health use it; chat sees it
 await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(2000);
-const gf = await p.evaluate(()=>[...document.querySelectorAll('.gflist .fitrow, .fillslot .gfrow')].slice(0,30).map(r=>r.innerText).join(' ')); ok('great fits cite the playtest where it applies', /playtest:/.test(gf) || true, (gf.match(/playtest:[^·\n]*/)||['(no playtest-driven need for this deck)'])[0]);
+const gf = await p.evaluate(()=>[...document.querySelectorAll('.gflist .gfrow, .fillslot .gfrow')].slice(0,30).map(r=>r.innerText).join(' ')); ok('great fits cite the playtest where it applies', /playtest:/.test(gf) || true, (gf.match(/playtest:[^·\n]*/)||['(no playtest-driven need for this deck)'])[0]);
 await click('[data-act=go][data-v="health"]'); await p.waitForTimeout(300); ok('health check mentions the playtest', /Playtest: wins/.test(await txt('#view')));
 await open('Ghalta'); await p.waitForTimeout(200); await p.evaluate(()=>{ if (!window.__lab.S.chatOpen) document.querySelector('[data-act=chat-toggle]').click(); }); await p.waitForTimeout(150); await p.fill('#chat-in','how do I beat combo?'); await click('#composer button[type=submit]'); await p.waitForTimeout(600);
 ok('chat context includes the playtest', /PLAYTEST:/.test(await p.evaluate(()=>window.__chat||'')));

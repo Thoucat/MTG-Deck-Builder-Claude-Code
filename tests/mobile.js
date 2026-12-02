@@ -10,6 +10,6 @@ await p.evaluate(()=>[...document.querySelectorAll('.nav [data-v^="deck:"]')].fi
 const res=[];
 for (const t of ['status','sugg','curve','fits','play']){ await click(`[data-act=tab][data-t="${t}"]`); await p.waitForTimeout(t==='fits'?1500:300); res.push(t+':'+(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1))); if (sc==='dark' && t==='fits') await p.screenshot({path:'m_fits.png'}); }
 await click('[data-act=target]'); await p.waitForTimeout(200); res.push('target:'+(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)));
-if (sc==='dark'){ const el=await p.$('.deck-head'); await el.screenshot({path:'m_head.png'}); }
+if (sc==='dark'){ await p.screenshot({path:'m_head.png'}); }
 console.log(sc, 'overflow per view', res.join(' ')); await p.close(); }
 console.log('ERRORS', errs.length?errs:'none'); await b.close();})();

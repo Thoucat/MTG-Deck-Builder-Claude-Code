@@ -21,7 +21,7 @@ const {chromium} = require('playwright');
   ok('great fits come back', r.fits >= 40, `${r.fits}: ${(r.top||[]).join(', ')}`);
   ok('most of the top 40 fits have images', r.withImg >= 30, `${r.withImg} of 40`);
   await p.evaluate(()=>document.querySelector('[data-act=tab][data-t="sugg"]').click()); await p.waitForTimeout(800);
-  const badges = await p.evaluate(()=>document.querySelectorAll('#greatfits .trust').length);
+  const badges = await p.evaluate(()=>document.querySelectorAll('.swap2 .trust, #greatfits .trust').length);
   ok('great fits show trust badges', badges >= 10, `${badges} badges`);
   await p.evaluate(()=>document.querySelector('[data-act=tab][data-t="status"]').click()); await p.waitForTimeout(500);
   ok('the scorecard renders', await p.evaluate(()=>document.querySelectorAll('.btile').length) >= 12);

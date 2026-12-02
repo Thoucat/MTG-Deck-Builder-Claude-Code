@@ -34,8 +34,8 @@ const tr = await txt('.panel.trim'); ok('trim panel lists cuts with reasons', /c
 await click('.panel.trim [data-act=trim-all]'); await p.waitForTimeout(400); ok('cut the top N gets back to 100', (await D('Ghalta')).total===100, String((await D('Ghalta')).total));
 ok('the locked card was not cut', await p.evaluate(n=>window.__lab.S.decks.find(x=>x.name.includes('Ghalta')).cards.main.some(c=>c.name===n), first));
 // smart search
-await p.evaluate(()=>document.getElementById('greatfits').scrollIntoView()); await p.fill('#smart-q','cheap instant removal'); await p.evaluate(()=>document.querySelector('#smart-form button[type=submit]').click()); await p.waitForTimeout(1500);
-const sr = await p.evaluate(()=>[...document.querySelectorAll('.smartsearch ~ .gflist .fitrow, #greatfits .smartsearch + p + .gflist .fitrow')].map(r=>r.querySelector('.fit-in b').innerText));
+await p.evaluate(()=>{ const g=document.getElementById('greatfits'); g.open=true; g.scrollIntoView(); }); await p.waitForTimeout(200); await p.fill('#smart-q','cheap instant removal'); await p.evaluate(()=>document.querySelector('#smart-form button[type=submit]').click()); await p.waitForTimeout(1500);
+const sr = await p.evaluate(()=>[...document.querySelectorAll('.smartres .gfrow')].map(r=>r.querySelector('.gfbody b').innerText));
 ok('plain-English search returns cards', sr.length>=3, sr.slice(0,5).join(', '));
 ok('search results are instants', await p.evaluate(names=>names.every(n=>/Instant/.test(window.__lab.card(n).type)), sr));
 // odds

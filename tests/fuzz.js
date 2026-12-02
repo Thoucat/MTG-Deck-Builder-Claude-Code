@@ -25,7 +25,7 @@ for (const dv of decks){
   if (await p.$('#f-show')){ await p.selectOption('#f-show','all'); await p.waitForTimeout(100); await p.selectOption('#f-own','buy'); await p.waitForTimeout(100); await p.selectOption('#f-own','all'); await p.selectOption('#f-show','open'); }
   await click('[data-act=tab][data-t="list"]'); await p.waitForTimeout(100); await click('[data-act=list-save]'); await p.waitForTimeout(100);
   await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(100);
-  await p.evaluate(()=>{ const x=document.querySelector('#greatfits details.fbox'); if (x) x.open=true; });
+  await p.evaluate(()=>{ const x=document.querySelector('#greatfits details.fbox'); const g=document.querySelector('#greatfits'); if (g) g.open=true; if (x) x.open=true; });
   if (await p.$('#fit-tag')) for (const id of ['fit-tag','fit-type','fit-src','fit-sort']){ const o=await p.$$eval(`#${id} option`,os=>os.map(o=>o.value)); await p.selectOption('#'+id,o[o.length-1]); await p.waitForTimeout(60); await p.selectOption('#'+id,o[0]); }
   await p.evaluate(()=>{ if (!window.__lab.S.chatOpen) document.querySelector('[data-act=chat-toggle]').click(); }); await p.waitForTimeout(150); await p.fill('#chat-in','test question'); await click('form#composer button[type=submit]'); await p.waitForTimeout(400);
 }

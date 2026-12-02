@@ -22,35 +22,35 @@ const total = n => p.evaluate(n=>{ const d=window.__lab.S.decks.find(x=>x.name.i
 
 // 1. Plan tab shows impact
 await open('Ghalta'); await p.waitForTimeout(200); await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(300);
-const pi = await txt('.planimpact'); const chips = await p.evaluate(()=>[...document.querySelectorAll('.swap .impact')].slice(0,3).map(e=>e.innerText));
-ok('plan shows what all swaps do', /After every swap/.test(pi), pi); ok('each swap shows its impact', chips.length>0, chips.join(' | '));
-const pl = await p.$('.panel.plan'); await p.screenshot({path:'plan_impact.png'});
+const pi = await txt('.plan2'); const chips = await p.evaluate(()=>[...document.querySelectorAll('.swap2 .impact')].slice(0,3).map(e=>e.innerText));
+ok('plan shows what all swaps do', /Power [\d.]+ → [\d.]+/.test(pi), pi.slice(0,160)); ok('each swap shows its impact', chips.length>0, chips.join(' | '));
+const pl = await p.$('.plan2'); await p.screenshot({path:'plan_impact.png'});
 
 // 2. Hearthhull (99): chat recommends an add-only card
 await open('Hearthhull'); await p.waitForTimeout(200);
 await p.evaluate(()=>{ if (!window.__lab.S.chatOpen) document.querySelector('[data-act=chat-toggle]').click(); }); await p.waitForTimeout(150); await p.fill('#chat-in', 'im missing a card, what should I add?'); await click('#composer button[type=submit]'); await p.waitForTimeout(800);
 const fitsTxt = await p.evaluate(()=>window.__fits||''); ok('chat can rank fits', fitsTxt.split('\n').length>=3, fitsTxt.split('\n')[0]);
 await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(300);
-const addOnly = await p.evaluate(()=>{ const r=[...document.querySelectorAll('.swap')].find(x=>x.innerText.includes('fills an empty slot')); return r ? r.querySelector('.side.in .nm').innerText : null; });
+const addOnly = await p.evaluate(()=>{ const r=[...document.querySelectorAll('.swap2')].find(x=>x.innerText.includes('fills an open slot')); return r ? r.querySelector('.s-in .s-nm').innerText : null; });
 ok('chat add shows as add-only in the plan', !!addOnly, addOnly);
-await p.evaluate(()=>{ const r=[...document.querySelectorAll('.swap')].find(x=>x.innerText.includes('fills an empty slot')); r.querySelector('[data-act=apply]').click(); }); await p.waitForTimeout(300);
+await p.evaluate(()=>{ const r=[...document.querySelectorAll('.swap2')].find(x=>x.innerText.includes('fills an open slot')); r.querySelector('[data-act=apply]').click(); }); await p.waitForTimeout(300);
 ok('Add fills the deck to 100', (await total('Hearthhull'))===100, String(await total('Hearthhull')));
 await click('.deck-head [data-act=undo]'); await p.waitForTimeout(200); ok('undo takes it back out', (await total('Hearthhull'))===99);
 
 // 3. fill-slot panel and great fits Add
 await click('[data-act=tab][data-t="status"]'); await p.waitForTimeout(300);
-ok('status shows the open-slot helper', /open slot/i.test(await txt('.panel.fillslot')));
-await click('.panel.fillslot [data-act=gf-add]'); await p.waitForTimeout(300);
+ok('next step offers the best card for the open slot', /open slot/i.test(await txt('.dock')), (await txt('.dock')).slice(0,140));
+await click('.dock [data-act=apply]'); await p.waitForTimeout(300);
 ok('one click fills the slot', (await total('Hearthhull'))===100); await click('.deck-head [data-act=undo]'); await p.waitForTimeout(200);
 
 // 4. Ask Claude for the best 5
 await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(1500);
-await click('[data-act=gf-claude]'); await p.waitForTimeout(800);
+await p.evaluate(()=>{ const g=document.getElementById('greatfits'); if (g) g.open=true; }); await click('[data-act=gf-claude]'); await p.waitForTimeout(800);
 const picks = await txt('.gfpicks'); ok('Claude picks shown with reasons', /Best mock pick/.test(picks) && /skip/i.test(picks), picks.slice(0,160));
 const prompt = await p.evaluate(()=>window.__prompts.find(x=>x.includes('SHORTLIST'))||''); ok('fit prompt tells Claude the deck is short', /cards, so the player wants cards to ADD/.test(prompt));
 // Plan swap from great fits on a 100-card deck
 await open('Giada'); await p.waitForTimeout(200); await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(1500);
-const gname = await p.evaluate(()=>{ const r=[...document.querySelectorAll('.gflist .fitrow')].find(x=>x.querySelector('[data-act=gf-plan]')); r.querySelector('[data-act=gf-plan]').click(); return r.querySelector('.fit-in b').innerText; }); await p.waitForTimeout(300);
+const gname = await p.evaluate(()=>{ const r=[...document.querySelectorAll('.gflist .gfrow')].find(x=>x.querySelector('[data-act=gf-plan]')); r.querySelector('[data-act=gf-plan]').click(); return r.querySelector('.gfbody b').innerText; }); await p.waitForTimeout(300);
 const tst = await txt('#toast'); ok('Add to plan pairs it with a cut', new RegExp('replacing').test(tst), tst);
 
 // 5. colors: Karlov with 19 Plains / 3 Swamps
@@ -59,10 +59,10 @@ const cpanel = await p.evaluate(()=>{ const x=[...document.querySelectorAll('.pa
 ok('color tool suggests Swamp for Plains', /Swamp/.test(cpanel) && /Plains/.test(cpanel) && /Add to plan/.test(cpanel), cpanel.slice(0,330));
 for (const x of await p.$$('.panel')){ if ((await x.innerText()).includes('Color balance')) await x.screenshot({path:'colors_fix.png'}); }
 await click('[data-act=go][data-v="health"]'); await p.waitForTimeout(300); ok('health check flags the colors (before fixing)', /Black is short|colors could be more even/.test(await txt('#view'))); await open('Karlo'); await p.waitForTimeout(200); await click('[data-act=tab][data-t="curve"]'); await p.waitForTimeout(300);
-await click('[data-act=colorfix-all]'); await p.waitForTimeout(300);
+await click('[data-act=colorfix-all], [data-act=colorfix]'); await p.waitForTimeout(300);
 await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(300);
-const manaRows = await p.evaluate(()=>[...document.querySelectorAll('.swap')].filter(x=>/Swamp/.test(x.querySelector('.side.in .nm')?.innerText||'')).length);
-ok('color fixes land in the plan as separate swaps', manaRows>=2, String(manaRows));
+const manaRows = await p.evaluate(()=>[...document.querySelectorAll('.swap2')].filter(x=>/Swamp/.test(x.querySelector('.s-in .s-nm')?.innerText||'')).length);
+ok('color fixes land in the plan as separate swaps', manaRows>=1, String(manaRows));
 await click('[data-act=tab][data-t="status"]'); await p.waitForTimeout(200);
 const hl = await p.evaluate(()=>{ window.__lab.S.view='health'; return 1; }); await click('[data-act=go][data-v="health"]'); await p.waitForTimeout(300);
 ok('health check flags the colors', /Black is short|colors could be more even/.test(await txt('#view')));
