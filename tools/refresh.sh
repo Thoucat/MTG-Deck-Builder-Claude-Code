@@ -16,6 +16,9 @@ echo "== EDHREC + Commander Spellbook (top ${EDH_COUNT:-400} commanders)"
 rm -rf .edh_cache   # always fetch fresh pages on a weekly run
 python3 tools/edh_top.py "${EDH_COUNT:-400}"
 
+echo "== New cards (last 90 days)"
+python3 tools/news.py "$WORK/oracle.json"
+
 echo "== Images for newly recommended cards"
 python3 tools/images_new.py "$WORK/oracle.json" "${IMG_MAX:-400}"
 

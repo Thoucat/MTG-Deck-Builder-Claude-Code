@@ -34,7 +34,16 @@ for i in range(idx.get('shards', 64)):
 rows = json.load(open('cards.json'))
 for r in sorted((r for r in rows if r[8]), key=lambda r: r[8])[:TOP_RANK]:
     if 'Basic' not in r[3]: want[norm(r[0])] = min(want.get(norm(r[0]), 9), 3)
-todo = sorted((k for k in want if k not in have), key=lambda k: want[k])[:MAX_NEW]
+if os.path.exists('news.json'):   # new cards that are already getting played
+    for n, rel, st in json.load(open('news.json'))['cards']:
+        r = next((x for x in rows if x[0] == n), None)
+        if r and r[8] and r[8] <= 8000: want[norm(n)] = min(want.get(norm(n), 9), 2)
+# stay well inside the published app's 256 MB limit: stop adding once the images reach BUDGET_MB
+BUDGET_MB = float(os.environ.get('IMG_BUDGET_MB', '205'))
+cur_mb = sum(os.path.getsize(f'{OUT}{i:02d}.json') for i in range(32) if os.path.exists(f'{OUT}{i:02d}.json')) / 1e6
+room = max(0, int((BUDGET_MB - cur_mb) * 1e6 / 30000))   # about 30 KB per image
+todo = sorted((k for k in want if k not in have), key=lambda k: want[k])[:min(MAX_NEW, room)]
+if not room: print('image budget reached (%.0f MB); add no images' % cur_mb, file=sys.stderr)
 keys = set(todo)
 
 op = gzip.open if SRC.endswith('.gz') else open

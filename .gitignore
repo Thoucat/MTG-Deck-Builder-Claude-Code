@@ -1,2 +1,4 @@
 starter.json
 .edh_cache/
+*.png
+node_modules/

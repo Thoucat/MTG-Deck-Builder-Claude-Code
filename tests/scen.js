@@ -45,7 +45,7 @@ ok('following the plan doesn’t mark analysis stale', staleBefore || !staleAfte
 // 3. Editing the list by hand: removing a card a plan cuts drops that cut
 await openDeck('Ghalta'); await settle(); await click('[data-act=tab][data-t="sugg"]'); await settle();
 const cutName = await p.evaluate(()=>document.querySelector('.swap:not(.cutonly) .side.out .nm .cardlink')?.innerText);
-if (cutName){ const txt = await listText(); await p.fill('#deck-text', txt.split('\n').filter(l=>!l.endsWith(' '+cutName)).join('\n')); await click('[data-act=list-save]'); await settle();
+if (cutName){ const txt = await listText(); await p.evaluate(()=>{ const e=document.querySelector('details.editbox'); if (e) e.open=true; }); await p.fill('#deck-text', txt.split('\n').filter(l=>!l.endsWith(' '+cutName)).join('\n')); await click('[data-act=list-save]'); await settle();
   await click('[data-act=tab][data-t="sugg"]'); await settle();
   const still = await p.evaluate(n=>[...document.querySelectorAll('.swap .side.out .nm .cardlink')].some(x=>x.innerText===n), cutName);
   ok('plan no longer cuts a card you removed by hand', !still, cutName); }

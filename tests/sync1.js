@@ -31,7 +31,7 @@ ok('report refreshed after the swap', r1.at>r0.at, `4p ${r0.win[4]}% → ${r1.wi
 await click('[data-act=tab][data-t="list"]'); await p.waitForTimeout(200);
 await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(100); await click('.swap:not(.cutonly) [data-act=swap]'); await p.waitForTimeout(100);
 await click('[data-act=tab][data-t="list"]'); await p.waitForTimeout(200);
-await p.focus('#deck-text'); await p.keyboard.type('1 Typed Card');
+await p.evaluate(()=>{ const e=document.querySelector('details.editbox'); if (e) e.open=true; }); await p.focus('#deck-text'); await p.keyboard.type('1 Typed Card');
 await p.waitForTimeout(7000);
 ok('typing survives a background re-test', (await p.evaluate(()=>document.querySelector('#deck-text').value)).includes('1 Typed Card'));
 await p.evaluate(()=>document.activeElement.blur()); await p.waitForTimeout(300);

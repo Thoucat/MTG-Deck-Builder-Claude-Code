@@ -33,7 +33,7 @@ ok('Ctrl+Z undoes curve profile, then the dismiss', (await state('Hearthhull'))=
 // 4 list edit then undo
 await click('[data-act=tab][data-t="list"]'); await p.waitForTimeout(150);
 const txt = await p.evaluate(()=>document.querySelector('#deck-text').value);
-await p.fill('#deck-text', txt.replace(/^1 Zuran Orb\n/m,'')); await click('[data-act=list-save]'); await p.waitForTimeout(200);
+await p.evaluate(()=>{ const e=document.querySelector('details.editbox'); if (e) e.open=true; }); await p.fill('#deck-text', txt.replace(/^1 Zuran Orb\n/m,'')); await click('[data-act=list-save]'); await p.waitForTimeout(200);
 await click('.deck-head [data-act=undo]'); await p.waitForTimeout(200);
 ok('hand edit of the list undone', (await state('Hearthhull'))===s0);
 // 5 replacement dropdown
