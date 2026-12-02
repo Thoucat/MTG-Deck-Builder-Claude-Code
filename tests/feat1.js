@@ -39,5 +39,5 @@ await p.fill('#coll-in', '3 Sol Ring\n1 Rhystic Study'); await click('[data-act=
 const cd = await p.evaluate(()=>[...document.querySelectorAll('.panel')].find(x=>x.innerText.includes('What changed'))?.innerText.replace(/\s+/g,' ')||'');
 ok('re-import shows what changed', /New \(4\)/.test(cd) && /Rhystic Study/.test(cd), cd.slice(0,200));
 // next best move present on every deck
-for (const n of ['Hearthhull','Karlo','Ghalta','Giada']){ await open(n); await p.waitForTimeout(150); ok(`next best move on ${n}`, /Next best move/i.test(await txt('.nextmove')), (await txt('.nextmove')).slice(0,120)); }
+for (const n of ['Hearthhull','Karlo','Ghalta','Giada']){ await open(n); await p.waitForTimeout(150); ok(`next best move on ${n}`, /Next (best move|step)/i.test(await txt('.nextmove')), (await txt('.nextmove')).slice(0,120)); }
 console.log(out.join('\n')); console.log('ERRORS', errs.length?errs:'none'); await b.close();})();

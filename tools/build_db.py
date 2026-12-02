@@ -34,9 +34,16 @@ themes = {
  'flying': R(r'\bflying\b'),
 }
 n=0
-with gzip.open(src,'rt') as f:
-    for line in f:
-        c = json.loads(line)
+def cards_in(path):
+    # Scryfall's bulk file (a JSON array), or the same cards one per line, optionally gzipped
+    with (gzip.open if path.endswith('.gz') else open)(path, 'rt', encoding='utf-8') as f:
+        first = f.read(1); f.seek(0)
+        if first == '[': yield from json.load(f)
+        else:
+            for line in f:
+                if line.strip(): yield json.loads(line)
+if True:
+    for c in cards_in(src):
         leg = c.get('legalities',{}).get('commander')
         if leg not in ('legal','banned'): continue
         if c.get('layout') in ('token','double_faced_token','art_series','emblem','planar','scheme','vanguard'): continue

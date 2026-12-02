@@ -17,16 +17,17 @@ for (const v of ['health','collection','home']) await time('view '+v, ()=>click(
 const decks = await p.evaluate(()=>[...document.querySelectorAll('.nav [data-v^="deck:"]')].map(b=>b.dataset.v));
 for (const dv of decks){
   await click(`.nav [data-v="${dv}"]`); await p.waitForTimeout(150);
-  for (const t of ['status','sugg','maybe','fits','list','settings']) await time(dv.slice(5,9)+' tab '+t, ()=>click(`[data-act=tab][data-t="${t}"]`));
+  for (const t of ['status','sugg','maybe','fits','play','curve','list','settings']) await time(dv.slice(5,9)+' tab '+t, ()=>click(`[data-act=tab][data-t="${t}"]`));
   await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(100);
   for (const act of ['whytog','nextrep','pathpick']){ await click(`[data-act=${act}]`); await p.waitForTimeout(100); }
   if (await click('.cardlink')){ await p.waitForTimeout(400); await p.keyboard.press('Escape'); }
   await p.evaluate(()=>{ const d=document.querySelector('details.fbox'); if(d) d.open=true; });
   if (await p.$('#f-show')){ await p.selectOption('#f-show','all'); await p.waitForTimeout(100); await p.selectOption('#f-own','buy'); await p.waitForTimeout(100); await p.selectOption('#f-own','all'); await p.selectOption('#f-show','open'); }
   await click('[data-act=tab][data-t="list"]'); await p.waitForTimeout(100); await click('[data-act=list-save]'); await p.waitForTimeout(100);
-  await click('[data-act=tab][data-t="fits"]'); await p.waitForTimeout(100);
-  for (const id of ['fit-tag','fit-type','fit-src','fit-sort']){ const o=await p.$$eval(`#${id} option`,os=>os.map(o=>o.value)); await p.selectOption('#'+id,o[o.length-1]); await p.waitForTimeout(60); await p.selectOption('#'+id,o[0]); }
-  await p.fill('#chat-in','test question'); await click('form#composer button[type=submit]'); await p.waitForTimeout(400);
+  await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(100);
+  await p.evaluate(()=>{ const x=document.querySelector('#greatfits details.fbox'); if (x) x.open=true; });
+  if (await p.$('#fit-tag')) for (const id of ['fit-tag','fit-type','fit-src','fit-sort']){ const o=await p.$$eval(`#${id} option`,os=>os.map(o=>o.value)); await p.selectOption('#'+id,o[o.length-1]); await p.waitForTimeout(60); await p.selectOption('#'+id,o[0]); }
+  await p.evaluate(()=>{ if (!window.__lab.S.chatOpen) document.querySelector('[data-act=chat-toggle]').click(); }); await p.waitForTimeout(150); await p.fill('#chat-in','test question'); await click('form#composer button[type=submit]'); await p.waitForTimeout(400);
 }
 log.push('chat tools: search lines '+String(await p.evaluate(()=>window.__search)).split('\n').length+'; card text ok '+String(await p.evaluate(()=>window.__text)).includes('Sol Ring'));
 await click('[data-act=go][data-v="home"]'); await p.waitForTimeout(100);

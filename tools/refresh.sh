@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Weekly data refresh: card data from Scryfall, EDHREC pages and Commander Spellbook combos for the
+# most popular commanders, and images for newly recommended cards. Run from the repository root.
+# Needs network access to api.scryfall.com, data.scryfall.io, cards.scryfall.io, json.edhrec.com
+# and backend.commanderspellbook.com, plus Python 3 with Pillow, and Node with Playwright for the smoke test.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+WORK="${TMPDIR:-/tmp}/decklab-refresh"; mkdir -p "$WORK"
+
+echo "== Scryfall oracle cards"
+URI=$(curl -sf -A "DeckLab/1.0" https://api.scryfall.com/bulk-data/oracle-cards | python3 -c 'import json,sys; print(json.load(sys.stdin)["download_uri"])')
+curl -sf -A "DeckLab/1.0" -o "$WORK/oracle.json" "$URI"
+python3 tools/build_db.py "$WORK/oracle.json" .
+
+echo "== EDHREC + Commander Spellbook (top ${EDH_COUNT:-400} commanders)"
+rm -rf .edh_cache   # always fetch fresh pages on a weekly run
+python3 tools/edh_top.py "${EDH_COUNT:-400}"
+
+echo "== Images for newly recommended cards"
+python3 tools/images_new.py "$WORK/oracle.json" "${IMG_MAX:-400}"
+
+echo "== Data date"
+TODAY=$(date -u +%F)
+sed -i -E "s/const DATA_DATE = new Date\('[0-9-]+T00:00:00Z'\);/const DATA_DATE = new Date('${TODAY}T00:00:00Z');/" index.html
+grep -q "DATA_DATE = new Date('${TODAY}" index.html
+
+echo "== Smoke test"
+node -r ./tests/serve-hook.js tests/smoke.js
+echo "Refresh done: $TODAY"

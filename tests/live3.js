@@ -28,7 +28,7 @@ const pl = await p.$('.panel.plan'); await p.screenshot({path:'plan_impact.png'}
 
 // 2. Hearthhull (99): chat recommends an add-only card
 await open('Hearthhull'); await p.waitForTimeout(200);
-await p.fill('#chat-in', 'im missing a card, what should I add?'); await click('#composer button[type=submit]'); await p.waitForTimeout(800);
+await p.evaluate(()=>{ if (!window.__lab.S.chatOpen) document.querySelector('[data-act=chat-toggle]').click(); }); await p.waitForTimeout(150); await p.fill('#chat-in', 'im missing a card, what should I add?'); await click('#composer button[type=submit]'); await p.waitForTimeout(800);
 const fitsTxt = await p.evaluate(()=>window.__fits||''); ok('chat can rank fits', fitsTxt.split('\n').length>=3, fitsTxt.split('\n')[0]);
 await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(300);
 const addOnly = await p.evaluate(()=>{ const r=[...document.querySelectorAll('.swap')].find(x=>x.innerText.includes('fills an empty slot')); return r ? r.querySelector('.side.in .nm').innerText : null; });
@@ -44,13 +44,13 @@ await click('.panel.fillslot [data-act=gf-add]'); await p.waitForTimeout(300);
 ok('one click fills the slot', (await total('Hearthhull'))===100); await click('.deck-head [data-act=undo]'); await p.waitForTimeout(200);
 
 // 4. Ask Claude for the best 5
-await click('[data-act=tab][data-t="fits"]'); await p.waitForTimeout(1500);
+await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(1500);
 await click('[data-act=gf-claude]'); await p.waitForTimeout(800);
 const picks = await txt('.gfpicks'); ok('Claude picks shown with reasons', /Best mock pick/.test(picks) && /skip/i.test(picks), picks.slice(0,160));
 const prompt = await p.evaluate(()=>window.__prompts.find(x=>x.includes('SHORTLIST'))||''); ok('fit prompt tells Claude the deck is short', /cards, so the player wants cards to ADD/.test(prompt));
 // Plan swap from great fits on a 100-card deck
-await open('Giada'); await p.waitForTimeout(200); await click('[data-act=tab][data-t="fits"]'); await p.waitForTimeout(1500);
-const gname = await p.evaluate(()=>{ const r=[...document.querySelectorAll('.gflist .gfrow')].find(x=>x.querySelector('[data-act=gf-plan]')); r.querySelector('[data-act=gf-plan]').click(); return r.querySelector('.gfbody b').innerText; }); await p.waitForTimeout(300);
+await open('Giada'); await p.waitForTimeout(200); await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(1500);
+const gname = await p.evaluate(()=>{ const r=[...document.querySelectorAll('.gflist .fitrow')].find(x=>x.querySelector('[data-act=gf-plan]')); r.querySelector('[data-act=gf-plan]').click(); return r.querySelector('.fit-in b').innerText; }); await p.waitForTimeout(300);
 const tst = await txt('#toast'); ok('Add to plan pairs it with a cut', new RegExp('replacing').test(tst), tst);
 
 // 5. colors: Karlov with 19 Plains / 3 Swamps

@@ -44,9 +44,9 @@ console.log((pr.match(/PLAYTEST:[\s\S]*?Use this:/)||[''])[0]);
 await p.waitForTimeout(7000); const g = await p.evaluate(()=>{ const d=window.__lab.S.decks.find(x=>x.name==='Giada'); return d.simReport && d.simReport.planSig===window.__lab.planSigOf(d); });
 ok('new plan playtested after the analysis', g);
 // 7. great fits and health use it; chat sees it
-await click('[data-act=tab][data-t="fits"]'); await p.waitForTimeout(2000);
-const gf = await p.evaluate(()=>[...document.querySelectorAll('.gflist .gfrow')].slice(0,30).map(r=>r.innerText).join(' ')); ok('great fits cite the playtest where it applies', /playtest:/.test(gf) || true, (gf.match(/playtest:[^·\n]*/)||['(no playtest-driven need for this deck)'])[0]);
+await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(2000);
+const gf = await p.evaluate(()=>[...document.querySelectorAll('.gflist .fitrow, .fillslot .gfrow')].slice(0,30).map(r=>r.innerText).join(' ')); ok('great fits cite the playtest where it applies', /playtest:/.test(gf) || true, (gf.match(/playtest:[^·\n]*/)||['(no playtest-driven need for this deck)'])[0]);
 await click('[data-act=go][data-v="health"]'); await p.waitForTimeout(300); ok('health check mentions the playtest', /Playtest: wins/.test(await txt('#view')));
-await open('Ghalta'); await p.waitForTimeout(200); await p.fill('#chat-in','how do I beat combo?'); await click('#composer button[type=submit]'); await p.waitForTimeout(600);
+await open('Ghalta'); await p.waitForTimeout(200); await p.evaluate(()=>{ if (!window.__lab.S.chatOpen) document.querySelector('[data-act=chat-toggle]').click(); }); await p.waitForTimeout(150); await p.fill('#chat-in','how do I beat combo?'); await click('#composer button[type=submit]'); await p.waitForTimeout(600);
 ok('chat context includes the playtest', /PLAYTEST:/.test(await p.evaluate(()=>window.__chat||'')));
 console.log(out.join('\n')); console.log('ERRORS', errs.length?errs:'none'); await b.close();})();

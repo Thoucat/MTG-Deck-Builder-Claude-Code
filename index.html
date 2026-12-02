@@ -371,6 +371,75 @@ input[type=range]{accent-color:var(--accent);width:100%}
   .manarow{grid-template-columns:24px minmax(0,1fr) 120px}
   h1{font-size:25px}
 }
+
+/* ---------- v33: hero header, scorecard, trust badges, fits in the plan, chat drawer, dock ---------- */
+:root{--r:12px}
+.panel{border-radius:var(--r);box-shadow:0 1px 0 color-mix(in srgb,var(--fg) 4%,transparent)}
+.deck-head.hero{position:relative;isolation:isolate;padding:22px 22px 18px;margin:-4px 0 4px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 70%,transparent),var(--panel));overflow:hidden}
+.hero-bg{position:absolute;inset:-40px;z-index:-1;background-size:cover;background-position:center 30%;filter:blur(38px) saturate(1.3);opacity:0;transition:opacity .4s}
+.hero-bg.hasimg{opacity:.32}
+@media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .hero-bg.hasimg{opacity:.22}}
+.deck-head.hero h1{font-size:clamp(30px,4.4vw,46px);line-height:1.02;letter-spacing:-.01em}
+.deck-head.hero .pill{backdrop-filter:blur(6px)}
+.tabs{position:sticky;top:0;z-index:6;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px)}
+.deck-layout{grid-template-columns:minmax(0,1fr)}
+.deck-layout.chat-on{grid-template-columns:minmax(0,1fr) 400px}
+@media (max-width:1180px){.deck-layout.chat-on{grid-template-columns:minmax(0,1fr)}
+  .deck-layout.chat-on .chat{position:fixed;z-index:30;top:0;right:0;bottom:0;width:min(440px,100vw);max-height:none;border-radius:0;box-shadow:-20px 0 50px rgba(0,0,0,.35)}}
+.chat[hidden]{display:none}
+.chatfab{position:fixed;z-index:31;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));border:0;border-radius:999px;padding:11px 18px;font:600 14px var(--f-body);background:var(--accent);color:var(--accent-fg);box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer}
+.chatfab.on{background:var(--fg);color:var(--bg)}
+.chatfab:focus-visible{outline:3px solid var(--accent-2);outline-offset:2px}
+.dock{position:sticky;bottom:12px;z-index:5;margin-top:14px;padding-right:150px}
+.dock .nextmove{margin:0;background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.25)}
+@media (max-width:640px){.dock{position:static;padding-right:0}.chatfab .fabtxt{display:none}.chatfab{padding:0;width:52px;height:52px;font-size:20px}}
+.score{display:flex;flex-direction:column;gap:14px}
+.scorehead{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.power{position:relative;flex:none;width:84px;height:84px;display:grid;place-items:center}
+.power svg{position:absolute;inset:0}
+.power b{font:700 26px var(--f-display)}
+.power .trk,.ring .trk{fill:none;stroke:var(--sunk);stroke-width:6}
+.power .val{fill:none;stroke-width:6;stroke-linecap:round}
+.ring{position:relative;display:grid;place-items:center;width:54px;height:54px;flex:none}
+.ring.big{width:64px;height:64px}
+.ring svg{position:absolute;inset:0}
+.ring .val{fill:none;stroke:var(--muted);stroke-width:5;stroke-linecap:round}
+.ring.g-good .val{stroke:var(--accent)} .ring.g-mid .val{stroke:var(--warn)} .ring.g-bad .val{stroke:var(--bad)}
+.ring b{font:700 20px var(--f-display)} .ring.big b{font-size:24px}
+.bench-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.bench{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+@media (max-width:900px){.bench{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:420px){.bench{grid-template-columns:minmax(0,1fr)}}
+.bgroup{display:flex;flex-direction:column;gap:8px;min-width:0}
+.btile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 10px 10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-width:0}
+.btile:hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
+.btile.on{border-color:var(--accent);background:var(--accent-soft)}
+.btile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.bname{font-weight:600;font-size:13px;min-width:0}
+.bdetail{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--bg)}
+.ledger{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.dotsep{color:var(--muted)}
+.trustrow{display:flex;flex-wrap:wrap;gap:4px;margin:3px 0}
+.trust{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600;border:1px solid var(--line);background:var(--bg);white-space:nowrap;cursor:help}
+.trust.t-popular{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.trust.t-synergy{color:var(--accent-2);border-color:color-mix(in srgb,var(--accent-2) 45%,var(--line))}
+.trust.t-combo{color:#b58cf0;border-color:color-mix(in srgb,#b58cf0 45%,var(--line))}
+.trust.t-tested{color:var(--good);border-color:color-mix(in srgb,var(--good) 45%,var(--line))}
+.trust.t-risk{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,var(--line))}
+.trust.t-claude,.trust.t-estimate{color:var(--warn);border-style:dashed}
+.trust.t-flat,.trust.t-staple{color:var(--muted)}
+.fitsec{display:flex;flex-direction:column;gap:10px;margin-top:18px}
+.fitrow{display:grid;grid-template-columns:minmax(0,1.25fr) 28px minmax(0,1fr) 128px;gap:0 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:12px}
+.fit-in{display:flex;gap:10px;min-width:0}
+.fit-out{min-width:0}
+.fitrow .arrow{display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.fitrow .arrow .ar-d{display:none}
+.fitrow .acts{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.fitrow .lbl{font:600 11px var(--f-body);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);display:flex;gap:6px;align-items:center}
+.fitrow .nm{font-weight:600}
+.fitrow .rs{font-size:13px;margin-top:2px}
+@media (max-width:820px){.fitrow{grid-template-columns:minmax(0,1fr);gap:8px}.fitrow .arrow .ar-r{display:none}.fitrow .arrow .ar-d{display:inline;font-size:12px}.fitrow .arrow{justify-content:flex-start}.fitrow .acts{flex-direction:row;flex-wrap:wrap}}
+.gfpicks .fitrow{border-color:color-mix(in srgb,var(--accent-2) 50%,var(--line))}
 </style>
 
 <div class="shell">
@@ -424,9 +493,19 @@ async function loadCards(){
   }catch(e){ dbStatus='failed'; }
 }
 let EDH = null, edhP = null;
-function loadEdh(){ if (!edhP) edhP = fetch('edhrec.json').then(r=>r.ok?r.json():null).then(j=>{ EDH = j || {commanders:{}, combos:{}}; return EDH; }).catch(()=>{ EDH = {commanders:{}, combos:{}}; return EDH; }); return edhP; }
+const EDH_LOADING = new Map();
+function loadEdh(){ if (!edhP) edhP = fetch('edh/index.json').then(r=>r.ok?r.json():null).then(j=>{ EDH = {at:j?j.at:'', index:j?j.commanders:{}, commanders:{}, combos:{}}; for (const d of S.decks) edhShard(d); return EDH; }).catch(()=>{ EDH = {at:'', index:{}, commanders:{}, combos:{}}; return EDH; }); return edhP; }
+// the commander's EDHREC page and combos live in one of 64 small files; fetch it the first time a deck needs it
+function edhShard(d){
+  const c = d && d.cards.cmd[0]; if (!c || !EDH) return null; const k = c.name.toLowerCase(); const ix = EDH.index && EDH.index[k];
+  if (!ix || EDH.commanders[k]) return null; if (EDH_LOADING.has(ix[2])) return EDH_LOADING.get(ix[2]);
+  const pr = fetch(`edh/${String(ix[2]).padStart(2,'0')}.json`).then(r=>r.ok?r.json():{}).then(m=>{ for (const [kk,v] of Object.entries(m)){ EDH.commanders[kk] = {name:v.name, decks:v.decks, cards:v.cards, themes:v.themes}; EDH.combos[kk] = v.combos||[]; }
+    GF_CACHE.clear(); COMBO_CACHE.clear(); HC.clear(); PLAN_CACHE.clear(); if (!S.loading) softRender(); }).catch(()=>{ EDH_LOADING.delete(ix[2]); });
+  EDH_LOADING.set(ix[2], pr); return pr;
+}
+async function edhReady(d){ await loadEdh(); const pr = edhShard(d); if (pr) await pr; }
 const EDH_MAP = new Map();   // cleared for a commander when its list changes
-function edhOf(d){ if (!d.cards.cmd[0]) return null; let e = EDH && EDH.commanders[d.cards.cmd[0].name.toLowerCase()];
+function edhOf(d){ if (!d.cards.cmd[0]) return null; let e = EDH && EDH.commanders[d.cards.cmd[0].name.toLowerCase()]; if (!e && EDH) edhShard(d);
   if (!e && d.popular && d.popular.cmd===d.cards.cmd[0].name) e = {name:d.cards.cmd[0].name, decks:0, claude:true, cards:d.popular.cards, themes:d.popular.themes||[]};
   if (!e) return null;
   if (!EDH_MAP.has(e.name)) EDH_MAP.set(e.name, new Map(e.cards.map(([n,inc,syn,sec])=>[norm(n), {name:n, inc, syn, sec}]))); return {...e, map:EDH_MAP.get(e.name)}; }
@@ -539,7 +618,7 @@ function openCard(name){
     let i=0; const show=()=>{ box.innerHTML = `<img src="${imgs[i]}" alt="${esc(nm)}${imgs.length>1?(i?' (back face)':' (front face)'):''}">${imgs.length>1?`<button class="btn sm" data-flip>Show ${i?'front':'back'} face</button>`:''}`; const f=box.querySelector('[data-flip]'); if (f) f.onclick=()=>{ i=1-i; show(); }; }; show(); });
 }
 document.addEventListener('keydown', e=>{ if (e.key==='Escape' && modalEl) closeCard(); });
-document.addEventListener('toggle', e=>{ if (e.target.classList && e.target.classList.contains('fbox')) S.filtersOpen = e.target.open; }, true);
+document.addEventListener('toggle', e=>{ if (e.target.classList && e.target.classList.contains('fbox')){ if (e.target.classList.contains('fitf')) S.fitFiltersOpen = e.target.open; else S.filtersOpen = e.target.open; } }, true);
 
 /* ---------- parsing ---------- */
 function cleanName(raw){
@@ -608,7 +687,7 @@ const S = {
   busy:{}, chatBusy:false, chatDraft:'', chatErr:null, sampleState:'unknown', limits:null,
   collFilter:'', confirmDelete:false, sim:{}, revBusy:{}, retarget:{}, targetOpen:false, simEx:{}, simRunning:{}, simTimer:{}, popBusy:{}, swapBusy:{}, tagBusy:null, pb:{}, pt:{}, lastLegal:{}, maybeSkip:{}, whyOpen:new Set(), deepBusy:{},
   f:{dir:'all',cat:'all',type:'all',own:'all',price:'all',show:'open'},
-  fit:{tag:'all',type:'all',src:'all',sort:'fit',limit:30}, fitBusy:{}
+  fit:{tag:'all',type:'all',src:'all',sort:'fit',limit:8}, fitBusy:{}, gfSkip:{}, bench:{}, chatOpen:(()=>{ try{ return localStorage.getItem('lab.chatOpen')==='1'; }catch(e){ return false; } })()
 };
 function blankDeck(){ return {id:uid6(), name:'New deck', strategy:'', bracket:3, budget:2, ownedOnly:false, cards:{cmd:[],main:[],maybe:[]}, analysis:null, suggestions:[], chat:[], updatedAt:Date.now()}; }
 function fixDeck(d){
@@ -1054,7 +1133,7 @@ function candidates(d){
   for (const e of list) if (!e.binder && e.decks.length){ const src=S.decks.find(x=>x.name===e.decks[0]); e.move = src ? moveCost(src, e.c.name) : null; }
   return list;
 }
-async function analyze(d){
+async function analyze(d){ await edhReady(d);
   if (S.busy[d.id] && !S.busy[d.id].err) return;
   const sample = await getSample(); if (!sample){ render(); return; }
   S.busy[d.id] = {text:'Loading card text…'}; render();
@@ -1189,7 +1268,7 @@ function reviewConflicts(d){
   for (const m of prose.matchAll(/\*\*(.+?)\*\*/g)){ const c = reviewMatch(d, m[1]); if (c && cut.has(norm(c.name))){ const t=`The review counts on ${c.name}, which the plan cuts`; if (!out.includes(t)) out.push(t); } }
   return out;
 }
-async function reviewDeck(d){
+async function reviewDeck(d){ await edhReady(d);
   const sample = await getSample(); if (!sample) throw {code:'not_granted'};
   await loadTexts(); normalizeReview(d);
   const {rows} = planRows(d); const ci = ciOf(d);
@@ -1323,7 +1402,9 @@ function pickReplacement(d, addName, exclude){
   // never pick a top-100 Commander staple (Sol Ring, Swords...) on our own
   const noStaples = pool.filter(x=>flagged.has(norm(x.c.name)) || !x.i.rank || x.i.rank>100); if (noStaples.some(x=>x.i.ptype!=='land')) pool = noStaples;
   // cards the plan already marks as cuts go first, then the least played
-  const worst = arr => arr.slice().sort((a,b)=>(flagged.has(norm(b.c.name))-flagged.has(norm(a.c.name))) || (b.i.rank||99999)-(a.i.rank||99999))[0];
+  // with EDHREC data, "least played" means least played with this commander
+  const edh = edhOf(d), real = edh && !edh.claude; const inc = n => { const e = real && edh.map.get(norm(n)); return e ? e.inc : 0; };
+  const worst = arr => arr.slice().sort((a,b)=>(flagged.has(norm(b.c.name))-flagged.has(norm(a.c.name))) || (real ? inc(a.c.name)-inc(b.c.name) : 0) || (b.i.rank||99999)-(a.i.rank||99999))[0];
   if (i.ptype==='land'){ const basics=pool.filter(x=>/Basic/.test(x.i.type)).sort((a,b)=>b.c.q-a.c.q); if (basics.length) return basics[0].c.name; const ls=pool.filter(x=>x.i.ptype==='land'); return ls.length ? worst(ls).c.name : null; }
   const nonland = pool.filter(x=>x.i.ptype!=='land');
   const roles = i.tags.filter(t=>ROLES.includes(t) && t!=='land');
@@ -1477,7 +1558,7 @@ Reply with JSON only: {"verdict":"defend"|"concede","reply":"2-4 sentences to th
 }
 
 /* chat */
-async function sendChat(d, text){
+async function sendChat(d, text){ await edhReady(d);
   text = text.trim(); if (!text || S.chatBusy) return;
   const sample = await getSample(); if (!sample){ render(); return; }
   d.chat.push({role:'user',content:text}); S.chatDraft=''; S.chatBusy=true; S.chatErr=null;
@@ -1600,7 +1681,7 @@ function targetPanel(d){
 }
 
 /* ---------- undo: every change to a deck can be taken back, newest first; the history is saved with the deck ---------- */
-const UNDO_ACTS = new Set(['gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext']);
+const UNDO_ACTS = new Set(['gf-swap','gf-dismiss','gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext']);
 function undoSnap(d){ return {cards:JSON.stringify(d.cards), sugg:new Map(d.suggestions.map(x=>[x.id, JSON.stringify(x)])), ids:d.suggestions.map(x=>x.id), likes:JSON.stringify(d.likes||null), maybeRep:JSON.stringify(d.maybeRep||{}), review:JSON.stringify(d.review||null), path:d.path||null, curveProfile:d.curveProfile||null, recFrom:d.recFrom||null, games:JSON.stringify(d.games||[]), bracket:d.bracket, powerGoal:d.powerGoal||null, sig:d.analysis?d.analysis.sig:null}; }
 function undoRecord(d, b, label){
   const e = {at:Date.now(), label:String(label||'Last change').slice(0,160)}; let any=false;
@@ -1869,7 +1950,7 @@ function otherClaims(d){
   return m;
 }
 // Second pass: Claude checks every swap in the plan, upgrades or drops weak ones, and adds what's missing.
-async function primeCheck(d){
+async function primeCheck(d){ await edhReady(d);
   const sample = await getSample(); if (!sample) throw {code:'not_granted'};
   await loadTexts();
   const {rows} = planRows(d); const ci = ciOf(d);
@@ -2040,10 +2121,12 @@ function renderDeck(d){
   const st = deckStatus(d);
   { const legal = st.total===100 && !legalBad(st); const was = S.lastLegal[d.id]; S.lastLegal[d.id]=legal; if (was===false && legal) setTimeout(()=>{ toast('✨ 100 cards and legal. Shuffle up!'); const h=document.querySelector('.deck-head'); if (h && !matchMedia('(prefers-reduced-motion: reduce)').matches){ h.classList.remove('cheer'); void h.offsetWidth; h.classList.add('cheer'); } }, 50); } const open=d.suggestions.filter(s=>s.status==='open');
   const busy = S.busy[d.id];
-  const tabs = [['status','Status'],['sugg',(()=>{ const n=d.suggestions.length?planRows(d).rows.length:0; return `Plan${n?` (${n})`:''}`; })()],['curve','Curve'],['maybe',`Maybeboard${d.cards.maybe.length?` (${sum(d.cards.maybe.map(c=>c.q))})`:''}`],['fits','Great fits'],['play','Playtest'],['list','Decklist'],['settings','Settings']];
+  if (S.tab==='fits') S.tab='sugg';
+  const tabs = [['status','Overview'],['sugg',(()=>{ const n=d.suggestions.length?planRows(d).rows.length:0; return `Plan${n?` (${n})`:''}`; })()],['curve','Curve'],['maybe',`Maybeboard${d.cards.maybe.length?` (${sum(d.cards.maybe.map(c=>c.q))})`:''}`],['play','Playtest'],['list','Decklist'],['settings','Settings']];
   setTimeout(()=>fillTileImages(),0);
   $('#view').innerHTML = `${dbBanner()}
-  <div class="deck-head">
+  <div class="deck-head hero">
+    ${d.cards.cmd[0]&&IMG_INDEX&&IMG_INDEX.has(norm(d.cards.cmd[0].name))?`<div class="hero-bg" data-img="${esc(norm(d.cards.cmd[0].name))}" aria-hidden="true"></div>`:''}
     <div class="deck-title">${d.cards.cmd[0]?`<button type="button" class="ptcard cardlink cmdimg" data-card="${esc(d.cards.cmd[0].name)}" data-img="${esc(norm(d.cards.cmd[0].name))}" aria-label="${esc(d.cards.cmd[0].name)} details"></button>`:''}<div style="min-width:0"><div class="eyebrow">${d.cards.cmd.length?d.cards.cmd.map(c=>cl(c.name)).join(' & '):'No commander'}</div><h1>${esc(d.name)}</h1></div>${pips(st.ci)}</div>
     <div class="row">
       ${sizePill(st)}
@@ -2060,15 +2143,16 @@ function renderDeck(d){
     </div>
     ${busy?(busy.err?`<p class="err" style="margin:0">${esc(busy.err)}</p>`:`<div class="working"><span class="spin"></span><span id="busy-text">${esc(busy.text)}</span></div>`):''}
     ${S.targetOpen || S.retarget[d.id] ? targetPanel(d) : ''}
-    ${dbStatus==='ok' ? nextMoveBar(d) : ''}
   </div>
-  <div class="deck-layout">
+  <div class="deck-layout ${S.chatOpen?'chat-on':''}">
     <section style="min-width:0">
       <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="tab" data-t="${k}" aria-selected="${S.tab===k}">${esc(l)}</button>`).join('')}</div>
-      <div class="tabpanel">${S.tab==='status'?tabStatus(d,st):S.tab==='sugg'?tabSugg(d):S.tab==='maybe'?tabMaybe(d):S.tab==='fits'?tabFits(d):S.tab==='play'?tabPlay(d):S.tab==='curve'?tabCurve(d):S.tab==='list'?tabList(d,st):tabSettings(d)}</div>
+      <div class="tabpanel">${S.tab==='status'?tabStatus(d,st):S.tab==='sugg'?tabSugg(d):S.tab==='maybe'?tabMaybe(d):S.tab==='play'?tabPlay(d):S.tab==='curve'?tabCurve(d):S.tab==='list'?tabList(d,st):tabSettings(d)}</div>
+      ${dbStatus==='ok' ? `<div class="dock">${nextMoveBar(d)}</div>` : ''}
     </section>
-    <aside class="panel chat" id="chat">${chatInner(d)}</aside>
-  </div>`;
+    <aside class="panel chat" id="chat" aria-label="Ask Claude about this deck" ${S.chatOpen?'':'hidden'}>${chatInner(d)}</aside>
+  </div>
+  <button type="button" class="chatfab ${S.chatOpen?'on':''}" data-act="chat-toggle" aria-expanded="${S.chatOpen}" aria-controls="chat" aria-label="${S.chatOpen?'Close chat':'Ask Claude'}">${S.chatOpen?'✕<span class="fabtxt"> Close chat</span>':'✦<span class="fabtxt"> Ask Claude</span>'}</button>`;
 }
 
 function reviewPanel(d){
@@ -2124,7 +2208,7 @@ function nextMove(d){
 }
 function nextMoveBar(d){
   const m = nextMove(d); if (!m) return '';
-  return `<div class="nextmove"><span class="eyebrow">Next best move</span><span style="flex:1;min-width:200px">${esc(m.t)}</span><button class="btn sm primary" data-act="${m.act}" ${m.tab?`data-t="${m.tab}"`:''} ${m.id?`data-id="${esc(m.id)}"`:''} ${m.r?`data-r="${esc(m.r)}"`:''} ${m.n?`data-n="${esc(m.n)}"`:''}>${esc(m.label)}</button></div>`;
+  return `<div class="nextmove"><span class="eyebrow">Next step</span><span style="flex:1;min-width:200px">${esc(m.t)}</span><button class="btn sm primary" data-act="${m.act}" ${m.tab?`data-t="${m.tab}"`:''} ${m.id?`data-id="${esc(m.id)}"`:''} ${m.r?`data-r="${esc(m.r)}"`:''} ${m.n?`data-n="${esc(m.n)}"`:''}>${esc(m.label)}</button></div>`;
 }
 function simStrip(d){
   const r = d.simReport; const busy = S.simRunning[d.id] || S.swapBusy[d.id];
@@ -2144,6 +2228,54 @@ function ratingsHtml(d){
     ${d.simReport?`<p class="small" style="margin:0"><b>Playtest:</b> wins ${d.simReport.win[4]}% of 4-player games (fair share 25%), ${d.simReport.win[2]}% 1-on-1${d.simReport.after?`; ${d.simReport.after.win[4]}% / ${d.simReport.after.win[2]}% with the plan`:''}. <button class="linkbtn" data-act="tab" data-t="play">See the report</button></p>`:''}
     <p class="muted small" style="margin:0">${a&&a.rating?`Live: Claude rated it ${esc(ago(a.at))}; the colored numbers show how your changes since have moved each rating.`:'Estimated from the cards’ roles, curve and how often they’re played.'} Goal: power ${powerGoal(d)} at bracket ${d.bracket}. <button class="linkbtn" data-act="target">Change target</button></p>`;
 }
+const GRADES = ['S','A','B','C','D','F'];
+const BRACKET_NAME = {1:'Exhibition',2:'Core',3:'Upgraded',4:'Optimized',5:'cEDH'};
+function gradeRole(v, t){ if (!t) return null; const [lo, hi] = t; if (v>=lo) return v>=hi && v<=hi+2 ? 'S' : 'A'; const g = lo-v; return g<=1?'B':g<=2?'C':g<=4?'D':'F'; }
+function benchmarks(d){
+  const st = deckStatus(d); const tg = targetsFor(d); const all = [...d.cards.cmd, ...d.cards.main]; const ms = manaStats(all); const r = simFresh(d) ? d.simReport : null;
+  const ledger = tag => all.map(c=>({c, i:card(c.name)})).filter(x=>x.i && x.i.tags.includes(tag) && x.i.ptype!=='land').sort((a,b)=>a.i.cmc-b.i.cmc).map(x=>x.c.name);
+  const role = (id, tag, name, q) => { const v = st.roles[tag]||0, t = tg[tag]; const g = gradeRole(v, t); return {id, name, tag, grade:g, q, why: t ? `${v} card${v===1?'':'s'} ${v>t[1]+2?'— more than this deck needs; some could become threats or interaction':v>=t[0]?'— right in the target range':`— ${t[0]-v} short of the target`} (${t[0]}–${t[1]} for this deck).` : `${v} cards.`, cards: ledger(tag)}; };
+  const lands = (()=>{ const diff = ms.lands - ms.rec; const a = Math.abs(diff); const g = a===0?'S':a<=1?'A':a<=2?'B':a<=3?'C':a<=4?'D':'F';
+    return {id:'lands', name:'Land count', tag:'land', grade:g, q:'Can it make its land drops without flooding?', why:`${ms.lands} lands; about ${ms.rec} recommended for this curve and ramp${diff?` (${diff>0?diff+' over':(-diff)+' under'})`:''}.`, cards: all.filter(c=>card(c.name)?.ptype==='land').map(c=>c.q>1?`${c.name} ×${c.q}`:c.name)}; })();
+  const colors = (()=>{ const cn = colorNeeds(d, all); if (!cn) return {id:'colors', name:'Color sources', grade:'S', q:'Can it cast its spells on curve?', why:`A ${st.ci.size?'one-color':'colorless'} deck: every land makes the right color.`, cards:[]};
+    const worst = Math.min(...cn.ci.map(c=>cn.gap[c])); const g = worst>=1?'S':worst>=0?'A':worst>=-1?'B':worst>=-2?'C':worst>=-4?'D':'F'; const short = cn.ci.filter(c=>cn.gap[c]<0);
+    return {id:'colors', name:'Color sources', grade:g, q:'Can it cast its spells on curve?', why: short.length ? `${short.map(c=>`${COLOR_NAME[c]}: ${cn.src[c]} sources, needs about ${cn.need[c]}`).join('; ')}. The Curve tab can swap basics for you.` : `Every color has enough sources (${cn.ci.map(c=>`${COLOR_NAME[c]} ${cn.src[c]}`).join(', ')}).`, cards: short.flatMap(c=>cn.drivers[c].map(x=>x.name))}; })();
+  const curve = (()=>{ const a = st.avgMv||0; const g = a<=2.8?'S':a<=3.1?'A':a<=3.4?'B':a<=3.7?'C':a<=4?'D':'F';
+    return {id:'curve', name:'Mana curve', grade:g, q:'Does it do things early, or wait around?', why:`Average mana value ${a.toFixed(2)} (nonland). ${st.curve.slice(6).reduce((x,c)=>x+c.cr+c.ot,0)} cards cost 6 or more.`, cards: all.map(c=>card(c.name)).filter(i=>i && i.ptype!=='land' && i.cmc>=6).sort((x,y)=>y.cmc-x.cmc).map(i=>i.name)}; })();
+  const swing = r ? (r.swing||[]).map(x=>x.name) : [];
+  const speed = r ? (()=>{ const t = r.medWin4||0; const g = !t?'F':t<=6?'S':t<=7?'A':t<=8?'B':t<=9?'C':t<=11?'D':'F'; return {id:'speed', name:'Speed', grade:g, q:'How fast does it close a game?', why: t ? `Its playtest wins usually come around turn ${t} in a 4-player pod.` : 'It rarely wins in the playtest.', cards: swing}; })() : {id:'speed', name:'Speed', grade:null, q:'How fast does it close a game?', why:'Runs after the playtest finishes.', cards:[]};
+  const wins = r ? (()=>{ const w = r.win[4]; const g = w>=34?'S':w>=28?'A':w>=23?'B':w>=18?'C':w>=13?'D':'F'; return {id:'wins', name:'Win rate', grade:g, q:'How often does it win a 4-player game?', why:`Wins ${w}% of simulated 4-player games (a fair share is 25%), ${r.win[2]}% of 1-on-1s. Cards it wins more with are listed.`, cards: swing}; })() : {id:'wins', name:'Win rate', grade:null, q:'How often does it win a 4-player game?', why:'Runs after the playtest finishes.', cards:[]};
+  const wipe = r && r.wipe ? (()=>{ const n = r.wipe.never; const g = n<=10?'S':n<=20?'A':n<=30?'B':n<=40?'C':n<=55?'D':'F'; return {id:'wipe', name:'Wipe recovery', grade:g, q:'Does it come back after a board wipe?', why:`After a wipe it rebuilds in about ${r.wipe.rebuild} turns; ${n}% of the time it never does.`, cards:[...ledger('recursion'), ...ledger('protection')]}; })() : {id:'wipe', name:'Wipe recovery', grade:null, q:'Does it come back after a board wipe?', why:'Runs after the playtest finishes.', cards:[]};
+  return [
+    {g:'Resources', items:[lands, role('ramp','ramp','Ramp','Can it get ahead on mana?'), role('draw','draw','Card draw','Does it keep its hand full?')]},
+    {g:'Consistency', items:[curve, colors]},
+    {g:'Interaction', items:[role('removal','removal','Spot removal','Can it answer one big threat?'), role('sweeper','sweeper','Board wipes','Can it reset a board it’s losing?')]},
+    {g:'Resilience', items:[role('protection','protection','Protection','Can it keep its key pieces alive?'), role('recursion','recursion','Recursion','Can it get cards back?'), wipe]},
+    {g:'Pressure', items:[role('finisher','finisher','Finishers','Does it have real ways to end the game?'), speed, wins]},
+  ];
+}
+function gradeRing(g, big){ const i = g ? GRADES.indexOf(g) : -1; const frac = i<0 ? 0 : (6-i)/6; const cls = i<0?'':i<=1?'g-good':i<=3?'g-mid':'g-bad'; const R = big?26:22, C = 2*Math.PI*R, sz = big?64:54;
+  return `<span class="ring ${cls} ${big?'big':''}" aria-hidden="true"><svg viewBox="0 0 ${sz} ${sz}" width="${sz}" height="${sz}"><circle cx="${sz/2}" cy="${sz/2}" r="${R}" class="trk"/><circle cx="${sz/2}" cy="${sz/2}" r="${R}" class="val" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 ${sz/2} ${sz/2})"/></svg><b>${g||'–'}</b></span>`; }
+function scorePanel(d, st){
+  const B = benchmarks(d); const lp = r1(liveRatings(d).power); const r = simFresh(d) ? d.simReport : null; const sel = S.bench[d.id];
+  const th = Object.entries(st.themes).filter(([,v])=>v>=6).sort((a,b)=>b[1]-a[1]).slice(0,2).map(([k])=>LABEL[k]);
+  const cs = EDH ? comboStatus(d) : {have:[]};
+  const frac = Math.max(0, Math.min(1, lp/10)), C = 2*Math.PI*34;
+  const item = B.flatMap(g=>g.items).find(x=>x.id===sel);
+  return `<div class="panel score">
+    <div class="scorehead">
+      <span class="power" aria-label="Power ${lp.toFixed(1)} of 10"><svg viewBox="0 0 84 84" width="84" height="84"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent-2)"/></linearGradient></defs><circle cx="42" cy="42" r="34" class="trk"/><circle cx="42" cy="42" r="34" class="val" stroke="url(#pg)" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 42 42)"/></svg><b class="num">${lp.toFixed(1)}</b></span>
+      <div style="min-width:0;flex:1"><h2 style="margin:0">Bracket ${st.bracket.est} · ${BRACKET_NAME[st.bracket.est]||''}${st.bracket.est!==d.bracket?` <span class="muted" style="font-size:.7em">target ${d.bracket}</span>`:''}</h2>
+        <p class="muted small" style="margin:2px 0 0">${[th.length?th.join(' / '):null, `power ${lp.toFixed(1)} of 10 (goal ${powerGoal(d)})`, r?`wins ${r.win[4]}% of 4-player playtests${r.medWin4?`, around turn ${r.medWin4}`:''}`:null, cs.have.length?`${cs.have.length} combo${cs.have.length===1?'':'s'} in the deck`:null].filter(Boolean).join(' · ')}</p>
+        <p class="muted small" style="margin:2px 0 0">${esc(st.bracket.why.join(', '))}</p></div>
+    </div>
+    <div class="bench-head"><h3>Benchmarks</h3><span class="muted small">Pick one to see why it got its grade and which cards earn it.</span></div>
+    <div class="bench">${B.map(g=>`<div class="bgroup"><div class="eyebrow">${g.g}</div>${g.items.map(x=>`<button type="button" class="btile ${sel===x.id?'on':''}" data-act="bench" data-v="${x.id}" aria-expanded="${sel===x.id}"><span class="bname">${esc(x.name)}</span>${gradeRing(x.grade)}</button>`).join('')}</div>`).join('')}</div>
+    ${item?`<div class="bdetail"><div class="row" style="align-items:center;gap:12px">${gradeRing(item.grade, true)}<div style="flex:1;min-width:200px"><h3 style="margin:0">${esc(item.name)}</h3><p class="muted small" style="margin:0;font-style:italic">${esc(item.q)}</p></div>${item.tag&&item.tag!=='land'?`<button class="btn sm" data-act="tab" data-t="fits" data-tag="${item.tag}">Find more ${esc(LABEL[item.tag].toLowerCase())}</button>`:item.id==='colors'||item.id==='curve'||item.id==='lands'?`<button class="btn sm" data-act="tab" data-t="curve">Open the curve tools</button>`:item.id!=='colors'?`<button class="btn sm" data-act="tab" data-t="play">Open the playtest</button>`:''}</div>
+      <p style="margin:8px 0 0">${esc(item.why)}</p>
+      ${item.cards.length?`<div class="ledger"><div class="eyebrow">Card ledger · ${item.cards.length} card${item.cards.length===1?'':'s'}</div><p style="margin:4px 0 0">${item.cards.slice(0,40).map(n=>cl(n.replace(/ ×\d+$/,''), n)).join('<span class="dotsep"> · </span>')}</p></div>`:''}</div>`:''}
+  </div>`;
+}
 function tabStatus(d, st){
   const a = d.analysis;
   const maxC = Math.max(1,...st.curve.map(c=>c.cr+c.ot));
@@ -2161,7 +2293,7 @@ function tabStatus(d, st){
   const mana = st.ci.size>1 ? 'WUBRG'.split('').filter(c=>st.ci.has(c)).map(c=>{ const pp=st.pips[c]/totalPips*100, sp=st.sources[c]/totalSrc*100; const low = cnS ? cnS.gap[c] < -1 : (st.sources[c] < 15 && sp < pp-10);
       return `<div class="manarow"><span class="pip ${c}">${c}</span><div class="manabars"><i style="width:${pp}%;background:var(--accent-2)"></i><i style="width:${sp}%;background:var(--accent)"></i></div><span class="small num">${Math.round(st.pips[c])} symbols · ${cnS?cnS.src[c]:st.sources[c]} sources${cnS?` (needs ~${cnS.need[c]})`:''}${low?' <button class="pill warn" style="border:0;cursor:pointer" data-act="tab" data-t="curve">low: fix</button>':''}</span></div>`; }).join('') : '';
   const r = a && a.rating;
-  return `${fillSlotPanel(d)}${reviewPanel(d)}
+  return `${fillSlotPanel(d)}${dbStatus==='ok'&&d.cards.cmd.length?scorePanel(d, st):''}${reviewPanel(d)}
     ${a?`<div class="panel" style="display:flex;flex-direction:column;gap:12px">
       <div><div class="eyebrow">${esc(a.archetype||'Analysis')}</div><h2>Where this deck stands</h2></div>
       <p style="margin:0;max-width:75ch">${esc(a.summary)}</p>
@@ -2332,8 +2464,9 @@ function swapRow(d, r){
   const MV = {free:'good', buy:'warn', hurts:'bad', minor:''};
   return `<div class="swap">
     <div class="side in">
-      <div class="lbl">In${s.qty>1?` ×${s.qty}`:''} ${i&&i.flags.includes('G')?'<span class="pill warn">Game Changer</span>':''}${(()=>{ const t = swapTest(d, s.id); if (!t) return ''; const sc = swapScore(t); return `<span class="pill ${sc>=1.5?'good':sc<=-1.5?'bad':''}" title="Playtested alone on the same 1,200 shuffles as the deck without it: 4-player ${t.d4>=0?'+':''}${t.d4}, 3-player ${t.d3>=0?'+':''}${t.d3}, 1-on-1 ${t.d2>=0?'+':''}${t.d2} win points">${sc>=1.5?'▲':sc<=-1.5?'▼':'≈'} playtest ${sc>=0?'+':''}${sc.toFixed(1)}</span>`; })()}</div>
+      <div class="lbl">In${s.qty>1?` ×${s.qty}`:''} ${i&&i.flags.includes('G')?'<span class="pill warn">Game Changer</span>':''}</div>
       <div class="nm">${cl(s.card)} ${i?priceTag(i.price):''}</div>
+      ${trustHtml(d, s.card, s.source||'analysis', s.id)}
       <div class="muted small">${esc(cardMeta(i, ownLabel(o)))}</div>
       <div class="rs">${esc(s.reason)}</div>
       ${mv?`<div class="move small"><span class="pill ${MV[mv.level]}">${esc({free:'Cut by '+mv.src.name+'’s plan',buy:'Buy a 2nd copy',hurts:'Hurts '+mv.src.name,minor:'Move from '+mv.src.name}[mv.level])}</span> ${esc(mv.text)}${mv.alt?` ${cl(mv.alt.name)} is a spare you own. <button class="btn sm" data-act="altuse" data-id="${esc(s.id)}" data-alt="${esc(mv.alt.name)}">Use it instead</button>`:''}</div>`:''}
@@ -2344,7 +2477,7 @@ function swapRow(d, r){
       ${s.addOnly ? `<div class="lbl">Out</div><div class="rs"><b>Nothing.</b> This add fills an empty slot (the deck has ${deckStatus(d).total} cards).</div>` : r.rp ? `<div class="lbl">Out <select class="pick" data-rep="${esc(s.id)}" aria-label="Card to replace">${opts}</select><button type="button" class="iconbtn" data-act="nextrep" data-id="${esc(s.id)}" title="Suggest another card to replace">↻ Another</button></div>
       <div class="nm">${cl(r.rp.name)}</div>
       <div class="muted small">${esc(cardMeta(j, REP_SRC[r.rp.src]||''))}</div>
-      <div class="rs">${esc(r.cut&&r.cut.reason ? r.cut.reason : (x&&x.why)||'')}</div>` : `<div class="lbl">Out</div><div class="rs">No card picked to replace. Use “Add only”, or pick one in the deck list.</div>`}
+      <div class="rs">${esc(r.cut&&r.cut.reason ? r.cut.reason : r.rp.src==='auto' ? cutReason(d, s.card, r.rp.name).why : (x&&x.why)||'')}</div>` : `<div class="lbl">Out</div><div class="rs">No card picked to replace. Use “Add only”, or pick one in the deck list.</div>`}
     </div>
     <div class="acts">
       ${s.addOnly ? `<button class="btn sm primary" data-act="apply" data-id="${esc(s.id)}">Add</button>` : `<button class="btn sm primary" data-act="swap" data-id="${esc(s.id)}" ${r.rp?`data-r="${esc(r.rp.name)}"`:'disabled'}>Swap</button>
@@ -2399,7 +2532,7 @@ function pathCard(d, x, cur, rec){
     <p>${esc(x.summary||'')}</p><div class="row"><span class="muted small">${n} swap${n===1?'':'s'}</span><span class="spacer"></span>${cur?'':`<button class="btn sm" data-act="setpath" data-v="${esc(x.id)}">Use this path</button>`}</div></div>`;
 }
 function tabSugg(d){
-  if (!d.suggestions.length) return `<div class="panel empty"><h2>No suggestions yet</h2><p class="muted" style="margin:0">Run an analysis, or ask in the chat. Claude suggests core fixes and a recommended path for the deck, and they show up here.</p><button class="btn primary" data-act="analyze" ${claudeOff()||dbStatus!=='ok'?'disabled':''}>Analyze with Claude</button></div>`;
+  if (!d.suggestions.length) return `${fillSlotPanel(d)}<div class="panel empty"><h2>No plan yet</h2><p class="muted" style="margin:0">Run an analysis, or ask Claude. Claude suggests core fixes and a recommended path for the deck, and they show up here. Meanwhile, the great fits below come straight from EDHREC, combos and your deck’s gaps.</p><button class="btn primary" data-act="analyze" ${claudeOff()||dbStatus!=='ok'?'disabled':''}>Analyze with Claude</button></div>${dbStatus==='ok'&&d.cards.cmd.length?tabFits(d):''}`;
   const dirs = d.analysis?.directions||[]; const f=S.f; const p = pathOf(d); const rec = d.analysis?.recommended || (dirs[0]&&dirs[0].id);
   const cur = dirs.find(x=>x.id===p); const st = deckStatus(d);
   const {rows:rows0, loose} = planRows(d, true); const rows = S.planSort==='playtest' && swapsFresh(d) ? rows0.slice().sort((a,b)=>swapScore(swapTest(d,b.s.id))-swapScore(swapTest(d,a.s.id))) : rows0; const ready = rows.filter(r=>r.rp || (r.s.addOnly && st.total<100)).length;
@@ -2434,7 +2567,8 @@ function tabSugg(d){
       ${rows.length ? rows.map(r=>swapRow(d,r).replace('<div class="lbl">In', `<div class="lbl"><span class="tag ${r.s.source==='review'?'pro':''}" style="text-transform:none;letter-spacing:0;font-family:var(--f-body);font-weight:500">${esc(r.s.source==='review'?'★ Pro pick':r.s.source==='curve'?'Curve fix':tagOf(r.s.direction))}</span> In`)).join('') : `<p class="muted">${filtersActive?'No swaps match these filters.':'Nothing left in this plan. Pick another path, or press Re-analyze for fresh suggestions.'}</p>`}
       ${loose.length?`<div class="muted small" style="margin-top:6px"><b>Extra cuts</b>: not needed by a swap above. Use them to make room for maybeboard cards or your own picks.</div>${loose.map(c=>cutRow(d,c)).join('')}`:''}
     </section>
-    ${hist.length?`<section class="group"><div class="group-head"><h3>Applied &amp; dismissed</h3></div><div class="sugg">${hist.map(x=>suggItem(d,x)).join('')}</div></section>`:''}`;
+    ${hist.length?`<section class="group"><div class="group-head"><h3>Applied &amp; dismissed</h3></div><div class="sugg">${hist.map(x=>suggItem(d,x)).join('')}</div></section>`:''}
+    ${dbStatus==='ok'&&d.cards.cmd.length?tabFits(d):''}`;
 }
 // Local curve and land fixes, using spare cards you own first.
 function curveFixes(d){
@@ -2871,7 +3005,7 @@ async function runSim(d, quiet){
   const job = runSimRaw(d, quiet); S.simRunning[d.id] = job;
   try { return await job; } finally { delete S.simRunning[d.id]; }
 }
-async function runSimRaw(d, quiet){
+async function runSimRaw(d, quiet){ await edhReady(d);
   const prev = S.sim[d.id];
   if (quiet && prev && !prev.busy) prev.refreshing = true; else S.sim[d.id] = {busy:true, prog:0};
   if (!quiet) render();
@@ -3149,7 +3283,7 @@ function greatFits(d){
     const txt = TEXTS ? (TEXTS.get(k)||'').toLowerCase() : '';
     if (txt && (c.ptype==='instant'||c.ptype==='sorcery') && c.tags.includes('ramp') && !/search your library|onto the battlefield/.test(txt)) sc -= 2.5;   // one-shot rituals: great in cEDH, a wasted card at a casual table
     if (isLand && ![...(c.produced||'')].some(ch=>ci.has(ch)) && !/search your library/.test(txt)) sc -= 1.5;   // colorless utility lands strain colored costs
-    if (hooks.length){ const h = hooks.find(([,re])=>re.test(txt)); if (h){ sc += 1.4; why.push(`works with ${cmdName}: ${h[0]}`); } }
+    let hookHit = false; if (hooks.length){ const h = hooks.find(([,re])=>re.test(txt)); if (h){ hookHit = true; sc += 1.4; why.push(`works with ${cmdName}: ${h[0]}`); } }
     let th=0; for (const [t,v] of themes) if (c.tags.includes(t) && th<2){ th++; sc += 0.7*v/top; why.push(`fits your ${LABEL[t].toLowerCase()} theme (${v} cards)`); }
     if (!th && !why.length) for (const t of cmdThemes) if (c.tags.includes(t)){ sc += 0.5; why.push(`works with ${cmdName} (${LABEL[t].toLowerCase()})`); break; }
     const tribal = tribe.find(t=>new RegExp('\\b'+t+'\\b').test(c.main)); if (tribal){ sc += 1.3; why.push(`${/^[AEIOU]/.test(tribal)?'an':'a'} ${tribal} for your tribe`); }
@@ -3157,6 +3291,8 @@ function greatFits(d){
     let nr=0; for (const r in needs) if (c.tags.includes(r)){ if (needs[r]>0 && nr<2){ nr++; sc += 0.8*Math.min(2,needs[r]); why.unshift(`fills ${LABEL[r].toLowerCase()}: you have ${st.roles[r]||0}, target ${tg[r][0]}–${tg[r][1]}`); } else if (needs[r]<0) sc -= 0.5; }
     if (c.ptype==='land'){ if (landNeed>=1){ sc += 1; why.push(`you’re ${landNeed} land${landNeed===1?'':'s'} under the recommended ${ms.rec}`); } else if (!c.tags.some(t=>ROLES.includes(t) && t!=='land')) sc -= 1.2; if (c.flags.includes('E')) sc -= 0.6; }
     else { const b = Math.min(7, Math.round(c.cmc)); if (over[b]>=2) sc -= 0.7; else if (over[b]<=-2){ sc += 0.4; why.push(`your ${b===7?'7+':b}-drop slot is light`); } }
+    // with real EDHREC data, a card this commander's players don't run needs its own reason to be here
+    if (edh && !edh.claude && !e && !cb && !hookHit && !tribal && !th && c.ptype!=='land') sc -= 1.6;
     if (!why.length && sc < 2.2) continue;
     raw.push({c, sc, why});
   }
@@ -3175,26 +3311,82 @@ function greatFits(d){
   out.sort((a,b)=>b.sc-a.sc);
   GF_CACHE.set(d.id, {key, val:out}); return out;
 }
+/* ---------- trust badges: what backs each suggestion ---------- */
+const GFI = new WeakMap();
+function gfIndex(d){ const l = greatFits(d); let m = GFI.get(l); if (!m){ m = new Map(l.map(f=>[norm(f.c.name), f])); GFI.set(l, m); } return m; }
+const LOCAL_SRC = new Set(['fit','curve','mana','color','colorfix','tap']);
+function trustOf(d, name, src, sid){
+  const k = norm(name), out = [], edh = edhOf(d), e = edh && edh.map.get(k), real = edh && !edh.claude; const cmdN = edh ? edh.name.split(',')[0] : 'this commander';
+  const cb = EDH && d.cards.cmd[0] ? comboStatus(d).near.find(c=>norm(c.add.name)===k) : null;
+  if (cb) out.push({k:'combo', t:'Combo', tip:`Completes ${cb.cards.join(' + ')}: ${cb.makes.join(', ')} (Commander Spellbook)`});
+  if (e && real && e.inc>=10) out.push({k:'popular', t:`Popular ${e.inc}%`, tip:`In ${e.inc}% of ${edh.decks.toLocaleString()} ${edh.name} decks on EDHREC (${EDH.at})`});
+  if (e && real && e.syn>=0.2) out.push({k:'synergy', t:`Synergy +${e.syn}`, tip:`EDHREC synergy +${e.syn}: ${cmdN} decks play it much more often than other decks in these colors`});
+  else if (dbStatus==='ok'){ const f = gfIndex(d).get(k); const w = f && f.why.find(x=>/^works with|theme \(|for your tribe/.test(x)); if (w) out.push({k:'synergy', t:'Synergy', tip:cap(w)+' (from the card’s rules text)'}); }
+  const t = sid && swapTest(d, sid); if (t){ const sc = swapScore(t); const tip = `Playtested alone on the same shuffles as the deck without it: 4-player ${t.d4>=0?'+':''}${t.d4}, 3-player ${t.d3>=0?'+':''}${t.d3}, 1-on-1 ${t.d2>=0?'+':''}${t.d2} win points`;
+    out.push(sc>=1 ? {k:'tested', t:`Playtest +${sc.toFixed(1)}`, tip} : sc<=-1.5 ? {k:'risk', t:`Playtest ${sc.toFixed(1)}`, tip} : {k:'flat', t:'Playtest ≈', tip}); }
+  if (e && edh.claude) out.push({k:'estimate', t:'Claude’s estimate', tip:`No EDHREC snapshot for ${edh.name}: Claude estimated how popular this card is with it`});
+  const data = out.some(x=>['combo','popular','synergy','tested'].includes(x.k));
+  if (!LOCAL_SRC.has(src) && src!=null && !data) out.push({k:'claude', t:'Claude’s idea', tip:'Suggested by Claude. No EDHREC, combo or playtest data backs it yet, so give it a second look'});
+  if (src==='fit' && !data && !out.length) out.push({k:'staple', t:'Staple', tip:'One of the most-played cards in these colors across all of Commander'});
+  return out;
+}
+const TRUST_ICON = {combo:'∞', popular:'▲', synergy:'✦', tested:'⚗', risk:'⚠', flat:'⚗', estimate:'≈', claude:'✎', staple:'●'};
+function trustHtml(d, name, src, sid){ const t = trustOf(d, name, src, sid); return t.length ? `<span class="trustrow">${t.map(x=>`<span class="trust t-${x.k}" title="${esc(x.tip)}"><span aria-hidden="true">${TRUST_ICON[x.k]}</span> ${esc(x.t)}</span>`).join('')}</span>` : ''; }
 function gfReplacement(d, name){ const ex = new Set(d.suggestions.filter(x=>x.kind==='add' && x.status==='open' && x.replaces).map(x=>norm(x.replaces))); return pickReplacement(d, name, ex); }
 function gfRow(d, f, short, claude){
   return `<div class="gfrow">
     ${IMG_INDEX && IMG_INDEX.has(norm(f.c.name)) ? `<button type="button" class="ptcard cardlink gfimg" data-card="${esc(f.c.name)}" data-img="${esc(norm(f.c.name))}" aria-label="${esc(f.c.name)} details"></button>` : `<button type="button" class="cardlink gfimg gfnoimg" data-card="${esc(f.c.name)}" aria-label="${esc(f.c.name)} details"><span>${esc((f.c.cost||'').replace(/[{}]/g,'')||cap(f.c.ptype))}</span></button>`}
     <div class="gfbody"><div class="row" style="gap:6px"><b>${cl(f.c.name)}</b><span class="muted small">${esc(cardMeta(f.c))}</span>${f.planned?'<span class="pill acc">In your plan</span>':''}${f.c.flags.includes('G')?'<span class="pill warn">Game Changer</span>':''}</div>
-      ${claude?`<div class="small" style="margin-top:2px"><b>★ Claude:</b> ${esc(claude.why)}</div>`:''}
+      ${trustHtml(d, f.c.name, 'fit')}${claude?`<div class="small" style="margin-top:2px"><b>★ Claude:</b> ${esc(claude.why)}</div>`:''}
       <div class="small muted" style="margin-top:2px">${esc(cap(f.why.slice(0,3).join(' · ')||'one of the most-played cards in these colors'))}</div>
       <div class="small" style="margin-top:2px">${f.spare?'<span class="pill good">Spare you own</span>':`<span class="muted">${esc(f.own)}</span>`} ${f.spare?'':priceTag(f.c.price)} <span class="muted">· EDHREC #${(f.c.rank||0).toLocaleString()}</span></div></div>
     <div class="gfacts">${short?`<button class="btn sm primary" data-act="gf-add" data-n="${esc(f.c.name)}">Add</button>`:''}${f.planned?'':`<button class="btn sm ${short?'':'primary'}" data-act="gf-plan" data-n="${esc(f.c.name)}" ${claude&&claude.replaces?`data-r="${esc(claude.replaces)}"`:''}>${short?'Plan swap':'Add to plan'}</button>`}<button class="btn sm ghost" data-act="gf-maybe" data-n="${esc(f.c.name)}">Maybe</button></div>
+  </div>`;
+}
+function cutReason(d, add, rep, because){
+  const x = swapExplain(d, {card:add, direction:'core'}, rep); const edh = edhOf(d); const a = card(add), r = card(rep);
+  const sw = d.simReport && (d.simReport.swing||[]).find(y=>norm(y.name)===norm(rep)); const warn = sw ? ` Careful: the playtest wins more with ${rep} (${sw.with}% vs ${sw.without}%).` : '';
+  if (!edh || edh.claude || !a || !r || /^Why /.test(x.why)) return {why: (x.why||'') + warn, job: x.job};
+  const cmdN = edh.name.split(',')[0]; const ea = edh.map.get(norm(add)), er = edh.map.get(norm(rep)); const pct = e => e ? `${e.inc}%` : 'almost none';
+  const shared = a.tags.filter(t=>ROLES.includes(t) && t!=='land' && r.tags.includes(t)); const parts = [];
+  if (/Basic/.test(r.type)) parts.push(`${add} takes a basic land’s place, trimming the land count by one.`);
+  else {
+    if (shared.length) parts.push(`Both do the same job (${shared.map(t=>LABEL[t].toLowerCase()).join(', ')}).`);
+    if (!ea) parts.push(`${rep} is in ${pct(er)} of ${cmdN} decks. ${add} isn’t common with ${cmdN} yet; it’s here because it ${because||'fits this deck’s gaps'}.`);
+    else if ((er?er.inc:0) + 5 <= ea.inc) parts.push(`${rep} is in ${pct(er)} of ${cmdN} decks; ${add} is in ${ea.inc}%.`);
+    else parts.push(`A judgment call: ${rep} is in ${pct(er)} of ${cmdN} decks and ${add} in ${ea.inc}%, but it’s the weakest card here doing the same job.`);
+  }
+  return {why: parts.join(' ') + warn, job: x.job};
+}
+function fitRow(d, f, short, taken, pick){
+  const k = norm(f.c.name); const skip = ((S.gfSkip[d.id]||{})[k]||[]).map(norm);
+  let rp = null; if (!short){ rp = pick && pick.replaces && d.cards.main.some(c=>norm(c.name)===norm(pick.replaces)) && !skip.includes(norm(pick.replaces)) ? pick.replaces : pickReplacement(d, f.c.name, new Set([...taken, ...skip])); if (rp) taken.add(norm(rp)); }
+  const x = rp ? cutReason(d, f.c.name, rp, (f.why.find(w=>!/^in \d+% of/.test(w))||'').replace(/^(fills|fits|works|completes|your)/, m=>({fills:'fills',fits:'fits',works:'works',completes:'completes',your:'helps where your'})[m])) : null; const j = rp ? card(rp) : null;
+  const img = IMG_INDEX && IMG_INDEX.has(k) ? `<button type="button" class="ptcard cardlink gfimg" data-card="${esc(f.c.name)}" data-img="${esc(k)}" aria-label="${esc(f.c.name)} details"></button>` : `<button type="button" class="cardlink gfimg gfnoimg" data-card="${esc(f.c.name)}" aria-label="${esc(f.c.name)} details"><span>${esc((f.c.cost||'').replace(/[{}]/g,'')||cap(f.c.ptype))}</span></button>`;
+  return `<div class="fitrow">
+    <div class="fit-in">${img}<div class="gfbody"><div class="row" style="gap:6px"><b>${cl(f.c.name)}</b><span class="muted small">${esc(cardMeta(f.c))}</span>${f.planned?'<span class="pill acc">In your plan</span>':''}${f.c.flags.includes('G')?'<span class="pill warn">Game Changer</span>':''}</div>
+      ${trustHtml(d, f.c.name, pick?'fitclaude':'fit')}
+      ${pick?`<div class="small"><b>★ Claude:</b> ${esc(pick.why)}</div>`:''}
+      <div class="small muted">${esc(cap(f.why.slice(0,3).join(' · ')||'one of the most-played cards in these colors'))}</div>
+      <div class="small">${f.spare?'<span class="pill good">Spare you own</span>':`<span class="muted">${esc(f.own)}</span> ${priceTag(f.c.price)}`}</div></div></div>
+    <div class="arrow" aria-hidden="true"><span class="ar-r">→</span><span class="ar-d">↓ replaces</span></div>
+    <div class="fit-out">${short?`<div class="lbl">Out</div><div class="rs"><b>Nothing.</b> It fills an open slot (the deck has ${deckStatus(d).total} cards).</div>`:rp?`<div class="lbl">Out <button type="button" class="iconbtn" data-act="gf-next" data-n="${esc(f.c.name)}" data-r="${esc(rp)}" title="Suggest another card to replace">↻ Another</button></div>
+      <div class="nm">${cl(rp)}</div><div class="muted small">${esc(cardMeta(j))}</div><div class="rs">${esc(x.why)}</div>${x.job?`<div class="small"><b>${esc(x.job)}</b></div>`:''}`:'<div class="lbl">Out</div><div class="rs muted">No card left to replace.</div>'}</div>
+    <div class="acts">${short?`<button class="btn sm primary" data-act="gf-add" data-n="${esc(f.c.name)}">Add</button>`:`<button class="btn sm primary" data-act="gf-swap" data-n="${esc(f.c.name)}" ${rp?`data-r="${esc(rp)}"`:'disabled'}>Swap now</button>`}
+      ${f.planned?'':`<button class="btn sm" data-act="gf-plan" data-n="${esc(f.c.name)}" ${rp?`data-r="${esc(rp)}"`:''}>Add to plan</button>`}
+      <button class="btn sm ghost" data-act="gf-maybe" data-n="${esc(f.c.name)}">Maybe</button>
+      <button class="btn sm ghost" data-act="gf-dismiss" data-n="${esc(f.c.name)}" aria-label="Not for this deck: ${esc(f.c.name)}">Not for me</button></div>
   </div>`;
 }
 function fillSlotPanel(d){
   const st = deckStatus(d); if (st.total>=100 || dbStatus!=='ok' || !d.cards.cmd.length) return '';
   const n = 100-st.total; const list = greatFits(d); const picks = [...list.filter(f=>f.spare).slice(0,3), ...list.filter(f=>!f.spare).slice(0,2)];
   if (!picks.length) return '';
-  return `<div class="panel fillslot"><div class="row"><div style="flex:1;min-width:220px"><div class="eyebrow">${n} open slot${n===1?'':'s'}</div><h3>Your deck has ${st.total} cards. Best fits for the last ${n===1?'slot':n+' slots'}</h3></div><button class="btn sm" data-act="tab" data-t="fits">All great fits</button></div>
+  return `<div class="panel fillslot"><div class="row"><div style="flex:1;min-width:220px"><div class="eyebrow">${n} open slot${n===1?'':'s'}</div><h3>Your deck has ${st.total} cards. Best fits for the last ${n===1?'slot':n+' slots'}</h3></div><button class="btn sm" data-act="tab" data-t="fits">More great fits</button></div>
     ${picks.map(f=>gfRow(d, f, true)).join('')}</div>`;
 }
 function tabFits(d){
-  if (!TEXTS) loadTexts().then(()=>{ if (curDeck()===d && S.tab==='fits') render(); });
+  if (!TEXTS) loadTexts().then(()=>{ if (curDeck()===d && S.tab==='sugg') render(); });
   const ft = S.fit; const st = deckStatus(d); const short = st.total < 100;
   let list = greatFits(d);
   if (ft.src==='owned') list = list.filter(e=>!e.own.startsWith('Buy'));
@@ -3202,27 +3394,31 @@ function tabFits(d){
   if (ft.tag!=='all') list = list.filter(e=>e.c.tags.includes(ft.tag));
   if (ft.type!=='all') list = list.filter(e=>e.c.ptype===ft.type);
   if (ft.sort==='rank') list = list.slice().sort((x,y)=>(x.c.rank||99999)-(y.c.rank||99999)); else if (ft.sort==='mv') list = list.slice().sort((x,y)=>x.c.cmc-y.c.cmc);
+  list = list.filter(f=>!f.planned);
   const shown = list.slice(0, Math.min(ft.limit, 60));
   const fp = d.fitPicks && d.fitPicks.sig===deckSig(d) ? d.fitPicks : null; const busy = S.fitBusy[d.id];
-  const fpRows = fp ? fp.picks.map(x=>{ const f = greatFits(d).find(y=>norm(y.c.name)===norm(x.card)); return f ? gfRow(d, f, short, x) : ''; }).join('') : '';
-  return `<div class="panel" style="display:flex;flex-direction:column;gap:10px">
-      <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:240px"><div class="eyebrow">Great fits</div><h2>Cards that would make this deck better</h2>
+  const taken = new Set(d.suggestions.filter(x=>x.kind==='add' && x.status==='open' && x.replaces).map(x=>norm(x.replaces)));
+  const fpRows = fp ? fp.picks.map(x=>{ const f = greatFits(d).find(y=>norm(y.c.name)===norm(x.card)); return f ? fitRow(d, f, short, taken, x) : ''; }).join('') : '';
+  const fpSet = new Set(fp ? fp.picks.map(x=>norm(x.card)) : []);
+  return `<div id="greatfits" class="fitsec"><div class="panel" style="display:flex;flex-direction:column;gap:10px">
+      <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:240px"><div class="eyebrow">Great fits · not in the plan yet</div><h2>More cards that would make this deck better</h2>
         <p class="muted small" style="margin:4px 0 0;max-width:75ch">${edhOf(d)?(edhOf(d).claude?`Uses Claude’s list of cards popular with ${esc(edhOf(d).name)} (no EDHREC snapshot for this commander yet). `:`Uses EDHREC data from ${edhOf(d).decks.toLocaleString()} ${esc(edhOf(d).name)} decks (${esc(EDH.at)}) and Commander Spellbook combos. `):d.cards.cmd[0]?`No EDHREC snapshot for ${esc(d.cards.cmd[0].name)} yet. <button class="linkbtn" data-act="ask-popular" ${claudeOff()||S.popBusy[d.id]?'disabled':''}>${S.popBusy[d.id]?'Asking Claude…':'Ask Claude for popular picks'}</button>. `:''}Ranked from how much Commander players use each card, how well it fits this deck’s themes${tribeOf(d).size?' and tribe':''}, the jobs the deck is short on, and its curve. Within your budget (${d.budget>=4?'any price':PRICE_TXT[d.budget]}) and target bracket ${d.bracket}. ${short?`<b>Your deck has ${st.total} cards: “Add” puts a card straight in.</b>`:'“Add to plan” pairs the card with the deck card it should replace.'}</p></div>
         <button class="btn primary" data-act="gf-claude" ${claudeOff()||busy&&!busy.err?'disabled':''}>${fp?'Ask Claude again':'Ask Claude for the best 5'}</button></div>
       ${busy?(busy.err?`<p class="err" style="margin:0">${esc(busy.err)}</p>`:`<div class="working"><span class="spin"></span>Claude is checking the shortlist against your deck…</div>`):''}
       ${fp?`<div class="gfpicks"><div class="eyebrow">★ Claude’s top picks for this deck</div>${fpRows}${fp.skip&&fp.skip.length?`<p class="muted small" style="margin:6px 0 0"><b>Looks good on paper, but skip:</b> ${fp.skip.map(x=>`${cl(x.card)} (${esc(x.why)})`).join('; ')}</p>`:''}</div>`:''}
+      <p class="small muted" style="margin:0">Badges show what backs each pick: <span class="trust t-popular">▲ Popular</span> EDHREC play rate with this commander, <span class="trust t-synergy">✦ Synergy</span> fits this commander or your themes, <span class="trust t-combo">∞ Combo</span> completes a Commander Spellbook combo, <span class="trust t-tested">⚗ Playtest</span> measured in the simulator, <span class="trust t-claude">✎ Claude’s idea</span> no data behind it yet, <span class="trust t-staple">● Staple</span> popular across Commander.</p>
     </div>
-    <div class="filters">
+    <details class="fbox fitf" ${S.fitFiltersOpen||['src','tag','type'].some(k=>ft[k]!=='all')||ft.sort!=='fit'?'open':''}><summary>Filters${['src','tag','type'].some(k=>ft[k]!=='all')?' (on)':''}</summary><div class="filters">
       ${sel('rec-from','Recommend from',recFrom(d),Object.entries(REC_FROM).filter(([k])=>k!=='commander'||edhOf(d)))}
       ${sel('fit-src','Show',ft.src,[['all','All of them'],['owned','Cards I own'],['binder','Spares only']])}
       ${sel('fit-tag','Job or theme',ft.tag,[['all','Any'],...[...ROLES,...THEMES].map(t=>[t,LABEL[t]])])}
       ${sel('fit-type','Card type',ft.type,[['all','Any type'],...TYPES.map(t=>[t,cap(t)])])}
       ${sel('fit-sort','Sort',ft.sort,[['fit','Best fit'],['rank','Most played'],['mv','Mana value']])}
-    </div>
-    <p class="muted small" style="margin:0">${list.length} card${list.length===1?'':'s'}${list.length>shown.length?`, showing the top ${shown.length}`:''}</p>
-    ${shown.length?`<div class="gflist">${shown.map(f=>gfRow(d, f, short)).join('')}</div>${list.length>shown.length && ft.limit<60?`<div><button class="btn" data-act="fit-more">Show more</button></div>`:''}`:'<p class="muted">Nothing matches these filters.</p>'}`;
+    </div></details>
+    <p class="muted small" style="margin:0">${list.length} card${list.length===1?'':'s'}${list.length>shown.length?`, showing the top ${shown.length}`:''}. Each one comes with the card it should replace and why${short?' (your deck is short, so these are pure adds)':''}.</p>
+    ${shown.length?`<div class="gflist">${shown.filter(f=>!fpSet.has(norm(f.c.name))).map(f=>fitRow(d, f, short, taken)).join('')}</div>${list.length>shown.length && ft.limit<60?`<div><button class="btn" data-act="fit-more">Show more</button></div>`:''}`:'<p class="muted">Nothing matches these filters.</p>'}</div>`;
 }
-async function askFits(d){
+async function askFits(d){ await edhReady(d);
   const sample = await getSample(); if (!sample) throw {code:'not_granted'};
   await loadTexts();
   const st = deckStatus(d); const short = st.total < 100;
@@ -3395,8 +3591,10 @@ document.addEventListener('click', e => {
     case 'colorfix': case 'colorfix-all': { const {fixes}=colorFixes(d); const list = act==='colorfix' ? [fixes[+b.dataset.i]].filter(Boolean) : fixes; let n=0;
       for (const f of list){ d.suggestions.unshift({id:uid6(), kind:'add', card:f.add, qty:1, category:'mana', direction:'core', reason:f.why, source:'mana', status:'open', replaces:f.cut, repSrc:'curve', swapWhy:f.why, swapWhyFor:f.cut}); n++; }
       if (n){ saveDeck(d); render(); toast(`Added ${n} color fix${n===1?'':'es'} to the plan`); } break; }
-    case 'go': S.view=b.dataset.v; S.tab='status'; S.pathPicker=false; S.confirmDelete=false; S.chatErr=null; S.f.dir='all'; S.fit.limit=60; render(); window.scrollTo(0,0); break;
-    case 'tab': S.tab=b.dataset.t; S.confirmDelete=false; render(); break;
+    case 'go': S.view=b.dataset.v; S.tab='status'; S.pathPicker=false; S.confirmDelete=false; S.chatErr=null; S.f.dir='all'; S.fit.limit=8; S.fit.tag='all'; render(); window.scrollTo(0,0); break;
+    case 'tab': { const t=b.dataset.t; S.tab = t==='fits' ? 'sugg' : t; S.confirmDelete=false; if (b.dataset.tag){ S.fit.tag=b.dataset.tag; S.fit.limit=8; } render(); if (t==='fits') setTimeout(()=>{ const el=document.getElementById('greatfits'); if (el) el.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block:'start'}); }, 30); else window.scrollTo({top:Math.min(window.scrollY, (document.querySelector('.tabs')||{offsetTop:0}).offsetTop)}); break; }
+    case 'bench': { const id=b.dataset.v; S.bench[d.id] = S.bench[d.id]===id ? null : id; render(); break; }
+    case 'chat-toggle': S.chatOpen = !S.chatOpen; try{ localStorage.setItem('lab.chatOpen', S.chatOpen?'1':'0'); }catch(e){} render(); if (S.chatOpen) setTimeout(()=>{ const ci=$('#chat-in'); if (ci) ci.focus(); scrollChat(); }, 60); break;
     case 'goto-dir': S.tab='sugg'; S.pathPicker=true; render(); break;
     case 'new-deck': newDeck(''); break;
     case 'quick-import': { const t=$('#quick-import').value; if(!t.trim()){ toast('Paste a decklist first'); return; } newDeck(t); break; }
@@ -3483,8 +3681,14 @@ document.addEventListener('click', e => {
     case 'whytog': { const id=b.dataset.id; if (S.whyOpen.has(id)) S.whyOpen.delete(id); else S.whyOpen.add(id); render(); break; }
     case 'deep': { const s=sg(); if (s) deepExplain(d,s); break; }
     case 'fit-add': case 'fit-maybe': { const n=b.dataset.n; if (act==='fit-add') addTo(d.cards.main,n,1); else addTo(d.cards.maybe,n,1); saveDeck(d); render(); toast(`${n} added to the ${act==='fit-add'?'deck':'maybeboard'}`); break; }
-    case 'fit-more': S.fit.limit=60; render(); break;
+    case 'fit-more': S.fit.limit=Math.min(60, S.fit.limit+12); render(); break;
     case 'gf-add': { const n=b.dataset.n; addTo(d.cards.main,n,1); removeFrom(d.cards.maybe,n,1); for (const x of d.suggestions) if (x.status==='open' && x.kind==='add' && norm(x.card)===norm(n)){ x.status='applied'; } saveDeck(d); render(); toast(`Added ${n}. The deck has ${deckStatus(d).total} cards.`); break; }
+    case 'gf-swap': { const n=b.dataset.n, r=b.dataset.r; if (!r || !d.cards.main.some(c=>norm(c.name)===norm(r))) return; const i=card(n);
+      let sg = d.suggestions.find(x=>x.status==='open' && x.kind==='add' && norm(x.card)===norm(n));
+      if (!sg){ const f=gfIndex(d).get(norm(n)); sg = {id:uid6(), kind:'add', card:n, qty:1, category:(i&&i.tags.find(t=>CATS.includes(t)&&t!=='land'))||(i&&i.ptype==='land'?'mana':'synergy'), direction:'core', reason:cap((f?f.why:[]).slice(0,2).join('; ')||'great fit')+'.', source:'fit', status:'open', replaces:r, repSrc:'auto'}; d.suggestions.unshift(sg); }
+      if (!doSwap(d, sg, r)){ toast('Couldn’t make that swap'); return; } saveDeck(d); render(); toast(`Swapped in ${n} for ${r}`); break; }
+    case 'gf-next': { const m = S.gfSkip[d.id] = S.gfSkip[d.id]||{}; const k = norm(b.dataset.n); (m[k] = m[k]||[]).push(b.dataset.r); render(); break; }
+    case 'gf-dismiss': { const n=b.dataset.n; d.suggestions.push({id:uid6(), kind:'add', card:n, qty:1, category:'synergy', direction:'core', reason:'Marked “not for me” in great fits', source:'fit', status:'dismissed'}); saveDeck(d); render(); toast(`${n} won’t be suggested for this deck again`); break; }
     case 'gf-maybe': { const n=b.dataset.n; addTo(d.cards.maybe,n,1); saveDeck(d); render(); toast(`${n} added to the maybeboard`); break; }
     case 'gf-plan': { const n=b.dataset.n; const f=greatFits(d).find(y=>norm(y.c.name)===norm(n)); const fp=d.fitPicks&&d.fitPicks.picks.find(y=>norm(y.card)===norm(n));
       const r = b.dataset.r || gfReplacement(d, n); const i=card(n);
@@ -3527,7 +3731,7 @@ document.addEventListener('change', e => {
   if (t.id && t.id.startsWith('pbt-')){ const st=S.pb[t.id.slice(4)]; if (st) st.text=t.value; return; }
   if (t.id==='trk-where' || t.id==='trk-sort'){ S.trk=S.trk||{where:'all',sort:'name',limit:150}; S.trk[t.id==='trk-where'?'where':'sort']=t.value; S.trk.limit=150; render(); return; }
   const fit = {'fit-tag':'tag','fit-type':'type','fit-src':'src','fit-sort':'sort'};
-  if (fit[t.id]){ S.fit[fit[t.id]]=t.value; S.fit.limit=30; render(); return; }
+  if (fit[t.id]){ S.fit[fit[t.id]]=t.value; S.fit.limit=8; render(); return; }
   if (!d) return;
   if (t.dataset && (t.dataset.mrep || t.dataset.rep)){ const sn=undoSnap(d); setTimeout(()=>{ const nm = t.dataset.rep ? (d.suggestions.find(x=>x.id===t.dataset.rep)||{}).card : t.dataset.mrep; if (undoRecord(d, sn, `Changed the card ${nm||''} replaces`.replace('  ',' '))){ saveDeck(d); render(); toast(`Changed the card ${nm||''} replaces`.replace('  ',' '), true); } }, 0); }
   if (t.dataset && t.dataset.mrep){ d.maybeRep=d.maybeRep||{}; d.maybeRep[norm(t.dataset.mrep)]={n:t.value, s:'user'}; saveDeck(d); render(); return; }
