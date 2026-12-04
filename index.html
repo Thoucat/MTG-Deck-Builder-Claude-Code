@@ -514,6 +514,28 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .calls[open] summary,.morefits[open] summary{margin-bottom:10px}
 .morefits .fitsec{margin-top:0}
 @media (max-width:760px){.swap2{grid-template-columns:minmax(0,1fr)}.s-menu{right:auto;left:0}}
+
+/* ---------- v37: quick add, deck builder ---------- */
+.qadd{display:flex;flex-direction:column;gap:6px}
+.qadd input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;color:var(--fg)}
+.qadd #qadd-q{flex:1;min-width:200px} .qadd #qadd-n{width:70px}
+#build-form input{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;color:var(--fg);min-width:220px}
+.pipbtn{all:unset;cursor:pointer;border-radius:999px;padding:2px;border:2px solid transparent;opacity:.55}
+.pipbtn.on{opacity:1;border-color:var(--accent)} .pipbtn:focus-visible{outline:2px solid var(--accent)}
+.cmdlist{display:flex;flex-direction:column;gap:8px}
+.cmdrow{display:flex;gap:12px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.covbar{height:5px;border-radius:999px;background:var(--sunk);margin-top:5px;max-width:320px;overflow:hidden}
+.covbar i{display:block;height:100%;background:var(--accent)}
+.build{display:flex;flex-direction:column;gap:12px;border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
+.sthumb.big{width:84px}
+.bgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.bgrid{grid-template-columns:minmax(0,1fr)}}
+.bsum{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.bsum.on{border-color:var(--accent)}
+.bstats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.bstats div{display:flex;flex-direction:column} .bstats b{font:700 22px var(--f-display)} .bstats span{font-size:11.5px;color:var(--muted);line-height:1.25}
+.bcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px 18px}
+.blist li{font-size:13px;padding:1px 0}
 </style>
 
 <div class="shell">
@@ -673,6 +695,7 @@ function openCard(name){
         ${d&&fits&&!inDeck&&!inMaybe?`<button class="btn sm" data-cm="maybe">Add to maybeboard</button>`:''}
         ${d&&inDeck?`<span class="pill good">In this deck</span>${isCmdName(d, nm)?'':`<button class="btn sm" data-cm="lock">${isLocked(d, nm)?'🔒 Unlock':'🔓 Lock (never cut)'}</button>`}`:''}${d&&inMaybe?`<span class="pill">In the maybeboard</span>`:''}
         ${d&&c&&!fits?`<span class="pill bad">Outside this deck’s colors or banned</span>`:''}
+        ${c?`<button class="btn sm ghost" data-cm="coll">+ Add to collection${o&&o.owned?` (own ${o.owned})`:''}</button>`:''}
         <span class="spacer"></span>
         <a class="btn sm ghost" href="https://scryfall.com/search?q=${encodeURIComponent('!"'+nm+'"')}" target="_blank" rel="noopener">Open on Scryfall ↗</a>
       </div>
@@ -682,6 +705,7 @@ function openCard(name){
   modalEl.addEventListener('click', e=>{
     if (e.target===modalEl || e.target.closest('[data-close]')) { closeCard(); return; }
     const b = e.target.closest('[data-cm]');
+    if (b && b.dataset.cm==='coll'){ if (addToCollection(nm, 1)){ closeCard(); render(); openCard(nm); } return; }
     if (b && d && b.dataset.cm==='lock'){ const on = toggleLock(d, nm); PLAN_CACHE.clear(); saveDeck(d); closeCard(); render(); toast(on?`${nm} is locked: no suggestion will cut it`:`${nm} unlocked`); return; }
     if (b && d){ if (b.dataset.cm==='deck'){ addTo(d.cards.main,nm,1); removeFrom(d.cards.maybe,nm,1); } else addTo(d.cards.maybe,nm,1); saveDeck(d); closeCard(); render(); toast(`${nm} added to the ${b.dataset.cm==='deck'?'deck':'maybeboard'}`); }
   });
@@ -763,7 +787,7 @@ const S = {
   busy:{}, chatBusy:false, chatDraft:'', chatErr:null, sampleState:'unknown', limits:null,
   collFilter:'', confirmDelete:false, sim:{}, revBusy:{}, retarget:{}, targetOpen:false, simEx:{}, simRunning:{}, simTimer:{}, popBusy:{}, swapBusy:{}, tagBusy:null, pb:{}, pt:{}, lastLegal:{}, maybeSkip:{}, whyOpen:new Set(), deepBusy:{},
   f:{dir:'all',cat:'all',type:'all',own:'all',price:'all',show:'open'},
-  fit:{tag:'all',type:'all',src:'all',sort:'fit',limit:8}, fitBusy:{}, gfSkip:{}, bench:{}, smart:{}, odds:{cat:'ramp', k:1, turn:3, draw:false, card:''}, cmpWith:{}, cmpText:{}, listView:'visual', groupBy:'type', editOpen:false, chatOpen:(()=>{ try{ return localStorage.getItem('lab.chatOpen')==='1'; }catch(e){ return false; } })()
+  fit:{tag:'all',type:'all',src:'all',sort:'fit',limit:8}, fitBusy:{}, gfSkip:{}, bench:{}, smart:{}, odds:{cat:'ramp', k:1, turn:3, draw:false, card:''}, cmpWith:{}, cmpText:{}, listView:'visual', groupBy:'type', editOpen:false, build:null, bf:{colors:new Set(), own:false, limit:12, mine:false, sparesOnly:false}, qaddLog:[], chatOpen:(()=>{ try{ return localStorage.getItem('lab.chatOpen')==='1'; }catch(e){ return false; } })()
 };
 function blankDeck(){ return {id:uid6(), name:'New deck', strategy:'', bracket:3, budget:2, ownedOnly:false, cards:{cmd:[],main:[],maybe:[]}, analysis:null, suggestions:[], chat:[], updatedAt:Date.now()}; }
 function fixDeck(d){
@@ -1963,6 +1987,7 @@ function renderRail(){
       <button data-act="go" data-v="home" aria-current="${v==='home'}"><span class="t">All decks</span></button>
       <button data-act="go" data-v="health" aria-current="${v==='health'}"><span class="t">Health check</span>${(()=>{ if (S.loading||dbStatus!=='ok') return ''; const n=S.decks.filter(d=>deckHealth(d).some(i=>i.s==='bad'||i.s==='warn')).length; return n?`<span class="pill warn" style="padding:0 7px">${n}</span>`:'<span class="pill good" style="padding:0 7px">✓</span>'; })()}</button>
       <button data-act="go" data-v="collection" aria-current="${v==='collection'}"><span class="t">Card tracker</span></button>
+      <button data-act="go" data-v="build" aria-current="${v==='build'}"><span class="t">Build a deck</span></button>
     </nav></div>
     <div class="sect"><div class="eyebrow">Decks</div><nav class="nav">${decks}
       <button data-act="new-deck"><span class="t" style="color:var(--accent);font-weight:600">+ New deck</span></button></nav></div>
@@ -1994,7 +2019,7 @@ function renderHome(){
     </button>`; }).join('');
   setTimeout(()=>fillTileImages(),0);
   $('#view').innerHTML = `${dbBanner()}
-    <div class="row"><div><div class="eyebrow">Library</div><h1>Your Commander decks</h1></div><span class="spacer"></span>${S.bulk?`<span class="working"><span class="spin"></span>${esc(S.bulk.stage||'Analyzing')} ${esc(S.bulk.name)} (${S.bulk.i} of ${S.bulk.n})…</span>`:`<button class="btn" data-act="analyze-all" ${claudeOff()||dbStatus!=='ok'||!S.decks.length?'disabled':''}>Analyze all decks</button>`}<button class="btn primary" data-act="new-deck">+ New deck</button></div>
+    <div class="row"><div><div class="eyebrow">Library</div><h1>Your Commander decks</h1></div><span class="spacer"></span>${S.bulk?`<span class="working"><span class="spin"></span>${esc(S.bulk.stage||'Analyzing')} ${esc(S.bulk.name)} (${S.bulk.i} of ${S.bulk.n})…</span>`:`<button class="btn" data-act="analyze-all" ${claudeOff()||dbStatus!=='ok'||!S.decks.length?'disabled':''}>Analyze all decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn primary" data-act="new-deck">+ New deck</button></div>
     ${(()=>{ const c=cardOfTheDay(); if (!c) return ''; setTimeout(()=>fillTileImages(),0); return `<div class="panel cotd"><button type="button" class="ptcard cardlink" data-card="${esc(c.i.name)}" data-img="${esc(norm(c.i.name))}"><span class="ptname">${esc(c.i.name)}</span><span class="ptmeta">${c.i.cost?syms(c.i.cost):''}</span></button>
       <div style="flex:1;min-width:220px"><div class="eyebrow">Card of the day · from your collection</div><h2>${cl(c.i.name)} ${priceTag(c.i.price)}</h2>
         <p class="muted" style="margin:4px 0 8px">${esc(c.i.type)}. A spare you already own, played in a lot of Commander decks (EDHREC rank ${c.i.rank.toLocaleString()}). It fits ${esc(c.fits.map(x=>x.name).join(', '))}.</p>
@@ -2272,6 +2297,167 @@ function trackerData(){
   }
   return [...T.values()];
 }
+/* ---------- build a deck from scratch ---------- */
+let TOPS = null, topsP = null;
+function loadTops(){ if (!topsP) topsP = fetch('edh/top.json').then(r=>r.ok?r.json():null).then(j=>{ TOPS = j; return j; }).catch(()=>{ topsP = null; return null; }); return topsP; }
+// copies you own: your collection, plus the cards in your decks (unless you said your decks aren't part of it)
+let OWN_KEY = '', OWN_MAP = new Map();
+function ownedMap(){ const fromDecks = S.prefs.decksOwned!==false && !(S.view==='build' && S.bf && S.bf.sparesOnly); const key = [S.collectionAt, S.collection.size, fromDecks, S.decks.map(d=>d.updatedAt).join(',')].join('|'); if (key===OWN_KEY) return OWN_MAP;
+  const m = new Map(); for (const [k, v] of S.collection) m.set(k, {q:v.q, decks:[]});
+  for (const d of S.decks) for (const c of [...d.cards.cmd, ...d.cards.main]){ const k = norm(c.name); const e = m.get(k) || {q:0, decks:[], fromDecks:true}; e.decks.push(d.name); if (fromDecks && e.fromDecks) e.q += c.q; m.set(k, e); }
+  OWN_KEY = key; OWN_MAP = m; return m; }
+const ownedQ = n => (ownedMap().get(norm(n))||{}).q || 0;
+const ownedIn = n => (ownedMap().get(norm(n))||{}).decks || [];
+// commanders ranked by how much of their most-played cards you already own
+function cmdFits(){
+  if (!TOPS || dbStatus!=='ok') return [];
+  const res = [];
+  for (const [k, [name, decks, cards, themes]] of Object.entries(TOPS.cmd)){
+    const c = card(name); if (!c || c.flags.includes('B') || !c.flags.includes('C')) continue;
+    let tot = 0, have = 0, n = 0, m = 0;
+    for (const [i, inc] of cards){ const nm = TOPS.names[i]; if (isBasic(nm)) continue; m++; tot += inc; const e = ownedMap().get(norm(nm)); if (e && e.q > 0){ const spare = (S.collection.get(norm(nm))||{}).q > 0; have += inc*(spare ? 1 : 0.5); n++; } }
+    const own = ownedQ(name) > 0, cov = tot ? have/tot : 0;
+    const mine = S.decks.some(d=>d.cards.cmd.some(x=>norm(x.name)===norm(name)));
+    res.push({name, c, decks, themes, cov, n, m, own, mine, sc: cov + (own ? 0.12 : 0) + 0.03*Math.log10(decks+1)});
+  }
+  return res.sort((a,b)=>b.sc-a.sc);
+}
+const PRICE_RANGE = {0:[0.25,1], 1:[0.25,1], 2:[1,5], 3:[5,20], 4:[20,60]};
+const BUILD_JOBS = ['ramp','draw','removal','sweeper','protection','recursion','finisher'];
+// One full 99-card list for a commander, built around this commander's EDHREC data, the planner's job targets and a sane curve.
+// mode 'owned': your cards first; the cheapest good cards fill any gap your collection can't.
+// mode 'b3': the 'owned' list, then the best-value upgrades (nothing over $20 a card, at most 3 Game Changers,
+// no extra turns or land destruction) until the deck reaches bracket 3 strength (power about 6.5).
+const B3_POWER = 6.5, PRICE_MID = {0:0.5, 1:0.5, 2:2.5, 3:10, 4:35};
+function assemble(d, mode){
+  const ctx = planCtx(d); const edh = ctx.edh, real = ctx.real; const ci = ciOf(d); const cmdK = norm(d.cards.cmd[0].name);
+  const roles = {}; const tg = targetsFor(d);
+  const base = new Map(); const seen = new Set(); const pool = [];
+  for (const c of CARDS.values()){ if (seen.has(c.name)) continue; seen.add(c.name); const k = norm(c.name); if (k===cmdK) continue;
+    if (c.flags.includes('B') || c.flags.includes('M') || c.flags.includes('T') || [...c.ci].some(ch=>!ci.has(ch)) || /Basic/.test(c.type)) continue;
+    const e = edh && edh.map.get(k); const own = ownedQ(c.name) > 0;
+    if (!e && (!c.rank || c.rank > 9000) && !own) continue;
+    if (!own && c.price > 3) continue;   // nothing over $20 a card
+    const w = cardWorth(ctx, c, 'add', Object.fromEntries(BUILD_JOBS.map(r=>[r, 99])));
+    let v = w.v; if (real){ v += e ? 3*e.inc/100 : -1.5; }   // this commander's players know what works in it
+    pool.push(c); base.set(c.name, {v, own, e}); }
+  const pick = []; let gc = 0; const curve = [0,0,0,0,0,0,0,0]; const CAP = [12,12,16,16,12,8,5,4];
+  const roleBonus = c => { let v = 0; for (const r of c.tags){ if (!tg[r] || r==='land') continue; const n = roles[r]||0; v += n < tg[r][0] ? 2.4 : n < tg[r][1] ? 0.6 : -0.7; } return v; };
+  const score = (c, buying) => base.get(c.name).v + roleBonus(c) + (base.get(c.name).own ? 0 : buying ? -0.35*c.price : -3 - 0.6*c.price);
+  const take = c => { pick.push(c); for (const r of c.tags) roles[r] = (roles[r]||0)+1; curve[Math.min(7, Math.round(c.cmc))]++; if (c.flags.includes('G')) gc++; };
+  const drop = c => { pick.splice(pick.indexOf(c), 1); for (const r of c.tags) roles[r] = (roles[r]||0)-1; curve[Math.min(7, Math.round(c.cmc))]--; if (c.flags.includes('G')) gc--; };
+  const spells = pool.filter(c=>c.ptype!=='land'); const chosen = new Set();
+  for (let n = 0; n < 62; n++){
+    let best = null, bv = -1e9;
+    for (const c of spells){ if (chosen.has(c.name)) continue; const b = Math.min(7, Math.round(c.cmc)); if (curve[b] >= CAP[b]) continue; if (c.flags.includes('G') && gc >= 3) continue;
+      const v = score(c, false); if (v > bv){ bv = v; best = c; } }
+    if (!best) break; chosen.add(best.name); take(best);
+  }
+  const basicName = BASIC_OF[[...ci].find(ch=>'WUBRG'.includes(ch))] || 'Wastes';
+  const power = () => localScores([...d.cards.cmd, ...pick.map(c=>({name:c.name, q:1})), {name:basicName, q:37}]).s.power;
+  let upgrades = 0;
+  if (mode==='b3'){
+    // keep the value of what's already there: a card holding up a job at or under target is worth more
+    const keepVal = c => base.get(c.name).v + c.tags.reduce((a,r)=>a + (tg[r] && r!=='land' && (roles[r]||0) <= tg[r][0] ? 3 : 0), 0) + (base.get(c.name).own ? 0 : 1);
+    const cands = spells.filter(c=>!chosen.has(c.name) && !base.get(c.name).own).map(c=>({c, v: base.get(c.name).v - 0.35*c.price})).sort((a,b)=>b.v-a.v).slice(0, 150);
+    const hist = [power()];
+    for (let it = 0; it < 45 && cands.length && power() < B3_POWER; it++){
+      if (hist.length > 8 && power() - hist[hist.length-8] < 0.12) break;   // more cards barely move it: stop spending
+      const x = cands.shift(); if (x.c.flags.includes('G') && gc >= 3) continue;
+      let worst = null, wv = 1e9; for (const c of pick){ const v = keepVal(c); if (v < wv){ wv = v; worst = c; } }
+      const xv = x.v + roleBonus(x.c); if (!worst || xv <= wv + 0.5) continue;
+      const p0 = power(); drop(worst); take(x.c);
+      if (power() <= p0 + 0.01){ drop(x.c); take(worst); continue; }   // only keep upgrades that make the deck stronger
+      chosen.add(x.c.name); upgrades++; hist.push(power());
+    }
+  }
+  const ms = manaStats([...d.cards.cmd, ...pick.map(c=>({name:c.name, q:1}))]); let L = Math.max(35, Math.min(39, ms.rec || 37));
+  while (pick.length + L > 99) pick.pop(); L = 99 - pick.length;
+  const multi = ci.size > 1;
+  const lands = pool.filter(c=>c.ptype==='land').map(c=>{ const b = base.get(c.name); const prod = [...(c.produced||'')].filter(ch=>ci.has(ch)).length;
+    let v = b.v + (multi ? 1.2*Math.min(2, prod) : 0) - (c.flags.includes('E') ? 0.8 : 0) - (!prod ? 1.2 : 0);
+    if (!b.own) v -= mode==='b3' ? 0.5 + 0.5*c.price : 3 + 0.6*c.price;
+    return {c, v, prod}; }).filter(x=>(multi ? (x.prod>0 || x.v>2.5) : x.v>2.5) && (x.v > 0 || base.get(x.c.name).own)).sort((a,b)=>b.v-a.v);
+  const nonbasic = lands.slice(0, Math.min(multi ? 15 : 6, L-10)).map(x=>x.c);
+  const pips = {}; for (const c of pick) for (const [k,v] of Object.entries(pipCount(c.cost))) if (ci.has(k)) pips[k] = (pips[k]||0) + v;
+  const colors = [...ci].filter(ch=>'WUBRG'.includes(ch)); const totPip = sum(colors.map(ch=>pips[ch]||0)) || 1; const nb = L - nonbasic.length;
+  const basics = colors.length ? colors.map(ch=>[BASIC_OF[ch], Math.max(1, Math.round(nb*(pips[ch]||0)/totPip))]) : [['Wastes', nb]];
+  { let diff = nb - sum(basics.map(x=>x[1])); basics.sort((a,b)=>b[1]-a[1]); for (let i=0; diff!==0 && basics.length; i=(i+1)%basics.length){ if (diff>0){ basics[i][1]++; diff--; } else if (basics[i][1]>1){ basics[i][1]--; diff++; } else if (basics.every(x=>x[1]<=1)) break; } }
+  const main = [...pick.map(c=>({name:c.name, q:1})), ...nonbasic.map(c=>({name:c.name, q:1})), ...basics.filter(x=>x[1]>0).map(([n,q])=>({name:n, q}))];
+  const all = [...d.cards.cmd, ...main];
+  const tmp = {...d, id:d.id+'-'+mode, cards:{cmd:d.cards.cmd, main, maybe:[]}};
+  const st = deckStatus(tmp); const pw = r1(localScores(all).s.power);
+  const buy = [...pick, ...nonbasic].filter(c=>ownedQ(c.name) <= 0);
+  const cost = buy.reduce((a,c)=>[a[0]+PRICE_RANGE[c.price||0][0], a[1]+PRICE_RANGE[c.price||0][1], a[2]+PRICE_MID[c.price||0]], [0,0,0]);
+  return {mode, main, pick, nonbasic, basics, power: pw, bracket: st.bracket.est, bracketWhy: st.bracket.why, roles: st.roles, avg: st.avgMv, lands: L, owned: [...pick, ...nonbasic].length - buy.length, buy, cost: cost.map(x=>Math.round(x)), gc, upgrades};
+}
+async function startBuild(name){
+  S.build = {cmd:name, busy:true, view:'b3'}; S.view = 'build'; render();
+  await loadTexts(); const c0 = card(name);
+  const d = {id:'build-'+norm(name).replace(/[^a-z0-9]/g,''), name:c0.name.split(',')[0], cards:{cmd:[{name:c0.name, q:1}], main:[], maybe:[]}, suggestions:[], bracket:3, budget:3, likes:{keep:[], avoid:[]}};
+  try{ await edhReady(d); await new Promise(r=>setTimeout(r, 30));
+    const res = {owned: assemble(d, 'owned'), b3: assemble(d, 'b3')};
+    /* upgrades that don't beat your own build aren't upgrades */ if (res.b3.power < res.owned.power) res.b3 = {...res.owned, mode:'b3', upgrades:0}; if (S.build && S.build.cmd===name){ S.build = {cmd:name, d, res, view:'b3'}; render(); } }
+  catch(e){ S.build = {cmd:name, err:'Couldn’t build this deck: '+(e&&e.message||e)}; render(); }
+}
+function buildText(d, r){ return `Commander\n${d.cards.cmd.map(c=>`1 ${c.name}`).join('\n')}\n\nDeck\n${r.main.map(c=>`${c.q} ${c.name}`).join('\n')}`; }
+const usd = c => `~$${c[2]!=null?c[2]:Math.round((c[0]+c[1])/2)}`;
+const usdRange = c => `$${c[0]}–$${c[1]}`;
+function buildSummary(d, r, label, sub){
+  const fromDecks = [...r.pick, ...r.nonbasic].filter(c=>ownedQ(c.name)>0 && !((S.collection.get(norm(c.name))||{}).q>0)).length;
+  return `<div class="bsum ${S.build.view===r.mode?'on':''}"><div class="eyebrow">${label}</div><p class="muted small" style="margin:0">${sub}</p>
+    <div class="bstats"><div><b class="num">${r.power.toFixed(1)}</b><span>power</span></div><div title="${esc(r.bracketWhy.join(', '))}"><b class="num">~${r.bracket}</b><span>bracket${r.bracket<3&&r.power>=B3_POWER-0.2?' on paper (no Game Changers); plays like a 3':''}</span></div><div><b class="num">${r.owned}</b><span>of ${r.pick.length+r.nonbasic.length} nonbasic cards owned${fromDecks?` (${fromDecks} in your other decks)`:''}</span></div><div title="${r.buy.length?`Somewhere between ${usdRange(r.cost)}, from Scryfall’s price tiers`:''}"><b class="num">${r.buy.length?usd(r.cost):'$0'}</b><span>${r.buy.length} to buy</span></div></div>
+    <div class="row"><button class="btn sm ${S.build.view===r.mode?'':'ghost'}" data-act="build-view" data-v="${r.mode}" aria-pressed="${S.build.view===r.mode}">See the list</button><button class="btn sm primary" data-act="build-create" data-v="${r.mode}">Create this deck</button>${r.buy.length?`<button class="btn sm ghost" data-act="build-shop" data-v="${r.mode}">Copy shopping list</button>`:''}</div></div>`;
+}
+function buildPanel(){
+  const B = S.build; if (!B) return '';
+  if (B.busy) return `<div class="panel"><div class="working"><span class="spin"></span>Building ${esc(B.cmd)} from EDHREC data, your collection and the planner…</div></div>`;
+  if (B.err) return `<div class="panel"><p class="err" style="margin:0">${esc(B.err)}</p></div>`;
+  const d = B.d, r = B.res[B.view], o = B.res.owned, b3 = B.res.b3; const edh = edhOf(d);
+  const groups = [['Ramp','ramp'],['Card draw','draw'],['Removal','removal'],['Board wipes','sweeper'],['Protection','protection'],['Recursion','recursion'],['Finishers','finisher']];
+  const used = new Set(); const grp = [];
+  for (const [l, t] of groups){ const cs = r.pick.filter(c=>!used.has(c.name) && c.tags.includes(t)); cs.forEach(c=>used.add(c.name)); if (cs.length) grp.push([l, cs]); }
+  const rest = r.pick.filter(c=>!used.has(c.name)); if (rest.length) grp.unshift(['Synergy and threats', rest]);
+  const row = c => `<li>${cl(c.name)} ${ownedQ(c.name)>0?(ownedIn(c.name).length?`<span class="pill" title="You own it, in ${esc(ownedIn(c.name).join(', '))}: move it or get a second copy">in ${esc(ownedIn(c.name)[0])}</span>`:'<span class="pill good" title="In your collection">✓ owned</span>'):priceTag(c.price)}${c.flags.includes('G')?' <span class="pill warn">GC</span>':''}</li>`;
+  setTimeout(()=>fillTileImages(), 0);
+  return `<div class="panel build" id="build-result">
+    <div class="row" style="align-items:center;gap:14px">${IMG_INDEX&&IMG_INDEX.has(norm(B.cmd))?`<button type="button" class="cardlink sthumb big" data-card="${esc(B.cmd)}" data-img="${esc(norm(B.cmd))}" aria-label="${esc(B.cmd)} details"></button>`:''}
+      <div style="flex:1;min-width:220px"><div class="eyebrow">New deck · built for bracket 3 (Upgraded)</div><h2 style="margin:0">${cl(B.cmd)} ${pips(ciOf(d))}</h2>
+      <p class="muted small" style="margin:2px 0 0">${edh&&!edh.claude?`From ${edh.decks.toLocaleString()} ${esc(edh.name)} decks on EDHREC, your collection and the same planner that checks your plans.`:'No EDHREC snapshot for this commander: built from the best cards in its colors and the planner.'} Power is the app’s estimate out of 10; prices are rough ranges from Scryfall’s price tiers.</p></div></div>
+    <div class="bgrid">${buildSummary(d, o, 'From your collection', o.buy.length ? `Your cards first; ${o.buy.length} cheap card${o.buy.length===1?'':'s'} fill the gaps your collection can’t.` : 'Built entirely from cards you own.')}${buildSummary(d, b3, 'Bracket 3 build', b3.upgrades ? `Your collection build plus the ${b3.upgrades} best-value upgrades it takes to get to bracket 3 strength (power about ${B3_POWER}). Nothing over $20 a card, at most 3 Game Changers.` : o.power >= B3_POWER-0.2 ? `Your collection build already plays at bracket 3 strength.` : `No upgrade under $20 a card makes this list clearly stronger, so it’s the same as your collection build.`)}</div>
+    <p class="small" style="margin:0">${b3.upgrades && b3.power >= B3_POWER-0.2 ? `<b>Cost to reach bracket 3:</b> ${usd(b3.cost)} for ${b3.buy.length} card${b3.buy.length===1?'':'s'} (${usdRange(b3.cost)}), taking power from ${o.power.toFixed(1)} to ${b3.power.toFixed(1)}.`
+      : o.power >= B3_POWER-0.2 ? `<b>Already at bracket 3 strength</b> (power ${o.power.toFixed(1)}).${o.buy.length?` Cost to finish: ${usd(o.cost)} for the ${o.buy.length} card${o.buy.length===1?'':'s'} your collection is missing.`:' Nothing to buy.'}`
+      : `<b>Doesn’t reach bracket 3 with cards under $20.</b> ${b3.upgrades?`${b3.buy.length} card${b3.buy.length===1?'':'s'} (${usd(b3.cost)}) take it from ${o.power.toFixed(1)} to ${b3.power.toFixed(1)}, `:`Your collection build is at ${o.power.toFixed(1)}, `}short of the ${B3_POWER} that bracket 3 decks usually play at. Pricier staples or a different commander would get there.`}</p>
+    <label class="small"><input type="checkbox" id="bf-spares" ${S.bf.sparesOnly?'':'checked'}> Use cards that are in my other decks (you’d move them or get second copies)</label>
+    <div class="row small" style="gap:10px"><b>${r.mode==='b3'?'Bracket 3 build':'From your collection'}:</b><span class="muted">${r.lands} lands (${r.nonbasic.length} nonbasic) · ${BUILD_JOBS.map(t=>`${LABEL[t].toLowerCase()} ${r.roles[t]||0}`).join(' · ')} · avg mana value ${r.avg.toFixed(2)} · ${r.gc} Game Changer${r.gc===1?'':'s'}</span></div>
+    <div class="bcols">${grp.map(([l, cs])=>`<div><div class="eyebrow">${esc(l)} (${cs.length})</div><ul class="list-plain blist">${cs.map(row).join('')}</ul></div>`).join('')}
+      <div><div class="eyebrow">Lands (${r.lands})</div><ul class="list-plain blist">${r.nonbasic.map(row).join('')}${r.basics.filter(x=>x[1]>0).map(([n,q])=>`<li>${q} ${esc(n)}</li>`).join('')}</ul></div></div>
+    <p class="muted small" style="margin:0">Once created, the deck gets everything your other decks have: the scorecard, the playtest, Claude’s analysis and a checked plan to keep improving it.</p>
+  </div>`;
+}
+function renderBuild(){
+  if (!TOPS) loadTops().then(()=>{ if (S.view==='build') render(); });
+  const bf = S.bf; const fits = cmdFits(); const has = S.collection.size > 0;
+  let list = bf.mine ? fits : fits.filter(x=>!x.mine); if (bf.colors.size) list = list.filter(x=>[...x.c.ci].every(ch=>bf.colors.has(ch)) && [...bf.colors].every(ch=>x.c.ci.includes(ch))); if (bf.own) list = list.filter(x=>x.own);
+  if (!has) list = list.slice().sort((a,b)=>b.decks-a.decks);
+  const shown = list.slice(0, bf.limit);
+  setTimeout(()=>fillTileImages(), 0);
+  $('#view').innerHTML = `${dbBanner()}
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Library</div><h1>Build a deck</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">Pick a commander and get a full 100-card list built around what you own, with its estimated power, bracket and what it would cost to reach bracket 3.</p></div></div>
+    ${buildPanel()}
+    <div class="panel" style="display:flex;flex-direction:column;gap:12px">
+      <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:220px"><h3 style="margin:0">${has?'Commanders that fit your collection':'Popular commanders'}</h3><p class="muted small" style="margin:2px 0 0">${has?'Ranked by how much of each commander’s 120 most-played cards (on EDHREC) you already own. Cards sitting in your decks count half, since you’d have to move them.':'Import your collection on the Card tracker page and this ranks commanders by the cards you already own.'}</p></div>
+        <form id="build-form" class="row" role="search" autocomplete="off"><input id="build-q" list="build-list" placeholder="Or type any commander…" aria-label="Commander"><datalist id="build-list"></datalist><button class="btn" type="submit">Build</button></form></div>
+      <div class="row" style="gap:6px"><span class="muted small">Colors:</span>${'WUBRG'.split('').map(ch=>`<button type="button" class="pipbtn ${bf.colors.has(ch)?'on':''}" data-act="bf-color" data-v="${ch}" aria-pressed="${bf.colors.has(ch)}" aria-label="${COLOR_NAME[ch]}">${pips(new Set([ch]))}</button>`).join('')}${bf.colors.size?'<button class="linkbtn small" data-act="bf-clear">any colors</button>':''}
+        <label class="small" style="margin-left:10px"><input type="checkbox" id="bf-own" ${bf.own?'checked':''}> Only commanders I own</label>
+        <label class="small" style="margin-left:10px"><input type="checkbox" id="bf-mine" ${bf.mine?'checked':''}> Include commanders I already have a deck for</label></div>
+      ${!TOPS?'<div class="working"><span class="spin"></span>Loading commanders…</div>':shown.length?`<div class="cmdlist">${shown.map(x=>`<div class="cmdrow">${IMG_INDEX&&IMG_INDEX.has(norm(x.name))?`<button type="button" class="cardlink sthumb" data-card="${esc(x.name)}" data-img="${esc(norm(x.name))}" aria-label="${esc(x.name)} details"></button>`:''}
+        <div style="flex:1;min-width:0"><div class="row" style="gap:6px"><b>${cl(x.name)}</b>${pips(new Set(x.c.ci))}${x.own?'<span class="pill good">You own it</span>':''}${S.decks.some(d=>d.cards.cmd.some(c=>norm(c.name)===norm(x.name)))?'<span class="pill">You have this deck</span>':''}</div>
+          <div class="small muted">${has?`You own ${x.n} of its ${x.m} most-played cards · ${Math.round(x.cov*100)}% coverage · `:''}${x.decks.toLocaleString()} decks on EDHREC${x.themes.length?` · ${esc(x.themes.slice(0,3).join(', '))}`:''}</div>
+          ${has?`<div class="covbar" aria-hidden="true"><i style="width:${Math.round(x.cov*100)}%"></i></div>`:''}</div>
+        <button class="btn sm primary" data-act="build-go" data-v="${esc(x.name)}">Build</button></div>`).join('')}</div>${list.length>shown.length?`<div><button class="btn" data-act="bf-more">Show more</button></div>`:''}`:'<p class="muted">No commanders match these filters.</p>'}
+    </div>`;
+}
 function renderCollection(){
   const all = trackerData(); const f = S.collFilter.toLowerCase(); const tf = S.trk || (S.trk={where:'all', sort:'name', limit:150});
   const owned = all.filter(e=>e.owned>0);
@@ -2310,6 +2496,10 @@ function renderCollection(){
       <div class="grid2 small" style="margin-top:6px"><div><b class="gap-ok">New (${sum(S.collDiff.added.map(x=>x[1]))})</b><div>${S.collDiff.added.slice(0,60).map(([n,q])=>`${q>1?q+'× ':''}${cl(n)}`).join(', ')||'—'}${S.collDiff.added.length>60?` and ${S.collDiff.added.length-60} more`:''}</div></div>
       <div><b class="gap-low">Gone (${sum(S.collDiff.removed.map(x=>x[1]))})</b><div>${S.collDiff.removed.slice(0,60).map(([n,q])=>`${q>1?q+'× ':''}${cl(n)}`).join(', ')||'—'}</div></div></div>
       ${S.collDiff.added.length?`<p class="small" style="margin:6px 0 0">New cards are now considered for every deck: check <b>Great fits</b>.</p>`:''}</div>` : ''}
+    <form class="panel qadd" id="qadd-form" autocomplete="off"><label class="eyebrow" for="qadd-q">Add cards to your collection</label>
+      <div class="row"><input id="qadd-q" list="qadd-list" placeholder="Start typing a card name…" aria-describedby="qadd-help"><input id="qadd-n" type="number" min="1" max="99" value="1" aria-label="How many"><button class="btn primary" type="submit">Add</button><button class="btn ghost" type="button" data-act="qadd-paste">Paste a list…</button></div>
+      <datalist id="qadd-list"></datalist>
+      <p class="muted small" id="qadd-help" style="margin:0">${S.qaddLog&&S.qaddLog.length?`Just added: ${S.qaddLog.slice(-6).reverse().map(x=>`${x.q>1?x.q+'× ':''}${cl(x.name)}`).join(', ')}`:'Press Enter to add. Every card’s popup also has an “Add to collection” button.'}</p></form>
     <details class="panel coll-import"><summary><b>Import or update your collection</b> <span class="muted small">· last import ${S.collectionAt?esc(ago(S.collectionAt)):'never'}</span></summary>
       <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
       <p class="muted" style="margin:0">Open a CSV export from ManaBox, Moxfield, Archidekt, Deckbox or Dragon Shield, or paste a list (“1 Sol Ring”). Opening a file replaces the collection; the cards in your decks at that moment are remembered so spares stay accurate.</p>
@@ -4084,7 +4274,8 @@ function renderRaw(){
   const ae = document.activeElement; const keepId = ae && ae.id; let selS=null, selE=null; try{ selS=ae.selectionStart; selE=ae.selectionEnd; }catch(e){}
   renderRail();
   const d = curDeck();
-  if (S.view==='collection') renderCollection();
+  if (S.view==='build') renderBuild();
+  else if (S.view==='collection') renderCollection();
   else if (S.view==='health') renderHealth();
   else if (d) renderDeck(d);
   else { S.view='home'; renderHome(); }
@@ -4203,6 +4394,14 @@ document.addEventListener('click', e => {
     case 'fit-add': case 'fit-maybe': { const n=b.dataset.n; if (act==='fit-add') addTo(d.cards.main,n,1); else addTo(d.cards.maybe,n,1); saveDeck(d); render(); toast(`${n} added to the ${act==='fit-add'?'deck':'maybeboard'}`); break; }
     case 'fit-more': S.fit.limit=Math.min(60, S.fit.limit+12); render(); break;
     case 'gf-add': { const n=b.dataset.n; addTo(d.cards.main,n,1); removeFrom(d.cards.maybe,n,1); for (const x of d.suggestions) if (x.status==='open' && x.kind==='add' && norm(x.card)===norm(n)){ x.status='applied'; } saveDeck(d); render(); toast(`Added ${n}. The deck has ${deckStatus(d).total} cards.`); break; }
+    case 'qadd-paste': { const x=document.querySelector('details.coll-import'); if (x){ x.open=true; x.scrollIntoView({block:'start'}); const t=$('#coll-in'); if (t) t.focus(); } break; }
+    case 'build-go': startBuild(b.dataset.v); window.scrollTo(0,0); break;
+    case 'build-view': S.build.view=b.dataset.v; render(); break;
+    case 'build-create': { const B=S.build; const r=B.res[b.dataset.v]; newDeck(buildText(B.d, r)); const nd=S.decks[0]; if (nd){ nd.bracket=3; nd.budget=3; nd.name=`${B.d.name}${b.dataset.v==='owned'?' (my cards)':''}`; saveDeck(nd); render(); } toast(`Created ${nd?nd.name:'the deck'}: ${r.buy.length?`${r.buy.length} cards to buy, ${usd(r.cost)}`:'all from your collection'}`); break; }
+    case 'build-shop': { const r=S.build.res[b.dataset.v]; const t=`Shopping list for ${S.build.cmd} (${r.buy.length} cards, ${usd(r.cost)})\n`+r.buy.map(c=>`1 ${c.name}  ${'$'.repeat(c.price)||'?'}`).join('\n'); navigator.clipboard.writeText(t).then(()=>toast('Shopping list copied'), ()=>toast('Couldn’t copy')); break; }
+    case 'bf-color': { const c=b.dataset.v; S.bf.colors.has(c)?S.bf.colors.delete(c):S.bf.colors.add(c); S.bf.limit=12; render(); break; }
+    case 'bf-clear': S.bf.colors.clear(); render(); break;
+    case 'bf-more': S.bf.limit += 12; render(); break;
     case 'lock': { const n=b.dataset.n; const on = toggleLock(d, n); PLAN_CACHE.clear(); saveDeck(d); render(); toast(on?`${n} is locked: no suggestion will cut it`:`${n} unlocked`); break; }
     case 'trim-cut': { const n=b.dataset.n; removeFrom(d.cards.main, n, 1); saveDeck(d); render(); toast(`Cut ${n}. The deck has ${deckStatus(d).total} cards.`); break; }
     case 'trim-maybe': { const n=b.dataset.n; removeFrom(d.cards.main, n, 1); addTo(d.cards.maybe, n, 1); saveDeck(d); render(); toast(`${n} moved to the maybeboard`); break; }
@@ -4240,6 +4439,18 @@ document.addEventListener('click', e => {
     const prev = JSON.parse(snap.cards); const imp = impactOf(d, [...prev.cmd, ...prev.main], [...d.cards.cmd, ...d.cards.main]);
     toast(msg || preLabel, true, imp.text || ''); } }
 });
+function addToCollection(name, q){
+  const c = card(name); if (!c){ toast(`“${name}” isn’t in the Commander card database. Check the spelling.`); return false; }
+  const k = norm(c.name); const e = S.collection.get(k); if (e) e.q += q; else S.collection.set(k, {name:c.name, q});
+  S.qaddLog = [...(S.qaddLog||[]), {name:c.name, q}].slice(-20); S.collectionAt = S.collectionAt || Date.now(); saveColl(); GF_CACHE.clear(); PLAN_CACHE.clear();
+  toast(`Added ${q>1?q+'× ':''}${c.name}. You own ${S.collection.get(k).q}.`); return true;
+}
+// up to 12 card names for the add box, names starting with what's typed first
+const NAME_LIST = []; function cardNames(){ if (!NAME_LIST.length){ const seen = new Set(); for (const c of CARDS.values()) if (!seen.has(c.name)){ seen.add(c.name); NAME_LIST.push(c.name); } NAME_LIST.sort(); } return NAME_LIST; }
+function nameMatches(q, n){ q = q.trim().toLowerCase(); if (q.length < 2) return []; const a = [], b = []; for (const x of cardNames()){ const l = x.toLowerCase(); if (l.startsWith(q)) a.push(x); else if (l.includes(q)) b.push(x); if (a.length >= n) break; } return [...a, ...b].slice(0, n); }
+document.addEventListener('input', e=>{ if (e.target.id==='qadd-q' || e.target.id==='build-q'){ const dl = document.getElementById(e.target.id==='qadd-q'?'qadd-list':'build-list'); if (!dl) return;
+  const ms = e.target.id==='build-q' ? nameMatches(e.target.value, 60).filter(n=>card(n)?.flags.includes('C')).slice(0,12) : nameMatches(e.target.value, 12);
+  dl.innerHTML = ms.map(n=>`<option value="${esc(n)}"></option>`).join(''); } });
 function importColl(text, replace){
   const m = parseCollection(text);
   if (!m.size){ toast('No cards found in that text'); return; }
@@ -4261,6 +4472,9 @@ document.addEventListener('change', e => {
   if (t.id==='trk-where' || t.id==='trk-sort'){ S.trk=S.trk||{where:'all',sort:'name',limit:150}; S.trk[t.id==='trk-where'?'where':'sort']=t.value; S.trk.limit=150; render(); return; }
   const om = {'odds-k':'k','odds-cat':'cat','odds-card':'card','odds-turn':'turn','odds-draw':'draw'};
   if (om[t.id]){ const k = om[t.id]; S.odds[k] = k==='k'||k==='turn' ? parseInt(t.value,10) : k==='draw' ? t.value==='draw' : t.value; if (k==='cat' && t.value==='card' && d && !S.odds.card) S.odds.card = d.cards.main.map(c=>c.name).sort((a,b)=>a.localeCompare(b))[0]; render(); return; }
+  if (t.id==='bf-own'){ S.bf.own = t.checked; S.bf.limit=12; render(); return; }
+  if (t.id==='bf-spares'){ S.bf.sparesOnly = !t.checked; if (S.build && S.build.cmd) startBuild(S.build.cmd); else render(); return; }
+  if (t.id==='bf-mine'){ S.bf.mine = t.checked; S.bf.limit=12; render(); return; }
   if (t.id==='cmp-with' && d){ S.cmpWith[d.id] = t.value; render(); return; }
   const fit = {'fit-tag':'tag','fit-type':'type','fit-src':'src','fit-sort':'sort'};
   if (fit[t.id]){ S.fit[fit[t.id]]=t.value; S.fit.limit=8; render(); return; }
@@ -4292,6 +4506,8 @@ document.addEventListener('submit', e => { if (e.target.id==='maybe-form'){ e.pr
     if ([...c.ci].some(ch=>!ciOf(d).has(ch))){ toast(`${c.name} is outside this commander’s colors`); return; }
     if (d.cards.maybe.some(x=>norm(x.name)===norm(c.name))){ toast(`${c.name} is already in the maybeboard`); return; }
     addTo(d.cards.maybe, c.name, 1); saveDeck(d); render(); toast(`${c.name} added to the maybeboard`); return; }
+  if (e.target.id==='qadd-form'){ e.preventDefault(); const q=$('#qadd-q'), n=Math.max(1, Math.min(99, parseInt($('#qadd-n').value,10)||1)); if (!q.value.trim()) return; if (addToCollection(q.value.trim(), n)){ render(); const q2=$('#qadd-q'); if (q2){ q2.value=''; q2.focus(); } } return; }
+  if (e.target.id==='build-form'){ e.preventDefault(); const v=$('#build-q').value.trim(); const c=card(v); if (!c || !c.flags.includes('C')){ toast(c?`${c.name} can’t be a commander`:'Pick a commander from the list'); return; } startBuild(c.name); return; }
   if (e.target.id==='smart-form'){ e.preventDefault(); const d=curDeck(); if (d) smartSearch(d, $('#smart-q').value); return; }
   if (e.target.id==='composer'){ e.preventDefault(); const d=curDeck(); if(d) sendChat(d, $('#chat-in').value); } });
 document.addEventListener('keydown', e => {
@@ -4300,7 +4516,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d); if (r0||a||b||p0) saveDeck(d); } S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date

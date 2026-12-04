@@ -15,6 +15,7 @@ python3 tools/build_db.py "$WORK/oracle.json" .
 echo "== EDHREC + Commander Spellbook (top ${EDH_COUNT:-400} commanders)"
 rm -rf .edh_cache   # always fetch fresh pages on a weekly run
 python3 tools/edh_top.py "${EDH_COUNT:-400}"
+python3 tools/edh_toplist.py
 
 echo "== New cards (last 90 days)"
 python3 tools/news.py "$WORK/oracle.json"
