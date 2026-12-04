@@ -819,9 +819,12 @@ const S = {
   fit:{tag:'all',type:'all',src:'all',sort:'fit',limit:8}, fitBusy:{}, gfSkip:{}, bench:{}, smart:{}, odds:{cat:'ramp', k:1, turn:3, draw:false, card:''}, cmpWith:{}, cmpText:{}, listView:'visual', groupBy:'type', editOpen:false, build:null, bf:{colors:new Set(), own:false, limit:12, mine:false, sparesOnly:false, minCov:0, minPow:0, sort:'fit'}, bEst:{}, bEstKey:'', bEstBusy:null, qaddLog:[], chatOpen:(()=>{ try{ return localStorage.getItem('lab.chatOpen')==='1'; }catch(e){ return false; } })()
 };
 function blankDeck(){ return {id:uid6(), name:'New deck', strategy:'', bracket:3, budget:2, ownedOnly:false, cards:{cmd:[],main:[],maybe:[]}, analysis:null, suggestions:[], chat:[], updatedAt:Date.now()}; }
+// a saved playtest report this version can read: every opponent type present, with the fields the app uses
+function simReportOk(r){ return !!(r && r.win && r.types && r.lossBy4 && r.wipe && OPP_KEYS.every(k=>r.types[k])); }
 function fixDeck(d){
   d.cards = d.cards || {}; d.cards.cmd=d.cards.cmd||[]; d.cards.main=d.cards.main||[]; d.cards.maybe=d.cards.maybe||d.cards.side||[]; delete d.cards.side;
   d.suggestions=d.suggestions||[]; d.chat=d.chat||[]; if(d.bracket==null) d.bracket=3; if(d.budget==null) d.budget=2; if(d.strategy==null) d.strategy='';
+  if (d.simReport && !simReportOk(d.simReport)) d.simReport = null;   // saved by an older version (fewer opponent types): the playtest runs again
   return d;
 }
 
@@ -1152,12 +1155,12 @@ function playtestLine(d){
   const r = d.simReport; if (!r) return '';
   const stale = r.sig!==deckSig(d) ? ' (the deck changed since; treat as approximate)' : '';
   const T = k => OPP_TYPES[k].name;
-  const tw = OPP_KEYS.map(k=>[k, r.types[k][4]]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1]);
+  const tw = OPP_KEYS.map(k=>[k, r.types[k] ? r.types[k][4] : null]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1]);
   const lb = Object.entries(r.lossBy4).filter(x=>x[1]>=15).sort((a,b)=>b[1]-a[1]);
   const hw = Object.entries(r.how4).filter(x=>x[1]>=10).sort((a,b)=>b[1]-a[1]);
   let t = `PLAYTEST: ${(3000).toLocaleString()} simulated games against Aggro, Midrange, Control, Big ramp and Combo decks at the player's target, ${ago(r.at)}${stale}:\n`;
   t += `  Win rate: 1-on-1 ${r.win[2]}% (fair share 50%), 3-player ${r.win[3]}% (fair 33%), 4-player ${r.win[4]}% (fair 25%). No winner by turn 16 in ${r.stall4}% of 4-player games.\n`;
-  if (tw.length) t += `  4-player matchups, worst first: ${tw.map(([k,v])=>`${T(k)} ${v}%`).join(', ')}. 1-on-1 hardest: ${OPP_KEYS.map(k=>[k,r.types[k][2]]).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([k,v])=>`${T(k)} ${v}%`).join(', ')}.\n`;
+  if (tw.length) t += `  4-player matchups, worst first: ${tw.map(([k,v])=>`${T(k)} ${v}%`).join(', ')}. 1-on-1 hardest: ${OPP_KEYS.map(k=>[k, r.types[k] ? r.types[k][2] : null]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([k,v])=>`${T(k)} ${v}%`).join(', ')}.\n`;
   if (hw.length) t += `  Wins by: ${hw.map(([k,v])=>`${k} ${v}%`).join(', ')}, usually around turn ${r.medWin4}.\n`;
   if (lb.length) t += `  Losses mostly to: ${lb.map(([k,v])=>`${k==='combo'?'a combo player going off':T(k)+' damage'} ${v}%`).join(', ')}.\n`;
   if (r.wipe.pct>=10) t += `  Board wipes hit it in ${r.wipe.pct}% of games; it rebuilds half its board in ~${r.wipe.rebuild} turns, never in ${r.wipe.never}% of those games, and has 0-1 cards in hand after ${r.wipe.empty}%.\n`;
@@ -2112,7 +2115,7 @@ function deckHealthRaw(d){
   { const cs = comboStatus(d);
     if (d.bracket<=2 && cs.have.some(c=>c.infinite)) out.push({s:'warn', t:`Two-card combo in a bracket ${d.bracket} deck: ${cs.have.filter(c=>c.infinite).map(c=>c.cards.join(' + ')).join('; ')}`, ...go('status','See combos')});
     else if (d.bracket>=3 && cs.near.some(c=>c.spare)) out.push({s:'info', t:`One card from a combo, and you own the card: ${cs.near.filter(c=>c.spare).slice(0,2).map(c=>`${c.add.name} (with ${c.cards.filter(n=>n!==c.add.name).join(' + ')})`).join('; ')}`, ...go('status','See combos')}); }
-  if (d.simReport){ const r=d.simReport; const worst = OPP_KEYS.map(k=>[k, r.types[k][4]]).sort((a,b)=>a[1]-b[1])[0];
+  if (d.simReport && simReportOk(d.simReport)){ const r=d.simReport; const worst = OPP_KEYS.map(k=>[k, r.types[k][4]]).sort((a,b)=>a[1]-b[1])[0];
     if (r.win[4] < FAIR[4]*0.85) out.push({s:'info', t:`Playtest: wins ${r.win[4]}% of 4-player games (fair share 25%), weakest against ${OPP_TYPES[worst[0]].name} (${worst[1]}%)${r.after?`; the plan brings it to ${r.after.win[4]}%`:''}`, ...go('play','See playtest')}); }
   if (d.cards.cmd.length){ const lp=liveRatings(d).power, g=powerGoal(d); const ap = d.suggestions.length && planRows(d).rows.length ? liveRatings(d, cardsAfterPlan(d)).power : lp;
     if (lp < g-1.5) out.push({s:'info', t:`Power ${r1(lp).toFixed(1)} is below your goal of ${g}${ap>lp+0.05?`; the plan brings it to ${r1(ap).toFixed(1)}`:''}`, ...go('sugg','Review plan')});
@@ -2742,7 +2745,7 @@ function nextMoveBar(d){
 function simStrip(d){
   const r = d.simReport; const busy = S.simRunning[d.id] || S.swapBusy[d.id];
   if (!r) return busy ? `<div class="planimpact"><span class="working"><span class="spin"></span>Playtesting this deck…</span></div>` : '';
-  const fresh = simPlanFresh(d); const worst = OPP_KEYS.map(k=>[k, r.types[k][4]]).sort((a,b)=>a[1]-b[1])[0];
+  const fresh = simPlanFresh(d); const worst = OPP_KEYS.map(k=>[k, r.types[k] ? r.types[k][4] : null]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1])[0] || ['aggro', 0];
   const col = v => v>=FAIR[4]*1.15 ? 'gap-ok' : v<=FAIR[4]*0.85 ? 'gap-low' : '';
   return `<div class="planimpact"><span><b>Playtest:</b> wins <b class="num ${col(r.win[4])}">${r.win[4]}%</b> of 4-player games now${r.after?` → <b class="num ${col(r.after.win[4])}">${r.after.win[4]}%</b> with this plan`:''} <span class="muted">(fair share 25%; 1-on-1 ${r.win[2]}%${r.after?` → ${r.after.win[2]}%`:''})</span></span>
     <span class="muted">Weakest against ${OPP_TYPES[worst[0]].name} (${worst[1]}%${r.after&&r.after.types[worst[0]]?` → ${r.after.types[worst[0]][4]}%`:''})</span>
@@ -3718,7 +3721,7 @@ function compactSim(d, P, A, mana){
     mana: mana ? {cmdMed:mana.cmdMed, four4:r1n(mana.four4), tapped:Math.round(mana.tapped*100)/100} : null,
     after: A ? {win:{2:r1n(A.sizes[2].win), 3:r1n(A.sizes[3].win), 4:r1n(A.sizes[4].win)}, stall4:r1n(A.sizes[4].stall), types:Object.fromEntries(OPP_KEYS.map(k=>[k, {4:r1n(A.types[k][4])}]))} : null};
 }
-const simFresh = d => d.simReport && d.simReport.sig===deckSig(d) && d.simReport.goal===powerGoal(d) && (d.simReport.cal||1)===calibration().k;
+const simFresh = d => d.simReport && simReportOk(d.simReport) && d.simReport.sig===deckSig(d) && d.simReport.goal===powerGoal(d) && (d.simReport.cal||1)===calibration().k;
 const simPlanFresh = d => simFresh(d) && d.simReport.planSig===planSigOf(d);
 // keep the playtest current: a few seconds after the deck, its plan or its target changes, quietly play the games again
 function scheduleSim(d){
@@ -3893,7 +3896,7 @@ const GF_CACHE = new Map();
 // what the latest playtest says the deck is missing, as role tags to favor
 function simNeeds(d){
   const r = d.simReport; const out = {}; if (!r) return out;
-  const worst = OPP_KEYS.map(k=>[k, r.types[k][4]]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1])[0];
+  const worst = OPP_KEYS.map(k=>[k, r.types[k] ? r.types[k][4] : null]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1])[0];
   if ((r.lossBy4.combo||0) >= 25) out.interaction = {w:1.2, instant:true, why:`playtest: combo players cause ${r.lossBy4.combo}% of your losses`};
   if ((r.lossBy4.aggro||0) >= 30 || (worst && worst[0]==='aggro')) out.sweeper = {w:1, why:`playtest: you lose to Aggro (${r.types.aggro[4]}% at 4 players)`};
   if (r.wipe.empty >= 30 || r.wipe.never >= 25 || (worst && worst[0]==='control')){ out.draw = {w:0.8, why:`playtest: you run out of cards after board wipes`}; out.recursion = {w:0.8, why:`playtest: slow to rebuild after board wipes`}; }

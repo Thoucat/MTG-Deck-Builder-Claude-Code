@@ -1,6 +1,13 @@
 [
   {
     "date": "2026-12-04",
+    "title": "Fix: the app stuck on “Loading your decks…”",
+    "items": [
+      "Decks with a playtest saved before the new opponent types made the app stop while loading. Those old reports are now replaced by a fresh playtest automatically."
+    ]
+  },
+  {
+    "date": "2026-12-04",
     "title": "Partners, more opponents, splurge picks, a guide",
     "items": [
       "EDHREC data for 978 commanders (up from 398), and pictures for the cards they play most.",

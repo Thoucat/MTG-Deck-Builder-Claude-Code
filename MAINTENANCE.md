@@ -24,6 +24,7 @@ Run from the repository root:
 
 Then audit the diff yourself, line by line:
 - **Correctness:** could this throw for a deck with no commander, two commanders, an empty collection, or a signed-out user?
+- **Saved data:** people's accounts hold data saved by older versions (playtest reports, plans, settings). Any new field must be optional when read, or the old data must be upgraded in `fixDeck`. A crash on load shows only "Loading your decks…" and nothing else.
 - **Suggestions:** dump the plan for the fixture decks before and after (`planRows`), and check no swap got worse
   or contradicts another.
 - **Safety:** no new hosts, no `eval`, values from data or Claude are escaped (`esc()`), no secrets.

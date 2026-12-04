@@ -3,6 +3,9 @@
 const {chromium} = require('playwright'); const fs = require('fs'); const path = require('path');
 const dir = process.argv[2] || path.join(__dirname, 'fixtures');
 const docs = {}; for (const f of fs.readdirSync(dir)){ const r = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); docs[f.replace('.json','')] = r.data || r; }
+// one deck carries a playtest report saved by an older version (five opponent types), the way real accounts do
+{ const k = Object.keys(docs).find(x=>x.startsWith('deck_')); if (k) docs[k] = {...docs[k], simReport:{at:1, sig:'old', planSig:'', goal:7, cal:1, bracket:3, win:{2:40,3:30,4:25}, stall4:2, medWin4:10, how4:{combat:80}, lossBy4:{aggro:30},
+  types:Object.fromEntries(['aggro','midrange','control','ramp','combo'].map(t=>[t,{2:40,4:25}])), wipe:{pct:20,rebuild:2,never:20,empty:20}, cmdTurn:3, cmdRemoved:40, swing:[], mull:null, mana:null, after:null}}; }
 (async()=>{
   const b = await chromium.launch(); const out = []; const errs = []; const t0 = Date.now();
   const ok = (n, c, x='') => out.push(`${c?'PASS':'FAIL'}  ${n}${x?'  ('+String(x).slice(0,220)+')':''}`);
