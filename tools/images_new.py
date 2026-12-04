@@ -39,7 +39,7 @@ if os.path.exists('news.json'):   # new cards that are already getting played
         r = next((x for x in rows if x[0] == n), None)
         if r and r[8] and r[8] <= 8000: want[norm(n)] = min(want.get(norm(n), 9), 2)
 # stay well inside the published app's 256 MB limit: stop adding once the images reach BUDGET_MB
-BUDGET_MB = float(os.environ.get('IMG_BUDGET_MB', '205'))
+BUDGET_MB = float(os.environ.get('IMG_BUDGET_MB', '190'))
 cur_mb = sum(os.path.getsize(f'{OUT}{i:02d}.json') for i in range(32) if os.path.exists(f'{OUT}{i:02d}.json')) / 1e6
 room = max(0, int((BUDGET_MB - cur_mb) * 1e6 / 30000))   # about 30 KB per image
 todo = sorted((k for k in want if k not in have), key=lambda k: want[k])[:min(MAX_NEW, room)]

@@ -12,9 +12,9 @@ URI=$(curl -sf -A "DeckLab/1.0" https://api.scryfall.com/bulk-data/oracle-cards 
 curl -sf -A "DeckLab/1.0" -o "$WORK/oracle.json" "$URI"
 python3 tools/build_db.py "$WORK/oracle.json" .
 
-echo "== EDHREC + Commander Spellbook (top ${EDH_COUNT:-400} commanders)"
+echo "== EDHREC + Commander Spellbook (top ${EDH_COUNT:-1000} commanders)"
 rm -rf .edh_cache   # always fetch fresh pages on a weekly run
-python3 tools/edh_top.py "${EDH_COUNT:-400}"
+python3 tools/edh_top.py "${EDH_COUNT:-1000}"
 python3 tools/edh_toplist.py
 
 echo "== New cards (last 90 days)"

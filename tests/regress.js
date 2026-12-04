@@ -1,0 +1,63 @@
+// Regression suite that works with any saved data (default: tests/fixtures). Used to vet every weekly update.
+// node -r ./tests/serve-hook.js tests/regress.js [data folder]
+const {chromium} = require('playwright'); const fs = require('fs'); const path = require('path');
+const dir = process.argv[2] || path.join(__dirname, 'fixtures');
+const docs = {}; for (const f of fs.readdirSync(dir)){ const r = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); docs[f.replace('.json','')] = r.data || r; }
+(async()=>{
+  const b = await chromium.launch(); const out = []; const errs = []; const t0 = Date.now();
+  const ok = (n, c, x='') => out.push(`${c?'PASS':'FAIL'}  ${n}${x?'  ('+String(x).slice(0,220)+')':''}`);
+  for (const [w, h, scheme] of [[1300, 1000, 'dark'], [400, 860, 'light']]){
+    const p = await b.newPage({viewport:{width:w, height:h}, colorScheme:scheme}); p.on('pageerror', e=>errs.push(`${w}px: ${e.message}`));
+    await p.addInitScript(docs=>{ const sample=async()=>({text:'ok'}); sample.json=async()=>{ await new Promise(r=>setTimeout(r,1e7)); };
+      window.claude = {use: async n => n==='user' ? {id: async()=>'u_reg', isOwner: async()=>true} : n==='db' ? {collection:()=>({get: async()=>({docs:Object.entries(docs).map(([id,v])=>({id, exists:true, data:()=>JSON.parse(JSON.stringify(v))}))})}), doc:()=>({set: async()=>{}, delete: async()=>{}})} : n==='sample' ? sample : null}; }, docs);
+    await p.goto('http://localhost:8765/index.html'); await p.waitForTimeout(4000);
+    const ev = (f, a) => p.evaluate(f, a);
+    const decks = await ev(()=>window.__lab.S.decks.map(d=>({id:d.id, name:d.name})));
+    if (w===1300) ok('decks load', decks.length >= 1, decks.map(d=>d.name).join(', '));
+    const over = [];
+    for (const d of (w===1300 ? decks : decks.slice(0,1))){
+      await ev(id=>document.querySelector(`[data-act=go][data-v="deck:${id}"]`).click(), d.id); await p.waitForTimeout(400);
+      for (const t of ['status','sugg','curve','maybe','play','list','settings']){
+        await ev(t=>document.querySelector(`[data-act=tab][data-t="${t}"]`).click(), t); await p.waitForTimeout(t==='sugg'?900:300);
+        if (await ev(()=>document.documentElement.scrollWidth > innerWidth+1)) over.push(`${d.name}/${t}`);
+      }
+      if (w!==1300) continue;
+      const st = await ev(id=>{ const L=window.__lab; const dd=L.S.decks.find(x=>x.id===id); const r=L.planRows(dd).rows; return {rows:r.length, confs:r.map(x=>x.conf), cutsUnique: new Set(r.filter(x=>x.rp).map(x=>x.rp.name)).size===r.filter(x=>x.rp).length, total:[...dd.cards.cmd,...dd.cards.main].reduce((a,c)=>a+c.q,0)}; }, d.id);
+      ok(`${d.name}: plan has no cut twice`, st.cutsUnique, `${st.rows} rows ${st.confs.join(',')}`);
+      await ev(()=>document.querySelector('[data-act=tab][data-t="status"]').click()); await p.waitForTimeout(300);
+      ok(`${d.name}: scorecard renders`, await ev(()=>document.querySelectorAll('.btile').length) >= 12);
+      await ev(()=>document.querySelector('[data-act=tab][data-t="sugg"]').click()); await p.waitForTimeout(600);
+      const sw = await ev(()=>{ const btn=document.querySelector('section.swaps .swap2 [data-act=swap]'); if (!btn) return null; const r=btn.dataset.r; btn.click(); return r; });
+      if (sw){ await p.waitForTimeout(400); const has = await ev(([id,r])=>window.__lab.S.decks.find(x=>x.id===id).cards.main.some(c=>c.name===r), [d.id, sw]);
+        await ev(()=>document.querySelector('.deck-head [data-act=undo]').click()); await p.waitForTimeout(300);
+        const back = await ev(([id,r])=>window.__lab.S.decks.find(x=>x.id===id).cards.main.some(c=>c.name===r), [d.id, sw]);
+        ok(`${d.name}: a swap applies and undoes`, !has && back, sw); }
+    }
+    ok(`no horizontal overflow at ${w}px (${scheme})`, !over.length, over.join(', '));
+    if (w===1300){
+      // playtest runs and reports every opponent type
+      await ev(id=>document.querySelector(`[data-act=go][data-v="deck:${id}"]`).click(), decks[0].id); await p.waitForTimeout(300);
+      await ev(()=>document.querySelector('[data-act=tab][data-t="play"]').click());
+      try{ await p.waitForFunction(()=>{ const L=window.__lab; const d=L.S.decks.find(x=>x.id===L.S.view.slice(5)); return d.simReport && !Object.keys(L.S.simRunning).length; }, null, {timeout:90000}); }catch(e){}
+      const sim = await ev(()=>{ const L=window.__lab; const d=L.S.decks.find(x=>x.id===L.S.view.slice(5)); return d.simReport ? {w:d.simReport.win, types:Object.keys(d.simReport.types)} : null; });
+      ok('playtest runs against every opponent type', sim && sim.types.length >= 10 && sim.w[4] > 0 && sim.w[4] < 100, JSON.stringify(sim));
+      // build a deck
+      await ev(()=>document.querySelector('[data-act=go][data-v="build"]').click()); await p.waitForTimeout(2500);
+      ok('build page ranks commanders', await ev(()=>document.querySelectorAll('.cmdrow').length) >= 5);
+      await ev(()=>document.querySelector('[data-act=build-go]').click()); try{ await p.waitForFunction(()=>window.__lab.S.build && !window.__lab.S.build.busy, null, {timeout:60000}); }catch(e){}
+      const bres = await ev(()=>{ const B=window.__lab.S.build; return B && B.res ? ['owned','b3','max'].map(m=>B.res[m].main.reduce((a,c)=>a+c.q, B.d.cards.cmd.length)) : B && B.err; });
+      ok('three builds of exactly 100 cards', Array.isArray(bres) && bres.every(n=>n===100), JSON.stringify(bres));
+      // guide
+      await ev(()=>document.querySelector('[data-act=go][data-v="guide"]').click()); await p.waitForTimeout(500);
+      ok('guide and FAQ render', await ev(()=>document.querySelectorAll('.gsec').length) >= 8 && await ev(()=>document.querySelectorAll('.faq').length) >= 10);
+      // collection quick add
+      await ev(()=>document.querySelector('[data-act=go][data-v="collection"]').click()); await p.waitForTimeout(500);
+      await p.fill('#qadd-q', 'Sol Ring'); await ev(()=>document.querySelector('#qadd-form button[type=submit]').click()); await p.waitForTimeout(300);
+      ok('quick add works', /Added Sol Ring/.test(await ev(()=>document.querySelector('#toast').innerText)));
+    }
+    await p.close();
+  }
+  ok('no page errors', !errs.length, errs.join(' | '));
+  console.log(out.join('\n')); console.log(`(${Math.round((Date.now()-t0)/1000)} s)`); await b.close();
+  process.exit(out.some(l=>l.startsWith('FAIL')) ? 1 : 0);
+})();

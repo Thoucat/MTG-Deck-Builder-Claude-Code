@@ -8,7 +8,7 @@ Usage: python3 tools/edh_top.py [count=400]   (run from the repository root)
 """
 import json, os, re, sys, time, unicodedata, urllib.request
 
-N = int(sys.argv[1]) if len(sys.argv) > 1 else 400
+N = int(sys.argv[1]) if len(sys.argv) > 1 else 1000
 OUT = 'edh'; CACHE = '.edh_cache'; SHARDS = 64
 os.makedirs(OUT, exist_ok=True); os.makedirs(CACHE, exist_ok=True)
 UA = {'User-Agent': 'Mozilla/5.0 (deck-lab snapshot)'}
@@ -76,7 +76,7 @@ for i, cmd in enumerate(todo):
             inc = round(100 * v.get('num_decks', 0) / max(1, v.get('potential_decks', 0) or 1))
             seen_c[n] = [n, inc, round(v.get('synergy', 0) or 0, 2), cl.get('tag', '')]
     themes = [[t.get('value') or t.get('slug'), t.get('count')] for t in ((page.get('panels') or {}).get('taglinks') or [])][:8]
-    lst = sorted(seen_c.values(), key=lambda x: -x[1])
+    lst = sorted((x for x in seen_c.values() if x[1] >= 3), key=lambda x: -x[1])   # the long tail (<3%) adds size, not signal
     # combos: everything Commander Spellbook finds in the commander plus the cards its players run
     body = {'commanders': [{'card': cmd, 'quantity': 1}], 'main': [{'card': x[0], 'quantity': 1} for x in lst]}
     res = get('https://backend.commanderspellbook.com/find-my-combos', body, cache=f'{CACHE}/combo_{s}.json')
@@ -89,12 +89,12 @@ for i, cmd in enumerate(todo):
             combos.append({'cards': uses, 'makes': [p['feature']['name'] for p in x['produces']][:3], 'bracket': x.get('bracketTag'),
                            'pop': x.get('popularity') or 0,
                            'needs': [t.get('template', {}).get('name') for t in x.get('requires', [])][:2] if x.get('requires') else [],
-                           'how': (x.get('description') or '')[:320]})
+                           'how': (x.get('description') or '')[:220]})
     uniq = {}
     for c in sorted(combos, key=lambda c: -c['pop']): uniq.setdefault(tuple(sorted(c['cards'])), c)
     inc = {x[0]: x[1] for x in lst}
     # most useful first: pieces that many of this commander's decks already run, then popularity
-    combos = sorted(uniq.values(), key=lambda c: (-min(inc.get(n, 0) for n in c['cards'] if n != cmd) if [n for n in c['cards'] if n != cmd] else 0, -c['pop']))[:50]
+    combos = sorted(uniq.values(), key=lambda c: (-min(inc.get(n, 0) for n in c['cards'] if n != cmd) if [n for n in c['cards'] if n != cmd] else 0, -c['pop']))[:40]
     sh = h(key)
     shards[sh][key] = {'name': cmd, 'decks': total, 'cards': lst, 'themes': themes, 'combos': combos}
     index[key] = [cmd, total, sh]
