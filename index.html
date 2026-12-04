@@ -2379,7 +2379,8 @@ function assemble(d, mode){
   const take = c => { pick.push(c); for (const r of c.tags) roles[r] = (roles[r]||0)+1; curve[Math.min(7, Math.round(c.cmc))]++; if (c.flags.includes('G')) gc++; };
   const drop = c => { pick.splice(pick.indexOf(c), 1); for (const r of c.tags) roles[r] = (roles[r]||0)-1; curve[Math.min(7, Math.round(c.cmc))]--; if (c.flags.includes('G')) gc--; };
   const spells = pool.filter(c=>c.ptype!=='land'); const chosen = new Set();
-  for (let n = 0; n < 62; n++){
+  const SLOTS = 100 - d.cards.cmd.length;   // 99 cards, or 98 with a partner
+  for (let n = 0; n < SLOTS-37; n++){
     let best = null, bv = -1e9;
     for (const c of spells){ if (chosen.has(c.name)) continue; const b = Math.min(7, Math.round(c.cmc)); if (curve[b] >= CAP[b]) continue; if (c.flags.includes('G') && gc >= 3) continue;
       const v = score(c, false); if (v > bv){ bv = v; best = c; } }
@@ -2405,7 +2406,7 @@ function assemble(d, mode){
     }
   }
   const ms = manaStats([...d.cards.cmd, ...pick.map(c=>({name:c.name, q:1}))]); let L = Math.max(35, Math.min(39, ms.rec || 37));
-  while (pick.length + L > 99) pick.pop(); L = 99 - pick.length;
+  while (pick.length + L > SLOTS) pick.pop(); L = SLOTS - pick.length;
   const multi = ci.size > 1;
   const lands = pool.filter(c=>c.ptype==='land').map(c=>{ const b = base.get(c.name); const prod = [...(c.produced||'')].filter(ch=>ci.has(ch)).length;
     let v = b.v + (multi ? 1.2*Math.min(2, prod) : 0) - (c.flags.includes('E') ? 0.8 : 0) - (!prod ? 1.2 : 0);

@@ -1,15 +1,32 @@
 [
-  {"date": "2026-12-04", "title": "Partners, more opponents, splurge picks, a guide", "items": [
-    "Partner commanders and backgrounds: both commanders' EDHREC data and combos are combined, and Build a deck lets you pick a partner.",
-    "Five new playtest opponents: Stax, Voltron, Aristocrats, Spellslinger and Go-wide. What they beat you with now feeds the plan's suggestions.",
-    "Splurge picks: pricier cards above a deck's budget that would improve it the most.",
-    "Build a deck: filter by coverage and estimated power, sort by power or cost, and a third No budget build.",
-    "This Guide & FAQ page."]},
-  {"date": "2026-12-03", "title": "Build a deck, quick add", "items": [
-    "Build a deck from scratch: commanders ranked by how much of their most-played cards you own, with power, bracket and cost to reach bracket 3.",
-    "Add cards to your collection from the Card tracker or any card's popup."]},
-  {"date": "2026-12-02", "title": "One checked plan", "items": [
-    "Every suggestion goes through one planner: no card is cut twice, locked and key cards stay, jobs you're short on never shrink, the land count stays right.",
-    "Swaps are marked Strong, Good or Your call, each with why the card comes in and why the other goes.",
-    "Lock cards, trim to 100, plain-English card search, draw odds, deck compare, new-card picks, a visual decklist."]}
+  {
+    "date": "2026-12-04",
+    "title": "Partners, more opponents, splurge picks, a guide",
+    "items": [
+      "EDHREC data for 978 commanders (up from 398), and pictures for the cards they play most.",
+      "Partner commanders and backgrounds: both commanders' EDHREC data and combos are combined, and Build a deck lets you pick a partner.",
+      "The playtest casts your partner too.",
+      "Five new playtest opponents: Stax, Voltron, Aristocrats, Spellslinger and Go-wide. What they beat you with now feeds the plan's suggestions.",
+      "Splurge picks: pricier cards above a deck's budget that would improve it the most.",
+      "Build a deck: filter by coverage and estimated power, sort by power or cost, and a third No budget build.",
+      "This Guide & FAQ page."
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "title": "Build a deck, quick add",
+    "items": [
+      "Build a deck from scratch: commanders ranked by how much of their most-played cards you own, with power, bracket and cost to reach bracket 3.",
+      "Add cards to your collection from the Card tracker or any card's popup."
+    ]
+  },
+  {
+    "date": "2026-12-02",
+    "title": "One checked plan",
+    "items": [
+      "Every suggestion goes through one planner: no card is cut twice, locked and key cards stay, jobs you're short on never shrink, the land count stays right.",
+      "Swaps are marked Strong, Good or Your call, each with why the card comes in and why the other goes.",
+      "Lock cards, trim to 100, plain-English card search, draw odds, deck compare, new-card picks, a visual decklist."
+    ]
+  }
 ]

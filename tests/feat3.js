@@ -24,7 +24,7 @@ ok('card popup offers Add to collection', !!(await p.$('[data-cm=coll]')));
 await p.keyboard.press('Escape');
 // build page
 await click('[data-act=go][data-v="build"]'); await p.waitForTimeout(3000);
-const rows = await p.evaluate(()=>[...document.querySelectorAll('.cmdrow')].map(r=>r.innerText.replace(/\s+/g,' ').slice(0,90)));
+const rows = await p.evaluate(()=>[...document.querySelectorAll('.cmdrow')].map(r=>r.innerText.replace(/\s+/g,' ').slice(0,200)));
 ok('commanders ranked against the collection', rows.length>=10 && /coverage/.test(rows[0]), rows.slice(0,3).join(' | '));
 ok('commanders you already have a deck for are left out', !rows.some(r=>/You have this deck/.test(r)));
 await p.evaluate(()=>{ const b=document.querySelector('[data-act=bf-color][data-v="G"]'); b.click(); }); await p.waitForTimeout(300);

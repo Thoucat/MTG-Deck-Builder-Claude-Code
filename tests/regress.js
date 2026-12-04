@@ -24,6 +24,7 @@ const docs = {}; for (const f of fs.readdirSync(dir)){ const r = JSON.parse(fs.r
       if (w!==1300) continue;
       const st = await ev(id=>{ const L=window.__lab; const dd=L.S.decks.find(x=>x.id===id); const r=L.planRows(dd).rows; return {rows:r.length, confs:r.map(x=>x.conf), cutsUnique: new Set(r.filter(x=>x.rp).map(x=>x.rp.name)).size===r.filter(x=>x.rp).length, total:[...dd.cards.cmd,...dd.cards.main].reduce((a,c)=>a+c.q,0)}; }, d.id);
       ok(`${d.name}: plan has no cut twice`, st.cutsUnique, `${st.rows} rows ${st.confs.join(',')}`);
+      ok(`${d.name}: 100 cards`, st.total===100, String(st.total));
       await ev(()=>document.querySelector('[data-act=tab][data-t="status"]').click()); await p.waitForTimeout(300);
       ok(`${d.name}: scorecard renders`, await ev(()=>document.querySelectorAll('.btile').length) >= 12);
       await ev(()=>document.querySelector('[data-act=tab][data-t="sugg"]').click()); await p.waitForTimeout(600);
