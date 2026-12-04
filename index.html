@@ -832,7 +832,7 @@ function fixDeck(d){
 const LS_KEY = 'spellbook-deck-lab:v2';
 const writeQ = {};
 function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},name:d.name,strategy:d.strategy||'',bracket:d.bracket,budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).slice(-120),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
-function serialColl(){ return {diff:S.collDiff||null, items:[...S.collection.values()].map(c=>[c.name,c.q]), at:S.collectionAt, baseline: S.baseline ? [...S.baseline].filter(([,q])=>q>0) : null}; }
+function serialColl(){ return {undo:S.collUndo||null, diff:S.collDiff||null, items:[...S.collection.values()].map(c=>[c.name,c.q]), at:S.collectionAt, baseline: S.baseline ? [...S.baseline].filter(([,q])=>q>0) : null}; }
 let lsTimer=null;
 function saveLocal(){ clearTimeout(lsTimer); lsTimer=setTimeout(()=>{ try{ localStorage.setItem(LS_KEY, JSON.stringify({coll:serialColl(), prefs:S.prefs, decks:S.decks.map(d=>({id:d.id,...serialDeck(d)}))})); }catch(e){ toast('Could not save in this browser'); } },400); }
 function persist(id, dataFn){
@@ -862,6 +862,7 @@ function removeDeckDoc(d){ persist('deck_'+d.id, ()=>null); }
 function ingest(coll, prefs, decks){
   if (coll && Array.isArray(coll.baseline)) S.baseline = new Map(coll.baseline.map(([k,q])=>[norm(k),q]));
   if (coll && coll.diff) S.collDiff = coll.diff;
+  if (coll && coll.undo && Array.isArray(coll.undo.items)) S.collUndo = coll.undo;
   if (coll && coll.items){ S.collection=new Map(); for (const [n,q] of coll.items){ const k=norm(n); const e=S.collection.get(k); if(e) e.q+=q; else S.collection.set(k,{name:n,q}); } S.collectionAt=coll.at||0; }
   if (prefs) S.prefs = {...S.prefs, ...prefs};
   S.decks = decks.map(fixDeck).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
@@ -2629,7 +2630,8 @@ function renderCollection(){
     ${S.collDiff && (S.collDiff.added.length||S.collDiff.removed.length) ? `<div class="panel"><div class="row"><h3 style="flex:1">What changed in your last import <span class="muted small">(${esc(ago(S.collDiff.at))})</span></h3><button class="iconbtn" data-act="colldiff-close" aria-label="Hide">✕</button></div>
       <div class="grid2 small" style="margin-top:6px"><div><b class="gap-ok">New (${sum(S.collDiff.added.map(x=>x[1]))})</b><div>${S.collDiff.added.slice(0,60).map(([n,q])=>`${q>1?q+'× ':''}${cl(n)}`).join(', ')||'—'}${S.collDiff.added.length>60?` and ${S.collDiff.added.length-60} more`:''}</div></div>
       <div><b class="gap-low">Gone (${sum(S.collDiff.removed.map(x=>x[1]))})</b><div>${S.collDiff.removed.slice(0,60).map(([n,q])=>`${q>1?q+'× ':''}${cl(n)}`).join(', ')||'—'}</div></div></div>
-      ${S.collDiff.added.length?`<p class="small" style="margin:6px 0 0">New cards are now considered for every deck: check <b>Great fits</b>.</p>`:''}</div>` : ''}
+      ${S.collDiff.added.length?`<p class="small" style="margin:6px 0 0">New cards are now considered for every deck: check <b>Great fits</b>.</p>`:''}
+      ${S.collUndo?`<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="btn" data-act="coll-undo">Undo this import</button>${S.collUndo.kind==='replace'&&S.collDiff.removed.length?`<button class="btn" data-act="coll-undo-add">Keep old cards and add these instead</button>`:''}</div>`:''}</div>` : ''}
     <form class="panel qadd" id="qadd-form" autocomplete="off"><label class="eyebrow" for="qadd-q">Add cards to your collection</label>
       <div class="row"><input id="qadd-q" list="qadd-list" placeholder="Start typing a card name…" aria-describedby="qadd-help"><input id="qadd-n" type="number" min="1" max="99" value="1" aria-label="How many"><button class="btn primary" type="submit">Add</button><button class="btn ghost" type="button" data-act="qadd-paste">Paste a list…</button></div>
       <datalist id="qadd-list"></datalist>
@@ -2640,8 +2642,8 @@ function renderCollection(){
       <textarea class="list" id="coll-in" style="min-height:110px" placeholder="1 Sol Ring&#10;1 Swords to Plowshares (FRC) 37"></textarea>
       <div class="row">
         <label class="btn primary" for="coll-file">Open a CSV file…</label><input type="file" id="coll-file" accept=".csv,.txt,text/csv,text/plain" hidden>
-        <button class="btn" data-act="coll-replace">Replace with pasted list</button>
-        <button class="btn" data-act="coll-add">Add pasted list</button>
+        <button class="btn primary" data-act="coll-add">Add pasted list</button>
+        <button class="btn${S.collConfirm?' danger':''}" data-act="coll-replace">${S.collConfirm?`Click again to replace (removes ${S.collConfirm} cards)`:'Replace with pasted list'}</button>
         <span class="spacer"></span>${S.collection.size?'<button class="btn ghost danger" data-act="coll-clear">Clear collection</button>':''}
       </div>
       <label class="row small" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="pref-decks-owned" ${S.prefs.decksOwned?'checked':''}> <span>Count the cards in my decks as owned. Leave this on if your collection export doesn’t include the cards in your decks.</span></label>
@@ -4615,8 +4617,19 @@ document.addEventListener('click', e => {
     case 'delete-yes': removeDeckDoc(d); S.decks=S.decks.filter(x=>x!==d); S.view='home'; S.confirmDelete=false; render(); toast('Deck deleted'); break;
     case 'chip': if (d) sendChat(d, b.dataset.q); break;
     case 'chat-clear': d.chat=[]; S.chatErr=null; saveDeck(d); render(); break;
-    case 'coll-replace': case 'coll-add': { const t=$('#coll-in').value; if(!t.trim()){ toast('Paste some cards first'); return; } importColl(t, act==='coll-replace'); break; }
-    case 'coll-clear': S.collection=new Map(); S.collectionAt=Date.now(); snapshotBaseline(); saveColl(); render(); toast('Collection cleared'); break;
+    case 'coll-replace': case 'coll-add': { const t=$('#coll-in').value; if(!t.trim()){ toast('Paste some cards first'); return; }
+      if (act==='coll-replace' && S.collection.size && !S.collConfirm){ const m=parseCollection(t); let gone=0; for (const [k,v] of S.collection) gone += Math.max(0, v.q-(m.get(k)?.q||0));
+        if (gone>0){ S.collConfirm=gone; S._collText=t; render(); const el=$('#coll-in'); if (el) el.value=t; toast(`Replace removes ${gone} cards that aren't in the pasted list`, false, 'Use “Add pasted list” to keep your collection and add these.'); clearTimeout(S._ccT); S._ccT=setTimeout(()=>{ if(S.collConfirm){ S.collConfirm=0; const v=$('#coll-in')?.value; render(); const e2=$('#coll-in'); if(e2&&v) e2.value=v; } }, 8000); return; } }
+      S.collConfirm=0; importColl(t, act==='coll-replace'); break; }
+    case 'coll-undo': case 'coll-undo-add': { const U=S.collUndo; if(!U) return; const pasted = act==='coll-undo-add' && S.collDiff ? S.collDiff : null;
+      const before = new Map([...S.collection].map(([k,v])=>[k,v.q]));
+      S.collection = new Map(); for (const [n,q] of U.items){ const k=norm(n); const e=S.collection.get(k); if(e) e.q+=q; else S.collection.set(k,{name:card(k)?.name||n, q}); }
+      S.baseline = U.baseline ? new Map(U.baseline.map(([k,q])=>[norm(k),q])) : S.baseline;
+      if (pasted){ for (const [k,q] of before){ const e=S.collection.get(k); if(e) e.q+=q; else S.collection.set(k,{name:card(k)?.name||k, q}); }
+        S.collDiff = {at:Date.now(), added:[...before].map(([k,q])=>[card(k)?.name||k,q]).sort((a,b)=>a[0].localeCompare(b[0])), removed:[]}; }
+      else S.collDiff = null;
+      S.collUndo = null; S.collectionAt = Date.now(); saveColl(); render(); toast(pasted ? 'Restored your collection and added the pasted cards' : 'Import undone: your collection is back'); break; }
+    case 'coll-clear': if (S.collection.size){ S.collUndo={at:Date.now(), kind:'clear', items:[...S.collection.values()].map(c=>[c.name,c.q]), baseline: S.baseline ? [...S.baseline].filter(([,q])=>q>0) : null}; S.collDiff={at:Date.now(), added:[], removed:[...S.collection.values()].map(c=>[c.name,c.q]).sort((a,b)=>a[0].localeCompare(b[0]))}; } S.collection=new Map(); S.collectionAt=Date.now(); snapshotBaseline(); saveColl(); render(); toast('Collection cleared'); break;
   }
   if (snap && S.decks.includes(d)){ const msg = toastLog[toastLog.length-1]; if (undoRecord(d, snap, msg || preLabel)){ saveDeck(d); render();
     const prev = JSON.parse(snap.cards); const imp = impactOf(d, [...prev.cmd, ...prev.main], [...d.cards.cmd, ...d.cards.main]);
@@ -4638,6 +4651,7 @@ function importColl(text, replace){
   const m = parseCollection(text);
   if (!m.size){ toast('No cards found in that text'); return; }
   const before = new Map([...S.collection].map(([k,v])=>[k, v.q]));
+  if (before.size) S.collUndo = {at:Date.now(), kind: replace?'replace':'add', items:[...S.collection.values()].map(c=>[c.name,c.q]), baseline: S.baseline ? [...S.baseline].filter(([,q])=>q>0) : null};
   if (replace){ S.collection = m; snapshotBaseline(); } else for (const [k,v] of m){ const e=S.collection.get(k); if(e) e.q+=v.q; else S.collection.set(k,v); }
   if (before.size){ const added=[], removed=[]; for (const [k,v] of S.collection){ const dq = v.q-(before.get(k)||0); if (dq>0) added.push([v.name,dq]); } for (const [k,q] of before){ const now = S.collection.get(k)?.q||0; if (now<q) removed.push([card(k)?.name||k, q-now]); }
     S.collDiff = {at:Date.now(), added:added.sort((a,b)=>a[0].localeCompare(b[0])), removed:removed.sort((a,b)=>a[0].localeCompare(b[0]))}; }
@@ -4646,7 +4660,7 @@ function importColl(text, replace){
 }
 document.addEventListener('change', e => {
   const t=e.target, d=curDeck();
-  if (t.id==='coll-file' && t.files && t.files[0]){ const r=new FileReader(); r.onload=()=>importColl(String(r.result), true); r.readAsText(t.files[0]); t.value=''; return; }
+  if (t.id==='coll-file' && t.files && t.files[0]){ const r=new FileReader(); r.onload=()=>importColl(String(r.result), !S.collection.size); r.readAsText(t.files[0]); t.value=''; return; }
   if (t.id==='pref-rec'){ S.prefs.recFrom = t.value || undefined; savePrefs(); render(); return; }
   if (t.id==='pref-decks-owned'){ S.prefs.decksOwned=t.checked; savePrefs(); render(); return; }
   const fmap = {'f-cat':'cat','f-type':'type','f-own':'own','f-price':'price','f-show':'show'};
