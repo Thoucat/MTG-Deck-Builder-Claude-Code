@@ -3453,6 +3453,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   for(;;){ shuf(cards); hand=cards.slice(0,7); deck=cards.slice(7); if (simKeep(hand) || mull>=3) break; mull++; }
   for (const c of hand.filter(x=>!x.land).sort((a,b)=>b.cmc-a.cmc).slice(0, Math.max(0, mull-1))){ hand.splice(hand.indexOf(c),1); deck.push(c); }
   if (log) log.push(`Opening hand${mull?` (after ${mull} mulligan${mull>1?'s':''})`:''}: ${hand.map(c=>c.name).join(', ')}`);
+  if (hooks.partner) hand.push({...hooks.partner});   // partner in the command zone: castable from the start
   const early = new Set(); const castSet = new Set();
   const opps = oppTypes.map((k,i)=>({k, T:OPP_TYPES[k], life:40, pow:0, alive:true, rcd:1+Math.floor(rnd()*OPP_TYPES[k].removalEvery), comboT: OPP_TYPES[k].combo ? Math.round(9 - (s-1)*6 + (rnd()*4-2)) : 99, cmdDmg:0, seat:i}));
   let life = 40, lands = 0, rocks = 0, rocksNext = 0, tax = 0, cmdOnBoard = false, cmdPow = 0, shield = false, cmdTurn = 0, cmdRemoved = 0;
@@ -3578,9 +3579,10 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
 async function podSim(names, cmdName, s, perSize, onProgress, opts){
   opts = opts || {};
   const lib = names.map(podCard); const cmd = podCard(cmdName); const hooks = cmdHooks(cmdName);
+  if (opts.partner){ const ph = cmdHooks(opts.partner); for (const k in ph) if (!hooks[k]) hooks[k] = ph[k]; hooks.partner = podCard(opts.partner); }   // the second commander is always available
   // known combos (Commander Spellbook) whose pieces are all in the list: assembling them can win on the spot
-  const inList = new Set([...names, cmdName].map(norm));
-  hooks.combos = ((EDH && EDH.combos[cmdName.toLowerCase()]) || []).filter(c=>c.makes.some(m=>/infinite|win the game|wins? the game/i.test(m)) && c.cards.every(n=>inList.has(norm(n)))).map(c=>c.cards.map(norm));
+  const inList = new Set([...names, cmdName, ...(opts.partner ? [opts.partner] : [])].map(norm));
+  hooks.combos = ((EDH && [cmdName, ...(opts.partner ? [opts.partner] : [])].flatMap(n=>EDH.combos[n.toLowerCase()] || [])) || []).filter(c=>c.makes.some(m=>/infinite|win the game|wins? the game/i.test(m)) && c.cards.every(n=>inList.has(norm(n)))).map(c=>c.cards.map(norm));
   if (!cmd.creature && !cmd.p){ cmd.p = 0; }
   const rnd = makeRng();   // a new shuffle every run
   const games = []; let done = 0; let gi = 0;
@@ -3669,8 +3671,9 @@ async function runSimRaw(d, quiet){ await edhReady(d);
   const after = afterNames ? simDeck(afterNames, cmd, 1000) : null;
   const s = (0.55 + 0.065*powerGoal(d)) * calibration().k;
   const prog = (base, span) => x => { const sm=S.sim[d.id]; if (sm){ sm.prog = base + span*x; const el=document.getElementById('sim-prog'); if (el) el.textContent = `Playing game ${Math.round(sm.prog*(hasPlan?6000:3000)).toLocaleString()} of ${(hasPlan?6000:3000).toLocaleString()}…`; } };
-  const pods = await podSim(libraryOf(d), cmd, s, 1000, prog(0, hasPlan?0.5:1));
-  const podsAfter = afterNames ? await podSim(afterNames, cmd, s, 1000, prog(0.5, 0.5)) : null;
+  const partner = d.cards.cmd[1] ? d.cards.cmd[1].name : undefined;
+  const pods = await podSim(libraryOf(d), cmd, s, 1000, prog(0, hasPlan?0.5:1), {partner});
+  const podsAfter = afterNames ? await podSim(afterNames, cmd, s, 1000, prog(0.5, 0.5), {partner}) : null;
   if (!S.decks.includes(d)) return;
   S.sim[d.id] = {now, after, pods, podsAfter, at:Date.now(), sig:deckSig(d), goal:powerGoal(d)};
   d.simReport = compactSim(d, pods, podsAfter, now); persist('deck_'+d.id, ()=>serialDeck(d));   // saved without bumping the deck's "changed" time
@@ -3688,11 +3691,12 @@ async function rankSwaps(d){
   const {rows} = planRows(d); const use = rows.filter(r=>r.rp || r.s.addOnly).slice(0, 16); if (!use.length) return null;
   const cmd = d.cards.cmd[0].name; const base = libraryOf(d); const s = (0.55 + 0.065*powerGoal(d)) * calibration().k; const seed = (Math.random()*1e9)|0; const N = 400;
   S.swapBusy[d.id] = {i:0, n:use.length}; softRender();
-  const B = await podSim(base, cmd, s, N, null, {seed, noExamples:true});
+  const partner = d.cards.cmd[1] ? d.cards.cmd[1].name : undefined;
+  const B = await podSim(base, cmd, s, N, null, {seed, noExamples:true, partner});
   const out = {};
   for (let k=0;k<use.length;k++){ const r = use[k]; if (!S.decks.includes(d)) return null;
     const names = base.slice(); if (r.rp){ const i = names.findIndex(n=>norm(n)===norm(r.rp.name)); if (i<0) continue; names[i] = r.s.card; } else names.push(r.s.card);
-    const V = await podSim(names, cmd, s, N, null, {seed, noExamples:true});
+    const V = await podSim(names, cmd, s, N, null, {seed, noExamples:true, partner});
     out[r.s.id] = {add:r.s.card, cut:r.rp?r.rp.name:null, d2:Math.round(V.sizes[2].win-B.sizes[2].win), d4:Math.round(V.sizes[4].win-B.sizes[4].win), d3:Math.round(V.sizes[3].win-B.sizes[3].win)};
     S.swapBusy[d.id] = {i:k+1, n:use.length}; }
   delete S.swapBusy[d.id];
