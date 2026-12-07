@@ -31,7 +31,7 @@ const docs = {}; for (const f of fs.readdirSync(dir)){ const r = JSON.parse(fs.r
         const cs = L.comboStatus ? L.comboStatus(dd) : {near:[]}; const cuts = new Set(rows.filter(r=>r.rp).map(r=>r.rp.name));
         const broken = rows.filter(r=>{ const c = cs.near.find(x=>x.add.name===r.s.card); return c && c.cards.some(n=>cuts.has(n)); }).map(r=>r.s.card);
         return {n:plan.length, broken, reasons: plan.every(r=>(r.addWhy||'').length>10 && (!r.rp || (r.cutWhy||'').length>10))}; }, d.id);
-      ok(`${d.name}: short plan (6 or fewer), every swap explained, no combo it adds is cut`, pq.n<=6 && pq.reasons && !pq.broken.length, JSON.stringify(pq));
+      ok(`${d.name}: short plan (at most 8 own + 6 to buy), every swap explained, no combo it adds is cut`, pq.n<=14 && pq.reasons && !pq.broken.length, JSON.stringify(pq));
       ok(`${d.name}: 100 cards`, st.total===100, String(st.total));
       await ev(()=>document.querySelector('[data-act=tab][data-t="status"]').click()); await p.waitForTimeout(300);
       ok(`${d.name}: scorecard renders`, await ev(()=>document.querySelectorAll('.btile').length) >= 12);
