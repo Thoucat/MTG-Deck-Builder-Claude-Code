@@ -1,6 +1,18 @@
 [
  {
   "date": "2026-12-07",
+  "title": "Audit fixes: Claude sees your full decklist again",
+  "items": [
+   "Fixed a bug that sent Claude a blank decklist (only the summary stats got through), so analyses, chat answers and best-fit picks now read every card.",
+   "Next step now names the same swap the plan shows, using the playtest of that exact swap.",
+   "Removed leftovers of the old power target: the Overview goal line, the 'built to your target' playtest wording, the bracket warning on deck cards and an old Undo step for a setting that no longer exists.",
+   "Card of the day lists only the decks it would improve.",
+   "The Card tracker's 'to buy' count now matches the shopping list.",
+   "Small wording fixes, such as '1 board wipe' instead of '1 board wipes cards'."
+  ]
+ },
+ {
+  "date": "2026-12-07",
   "title": "Built to win: your cards first, then what to buy",
   "items": [
    "No more power, bracket or budget limits. Every plan aims for the highest win rate.",

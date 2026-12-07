@@ -691,11 +691,10 @@ function comboStatus(d){
 function comboPanel(d){
   if (!EDH || !d.cards.cmd[0]) return '';
   const {have, near} = comboStatus(d); if (!have.length && !near.length) return '';
-  const two = false;
   const item = (c, extra) => `<li><b>${c.cards.map(n=>cl(n)).join(' + ')}</b>${c.infinite?' <span class="pill warn">two-card infinite</span>':''}<div class="muted small">${esc(c.makes.join(', '))}${c.needs&&c.needs.length?` · also needs ${esc(c.needs.join(', '))}`:''}</div>${c.how?`<details class="small"><summary>How it works</summary><p style="margin:4px 0 0;white-space:pre-line">${esc(c.how)}</p></details>`:''}${extra||''}</li>`;
   return `<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div><div class="eyebrow">Combos · from Commander Spellbook</div><h3>Ways this deck can win on the spot</h3></div>
-    ${have.length?`<div><b>In the deck now</b>${two&&have.some(c=>c.infinite)?` <span class="pill bad">bracket ${d.bracket} allows no two-card combos</span>`:''}<ul class="list-plain">${have.slice(0,8).map(c=>item(c)).join('')}</ul></div>`:''}
-    ${near.length?`<div><b>One card away</b> <span class="muted small">${two?'Shown for reference: these would push the deck past your bracket.':'Most useful first: cards you own come first.'}</span><ul class="list-plain">${near.slice(0,6).map(c=>item(c, `<div class="row small" style="gap:6px;margin-top:3px">Missing ${cl(c.add.name)} ${c.spare?'<span class="pill good">spare you own</span>':c.owned?'<span class="pill">in another deck</span>':priceTag(c.add.price)}${two?'':` <button class="btn sm" data-act="gf-plan" data-n="${esc(c.add.name)}">Add to plan</button>`}</div>`)).join('')}</ul></div>`:''}
+    ${have.length?`<div><b>In the deck now</b><ul class="list-plain">${have.slice(0,8).map(c=>item(c)).join('')}</ul></div>`:''}
+    ${near.length?`<div><b>One card away</b> <span class="muted small">Most useful first: cards you own come first.</span><ul class="list-plain">${near.slice(0,6).map(c=>item(c, `<div class="row small" style="gap:6px;margin-top:3px">Missing ${cl(c.add.name)} ${c.spare?'<span class="pill good">spare you own</span>':c.owned?'<span class="pill">in another deck</span>':priceTag(c.add.price)}${` <button class="btn sm" data-act="gf-plan" data-n="${esc(c.add.name)}">Add to plan</button>`}</div>`)).join('')}</ul></div>`:''}
   </div>`;
 }
 function loadTexts(){
@@ -856,6 +855,7 @@ function fixDeck(d){
   d.cards = d.cards || {}; d.cards.cmd=d.cards.cmd||[]; d.cards.main=d.cards.main||[]; d.cards.maybe=d.cards.maybe||d.cards.side||[]; delete d.cards.side;
   d.suggestions=d.suggestions||[];
   for (const x of d.suggestions){ if (x.status==='dismissed' && /^Doesn’t fit your target/.test(x.dropNote||'')){ x.status='open'; delete x.dropNote; } if (x.status==='open' && x.source==='target') x.status='dismissed'; }   // power limits are gone
+  if (d.history) d.history = d.history.filter(e=>!((e.hasRec||e.hasTarget) && !e.cards && !e.sugg && !('likes' in e) && !('maybeRep' in e) && !('review' in e) && !e.hasPath && !e.hasProf && !e.games));   // undo steps for settings that no longer exist
   d.chat=d.chat||[]; if(d.bracket==null) d.bracket=3; if(d.budget==null) d.budget=2; if(d.strategy==null) d.strategy='';
   if (d.simReport && !simReportOk(d.simReport)) d.simReport = null;   // saved by an older version (fewer opponent types): the playtest runs again
   return d;
@@ -1675,7 +1675,7 @@ function cutWhy(ctx, add, cut, state, w){
   const shared = jobs.filter(r=>add.tags.includes(r));
   if (shared.length) out.push(`${add.name} does the same job (${shared.map(roleWord).join(', ')})`);
   else { const spare = jobs.map(r=>({r, n:state.roles[r]||0, t:ctx.tg[r]})).filter(x=>x.n-1 >= x.t[0]);
-    if (spare.length){ const x = spare[0]; out.push(x.n > x.t[1] ? `you have more ${roleWord(x.r)} than you need (${x.n}, the deck wants ${x.t[0]}–${x.t[1]})` : `you’d still have ${x.n-1} ${roleWord(x.r)} cards, enough for this deck`); }
+    if (spare.length){ const x = spare[0]; out.push(x.n > x.t[1] ? `you have more ${roleWord(x.r)} than you need (${x.n}, the deck wants ${x.t[0]}–${x.t[1]})` : `you’d still have ${x.n-1} ${x.n-1===1?roleWord(x.r).replace(/s$/,''):roleWord(x.r)}${/s$/.test(roleWord(x.r))?'':' cards'}, enough for this deck`); }
     else if (w.ritual) out.push('it’s one-shot mana that doesn’t stay on the board like real ramp');
     else if (!jobs.length && !(w.th||[]).length && !w.hook && !cut.tags.includes('tutor')) out.push('it doesn’t do a job the deck counts on or fit its themes'); }
   const e = ctx.real && ctx.edh.map.get(norm(cut.name)), ea = ctx.real && ctx.edh.map.get(norm(add.name));
@@ -1688,7 +1688,7 @@ function cutWhy(ctx, add, cut, state, w){
 }
 const ROLE_DOES = {removal:'removes a threat', sweeper:'clears the board', draw:'draws cards', ramp:'ramps your mana', recursion:'brings cards back from your graveyard', protection:'protects your key cards', finisher:'can end the game', interaction:'answers spells', tutor:'finds the card you need'};
 // "A 2-mana instant that removes a threat"
-function cardLine(a, job){ const t = a.ptype==='creature' ? 'creature' : a.ptype || 'card'; const does = ROLE_DOES[job]; const mv = a.ptype==='land' ? '' : `${a.cmc}-mana `;
+function cardBlurb(a, job){ const t = a.ptype==='creature' ? 'creature' : a.ptype || 'card'; const does = ROLE_DOES[job]; const mv = a.ptype==='land' ? '' : `${a.cmc}-mana `;
   return does ? `${/^[aeiou8]/.test(mv||t)?'An':'A'} ${mv}${t} that ${does}` : ''; }
 // Why the add helps, in one or two plain sentences (used when Claude's reason is missing or no longer fits).
 function addWhyOf(ctx, a, w, roles){
@@ -1697,7 +1697,8 @@ function addWhyOf(ctx, a, w, roles){
   const out = []; const k = norm(a.name);
   const cb = ctx.comboAdds.get(k); if (cb) out.push(`It completes a combo with ${cb.cards.filter(n=>norm(n)!==k).join(' + ')}`);
   const jobs = w.jobs || []; const gap = jobs.find(r=>(roles[r]||0) < ctx.tg[r][0]);
-  const line = cardLine(a, gap || (w.need && jobs.includes(w.need.tag) ? w.need.tag : jobs[0]));
+  const tight = jobs.filter(r=>ctx.tg[r]).sort((x,y)=>(roles[x]||0)/Math.max(1,ctx.tg[x][0])-(roles[y]||0)/Math.max(1,ctx.tg[y][0]))[0];   // the job this deck has least of, so a rock reads as ramp, not draw
+  const line = cardBlurb(a, gap || (w.need && jobs.includes(w.need.tag) ? w.need.tag : tight || jobs[0]));
   if (gap){ const n = roles[gap]||0, [lo, hi] = ctx.tg[gap]; out.push(`${line || 'It adds '+roleWord(gap)}. The deck is short on ${roleWord(gap)} (${n}, wants ${lo}–${hi})`); }
   else if (w.need && w.need.say && !w.need.met) out.push(`${line ? line+'. ' : ''}${w.need.say}`);
   if (w.hook && out.length<2) out.push(cap(hookSay(ctx, w.hook[0])));
@@ -1948,7 +1949,7 @@ ${deckContext(d,false)}
 DECK SIZE: ${deckStatus(d).total}/100.${deckStatus(d).total<100?` The deck is ${100-deckStatus(d).total} card${100-deckStatus(d).total===1?'':'s'} short: when the player asks what to add, recommend adds that cut nothing (add_only in suggest_changes).`:''}
 RECENT CHANGES BY THE PLAYER (oldest first): ${(d.history||[]).slice(-8).map(h=>h.label).join('; ') || 'none recorded'}
 LIVE RATINGS (Claude's last rating adjusted for changes since): ${RATE_KEYS.map(([k,l])=>`${l} ${r1(liveRatings(d)[k])}`).join(', ')}.
-When asked what to add, call best_fits first: it ranks cards for this deck from its themes, gaps, curve and popularity, within budget and bracket. Judge the top ones yourself before recommending; popularity alone isn't fit.
+When asked what to add, call best_fits first: it ranks cards for this deck from its themes, gaps, curve and popularity. Judge the top ones yourself before recommending; popularity alone isn't fit.
 ${a ? `LATEST ANALYSIS: ${a.archetype}. ${a.summary} ${a.identity}\nWeaknesses: ${(a.weaknesses||[]).join('; ')}\nPlaystyles identified: ${(a.directions||[]).map(x=>x.name).join(', ')}\n` : ''}${planContext(d)}---`;
   let hist = d.chat.filter(m=>!m.pending && m.content).slice(-16).map(m=>({role:m.role,content:m.content}));
   while (hist.length && hist[0].role!=='user') hist.shift();
@@ -2044,19 +2045,6 @@ function queueRetarget(d){
   const q = S.retarget[d.id]; if (q && q.timer) clearTimeout(q.timer);
   S.retarget[d.id] = {at:Date.now()+6000, timer:setTimeout(()=>{ delete S.retarget[d.id]; if (S.decks.includes(d) && !(S.busy[d.id]&&!S.busy[d.id].err)) analyze(d); }, 6000)};
 }
-function targetPanel(d){
-  const live = liveRatings(d).power; const after = planRows(d).rows.length ? liveRatings(d, cardsAfterPlan(d)).power : null;
-  const q = S.retarget[d.id]; const busy = S.busy[d.id] && !S.busy[d.id].err;
-  return `<div class="panel target" id="target-panel">
-    <div class="row" style="align-items:flex-end;gap:16px">
-      <div class="field"><label for="tg-bracket">Target bracket</label><select id="tg-bracket">${[1,2,3,4,5].map(b=>`<option value="${b}" ${d.bracket===b?'selected':''}>${b} · ${BRACKETS[b]}</option>`).join('')}</select></div>
-      <div class="field" style="flex:1;min-width:220px"><label for="tg-power">Power goal: <b class="num" id="tg-power-v">${powerGoal(d)}</b>/10 <span class="muted small">(bracket ${d.bracket} usually means about ${POWER_FOR_BRACKET[d.bracket]})</span></label>
-        <input type="range" id="tg-power" min="2" max="10" step="0.5" value="${powerGoal(d)}"></div>
-      <div class="small"><div class="eyebrow">Live power</div><b class="num" style="font-size:20px">${r1(live).toFixed(1)}</b>${after!=null?` <span class="muted">→ ${r1(after).toFixed(1)} after the plan</span>`:''}</div>
-    </div>
-    <p class="muted small" style="margin:8px 0 0">${q?`Re-analyzing for bracket ${d.bracket}, power ${powerGoal(d)} in a few seconds, so the plan matches. <button class="btn sm" data-act="retarget-now">Now</button> <button class="btn sm ghost" data-act="retarget-cancel">Don’t re-analyze</button>`:busy?'Re-analyzing for this target…':'Changing these updates the plan right away (cards that break the bracket are dropped or marked to cut), then re-analyzes the deck for new suggestions.'}</p>
-  </div>`;
-}
 
 /* ---------- undo: every change to a deck can be taken back, newest first; the history is saved with the deck ---------- */
 const UNDO_ACTS = new Set(['lock','cons-swap','cons-plan','cons-add','trim-cut','trim-maybe','trim-all','gf-swap','gf-dismiss','gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext']);
@@ -2074,8 +2062,6 @@ function undoRecord(d, b, label){
   if (b.path!==(d.path||null)){ e.path=b.path; e.hasPath=1; any=true; }
   if (b.curveProfile!==(d.curveProfile||null)){ e.curveProfile=b.curveProfile; e.hasProf=1; any=true; }
   if (b.games!==JSON.stringify(d.games||[])){ e.games=JSON.parse(b.games); any=true; }
-  if (b.recFrom!==(d.recFrom||null)){ e.recFrom=b.recFrom; e.hasRec=1; any=true; }
-  if (b.bracket!==d.bracket || b.powerGoal!==(d.powerGoal||null)){ e.bracket=b.bracket; e.powerGoal=b.powerGoal; e.hasTarget=1; any=true; }
   if (!any) return false;
   // the same setting changed again within two minutes: keep one step that goes back to before the first change
   const last = (d.history||[])[d.history?.length-1];
@@ -2173,7 +2159,7 @@ function renderHome(){
     return `<button class="deck-card" data-act="go" data-v="deck:${esc(d.id)}">
       ${d.cards.cmd[0]&&IMG_INDEX&&IMG_INDEX.has(norm(d.cards.cmd[0].name))?`<span class="hero-bg" data-img="${esc(norm(d.cards.cmd[0].name))}" aria-hidden="true"></span>`:''}
       <div class="top">${d.cards.cmd[0]?`<span class="dthumb" data-img="${esc(norm(d.cards.cmd[0].name))}"></span>`:''}<div style="min-width:0;flex:1"><div class="eyebrow">${esc(d.cards.cmd.map(c=>c.name).join(' & ')||'No commander')}</div><h3>${esc(d.name)}</h3></div>${pips(st.ci)}</div>
-      <div class="row">${sizePill(st)}<span class="pill ${legalBad(st)?'bad':'good'}">${legalBad(st)?'Not legal yet':'Legal'}</span><span class="pill ${st.bracket.est>d.bracket?'warn':''}">Bracket ~${st.bracket.est}</span>${a?`<span class="pill ${st.stale?'':'acc'}">${st.stale?'Changed since analysis':esc(a.archetype||'Analyzed')}</span>`:'<span class="pill">Not analyzed</span>'}</div>
+      <div class="row">${sizePill(st)}<span class="pill ${legalBad(st)?'bad':'good'}">${legalBad(st)?'Not legal yet':'Legal'}</span><span class="pill">Bracket ~${st.bracket.est}</span>${a?`<span class="pill ${st.stale?'':'acc'}">${st.stale?'Changed since analysis':esc(a.archetype||'Analyzed')}</span>`:'<span class="pill">Not analyzed</span>'}</div>
       <dl class="kv"><dt>Power</dt><dd class="num">${dbStatus==='ok'&&d.cards.cmd.length?`${r1(liveRatings(d).power).toFixed(1)}`:'–'}</dd><dt>Ramp · draw · removal</dt><dd class="num">${st.roles.ramp||0} · ${st.roles.draw||0} · ${st.roles.removal||0}</dd><dt>Avg. mana value</dt><dd class="num">${st.avgMv?st.avgMv.toFixed(2):'–'}</dd><dt>Plan</dt><dd><span class="num">${dbStatus==='ok'&&(d.suggestions.length||EDH)?planRows(d).rows.filter(IN_PLAN).length:0}</span> changes</dd>${sr?`<dt>Playtest wins</dt><dd class="num">${sr.win[4]}% <span class="muted">(4 players)</span></dd>`:''}</dl>
       ${nm?`<div class="dnext"><span class="eyebrow">Next</span> ${esc(nm.short||(nm.t.length>110?nm.t.slice(0,108)+'…':nm.t))}</div>`:''}
     </button>`; }).join('');
@@ -2183,7 +2169,7 @@ function renderHome(){
     ${(()=>{ const c=cardOfTheDay(); if (!c) return ''; setTimeout(()=>fillTileImages(),0); return `<div class="panel cotd"><button type="button" class="ptcard cardlink" data-card="${esc(c.i.name)}" data-img="${esc(norm(c.i.name))}"><span class="ptname">${esc(c.i.name)}</span><span class="ptmeta">${c.i.cost?syms(c.i.cost):''}</span></button>
       <div style="flex:1;min-width:240px"><div class="eyebrow">Card of the day · a spare from your collection</div><h2>${cl(c.i.name)} ${priceTag(c.i.price)}</h2>
         <p class="muted small" style="margin:2px 0 8px">${esc(c.i.type)} · EDHREC rank ${c.i.rank.toLocaleString()}</p>
-        <div class="cotd-fits">${c.fits.map(x=>{ const e=x.e; const [vl, vc]=CONS_V[e.verdict]; return `<div class="cotd-fit"><div class="row" style="gap:6px"><b>${esc(x.d.name)}</b><span class="pill ${vc}">${vl}</span></div>
+        <div class="cotd-fits">${(c.fits.some(f=>f.e.verdict==='strong'||f.e.verdict==='good')?c.fits.filter(f=>f.e.verdict==='strong'||f.e.verdict==='good'):c.fits.slice(0,1)).map(x=>{ const e=x.e; const [vl, vc]=CONS_V[e.verdict]; return `<div class="cotd-fit"><div class="row" style="gap:6px"><b>${esc(x.d.name)}</b><span class="pill ${vc}">${vl}</span></div>
           <p class="small" style="margin:2px 0">${esc(e.addWhy)}${e.cut&&!e.open&&e.verdict!=='no'?` It would replace <b>${esc(e.cut.i.name)}</b>: ${esc(e.cutWhy)}`:e.verdict==='no'?` ${esc(e.sum)}`:''}</p>
           <div class="row" style="gap:6px">${e.verdict!=='no'&&e.cut&&!e.open?`<button class="btn sm primary" data-act="cotd-swap" data-v="${esc(x.d.id)}" data-n="${esc(c.i.name)}" data-r="${esc(e.cut.i.name)}">Swap it in</button>`:''}<button class="btn sm" data-act="cotd-open" data-v="${esc(x.d.id)}" data-n="${esc(c.i.name)}">Look closer</button></div></div>`; }).join('')}</div></div></div>`; })()}
     ${S.loadErr?`<p class="err">${esc(S.loadErr)}</p>`:''}
@@ -2740,7 +2726,7 @@ function renderCollection(){
       <div class="panel stat"><span class="v num">${tot('owned')}</span><span class="l">cards owned (${owned.length} unique, basics not counted)</span></div>
       <div class="panel stat"><span class="v num">${tot('inDecks')}</span><span class="l">in your decks</span></div>
       <div class="panel stat"><span class="v num">${tot('spare')}</span><span class="l">spare, not in any deck</span></div>
-      <div class="panel stat"><span class="v num">${sum(all.map(e=>e.owned===0&&e.adds.length?e.adds.length:e.need))}</span><span class="l">copies your plans still need you to buy</span></div>
+      <div class="panel stat"><span class="v num">${shoppingItems(null).length}</span><span class="l">cards your plans want you to buy (the shopping list)</span></div>
     </div>
     <form class="panel qadd" id="qadd-form" autocomplete="off"><label class="eyebrow" for="qadd-q">Add cards to your collection</label>
       <div class="row"><input id="qadd-q" list="qadd-list" placeholder="Start typing a card name…" aria-describedby="qadd-help"><input id="qadd-n" type="number" min="1" max="99" value="1" aria-label="How many"><button class="btn primary" type="submit">Add</button><button class="btn ghost" type="button" data-act="qadd-paste">Paste a list…</button></div>
@@ -2792,7 +2778,7 @@ function renderDeck(d){
     <div class="row">
       ${sizePill(st)}
       <span class="pill ${legalBad(st)?'bad':'good'}">${legalBad(st)?'Not legal yet':'Legal'}</span>
-      ${(()=>{ const lp = r1(liveRatings(d).power), g = powerGoal(d); const ap = planRows(d).rows.length ? r1(liveRatings(d, cardsAfterPlan(d)).power) : null;
+      ${(()=>{ const lp = r1(liveRatings(d).power); const ap = planRows(d).rows.length ? r1(liveRatings(d, cardsAfterPlan(d)).power) : null;
         return `<span class="pill" title="${esc(st.bracket.why.join(', '))}">Bracket ~${st.bracket.est}</span>
         <span class="pill acc" title="Live power estimate: Claude’s last rating, adjusted instantly for every change since.">Power <b class="num">${lp.toFixed(1)}</b>${ap!=null&&Math.abs(ap-lp)>=0.05?` <span class="muted">→ ${ap.toFixed(1)} with the plan</span>`:''}</span>`; })()}
       <button class="pill acc" style="border:0;cursor:pointer" data-act="tab" data-t="maybe" title="Cards you’re considering">Maybeboard <span class="num">${sum(d.cards.maybe.map(c=>c.q))}</span></button>
@@ -2850,8 +2836,9 @@ function nextMove(d){
   const cs = EDH ? comboStatus(d) : {have:[]}; if (false) return {t:`A two-card combo (${cs.have.find(c=>c.infinite).cards.join(' + ')}) breaks bracket ${d.bracket}.`, act:'tab', tab:'status', label:'See combos'};
   const cf = colorFixes(d); if (cf.cn && cf.cn.ci.some(c=>cf.cn.gap[c] <= -3) && cf.fixes.length) return {t:`${cap(COLOR_NAME[cf.cn.ci.find(c=>cf.cn.gap[c]<=-3)])} is short of sources: ${cf.fixes.map(f=>`${f.add} for ${f.cut}`).join(', ')}.`, act:'colorfix-all', label:'Add land swaps to plan'};
   if (dbStatus==='ok'){ const {rows} = planRows(d);
-    if (swapsFresh(d)){ const best = rows.filter(r=>(r.rp||r.s.addOnly) && IN_PLAN(r)).map(r=>({r, sc:swapScore(swapTest(d,r.s.id))})).sort((a,b)=>b.sc-a.sc)[0];
-      const bad = rows.map(r=>({r, sc:swapScore(swapTest(d,r.s.id))})).filter(x=>x.sc<=-2.5).sort((a,b)=>a.sc-b.sc)[0];
+    if (swapsFresh(d)){ const same = r=>{ const t=swapTest(d,r.s.id); return t && t.cut===(r.rp?r.rp.name:null) ? swapScore(t) : 0; };
+      const best = rows.filter(r=>(r.rp||r.s.addOnly) && IN_PLAN(r)).map(r=>({r, sc:same(r)})).sort((a,b)=>b.sc-a.sc)[0];
+      const bad = rows.filter(IN_PLAN).map(r=>({r, sc:same(r)})).filter(x=>x.sc<=-2.5).sort((a,b)=>a.sc-b.sc)[0];
       if (bad && (!best || -bad.sc > best.sc)) return {t:`The playtest says swapping in ${bad.r.s.card} hurts (${bad.sc.toFixed(1)} win points). Consider dismissing it.`, act:'dismiss', id:bad.r.s.id, label:'Dismiss it'};
       if (best && best.sc >= 1) return {t:`Best swap by playtest: ${best.r.s.card}${best.r.rp?` for ${best.r.rp.name}`:''} (+${best.sc.toFixed(1)} win points).`, act: best.r.rp?'swap':'apply', id:best.r.s.id, r:best.r.rp?best.r.rp.name:'', label:best.r.rp?'Make this swap':'Add it'}; }
     const first = rows.find(r=>r.rp && IN_PLAN(r)); if (first) return {short:`Swap in ${first.s.card} for ${first.rp.name}.`, t:`Best swap in your plan: ${first.s.card} for ${first.rp.name}. ${first.addWhy.length<140?first.addWhy:''}`, act:'swap', id:first.s.id, r:first.rp.name, label:'Make this swap'}; }
@@ -2880,7 +2867,7 @@ function ratingsHtml(d){
   const delta = (x, y) => { const v=r1(x-y); return Math.abs(x-y)<0.05 ? '' : `<span class="dl ${v>0?'up':'down'}">${v>0?'+':''}${v.toFixed(1)}</span>`; };
   return `<div class="ratings">${RATE_KEYS.map(([k,l])=>`<div class="rating"><div class="eyebrow">${l}</div><div class="v num">${r1(live[k]).toFixed(1)}<small>/10</small> ${a&&a.rating&&a.rating[k]?delta(live[k], a.rating[k]):''}</div>${after?`<div class="muted small num">→ ${r1(after[k]).toFixed(1)} after the plan</div>`:''}</div>`).join('')}</div>
     ${d.simReport?`<p class="small" style="margin:0"><b>Playtest:</b> wins ${d.simReport.win[4]}% of 4-player games (fair share 25%), ${d.simReport.win[2]}% 1-on-1${d.simReport.after?`; ${d.simReport.after.win[4]}% / ${d.simReport.after.win[2]}% with the plan`:''}. <button class="linkbtn" data-act="tab" data-t="play">See the report</button></p>`:''}
-    <p class="muted small" style="margin:0">${a&&a.rating?`Live: Claude rated it ${esc(ago(a.at))}; the colored numbers show how your changes since have moved each rating.`:'Estimated from the cards’ roles, curve and how often they’re played.'} Goal: power ${powerGoal(d)} at bracket ${d.bracket}. <button class="linkbtn" data-act="target">Change target</button></p>`;
+    <p class="muted small" style="margin:0">${a&&a.rating?`Live: Claude rated it ${esc(ago(a.at))}; the colored numbers show how your changes since have moved each rating.`:'Estimated from the cards’ roles, curve and how often they’re played.'}</p>`;
 }
 const GRADES = ['S','A','B','C','D','F'];
 const BRACKET_NAME = {1:'Exhibition',2:'Core',3:'Upgraded',4:'Optimized',5:'cEDH'};
@@ -3359,14 +3346,6 @@ function splurgePicks(d){
   for (const x of cands.sort((a,b)=>b.w.v-a.w.v).slice(0, 25)){ const cut = bestCut(d, ctx, x.c, state); if (!cut) continue; const gain = x.w.v - cut.v; if (gain < 1.5) continue;
     out.push({c:x.c, w:x.w, cut:cut.i, gain, why:addWhyOf(ctx, x.c, x.w), cutWhy:cutWhy(ctx, x.c, cut.i, state, cut.w)}); state.used.add(norm(cut.i.name)); if (out.length >= 6) break; }
   return out;
-}
-function splurgePanel(d){
-  const list = splurgePicks(d); if (!list.length) return '';
-  return `<details class="panel splurge" ${S.splurgeOpen?'open':''}><summary><b>Dream upgrades (${list.length})</b> <span class="muted small">Pricier cards that would improve this deck the most. Worth knowing about, even if you don’t buy them yet.</span></summary>
-    <div class="swaps">${list.map(x=>`<div class="swap2 conf-${x.gain>=3?'strong':'good'}">
-      <div class="s-side s-in">${thumb(x.c.name)}<div class="s-txt"><div class="s-nm"><span class="s-sign">+</span>${cl(x.c.name)}${x.c.flags.includes('G')?' <span class="chip warn">Game Changer</span>':''}</div><div class="s-badges"><span class="chip buy">${esc(PRICE_TXT[x.c.price])}</span></div><p class="s-why">${esc(x.why||'A big upgrade for this deck.')}</p></div></div>
-      <div class="s-side s-out">${thumb(x.cut.name)}<div class="s-txt"><div class="s-nm"><span class="s-sign out">−</span>${cl(x.cut.name)} ${lockBtn(d, x.cut.name)}</div><p class="s-why">${esc(x.cutWhy)}</p></div></div>
-      <div class="s-foot"><button class="btn sm" data-act="gf-plan" data-n="${esc(x.c.name)}" data-r="${esc(x.cut.name)}">Add to plan</button><button class="btn sm ghost" data-act="gf-maybe" data-n="${esc(x.c.name)}">Maybe</button><button class="btn sm ghost" data-act="gf-dismiss" data-n="${esc(x.c.name)}">Skip</button></div></div>`).join('')}</div></details>`;
 }
 function considerCard(d, name){
   const i = card(name) || card(nameMatches(name, 1)[0]||'');
@@ -3889,7 +3868,7 @@ function podFindings(d, P, A){
   const f = []; const pc = x => `${Math.round(x)}%`;
   const rel = n => P.sizes[n].win / FAIR[n];
   const avgRel = (rel(2)+rel(3)+rel(4))/3;
-  f.push(`<b>${avgRel>1.25?'Stronger than the table.':avgRel>0.85?'An even match for the table.':'Behind the table.'}</b> It wins ${pc(P.sizes[2].win)} of 1-on-1 games, ${pc(P.sizes[3].win)} of 3-player games and ${pc(P.sizes[4].win)} of 4-player games, against decks built to your target (bracket ${d.bracket}, power ${powerGoal(d)}). A fair share would be 50%, 33% and 25%.`);
+  f.push(`<b>${avgRel>1.25?'Stronger than the table.':avgRel>0.85?'An even match for the table.':'Behind the table.'}</b> It wins ${pc(P.sizes[2].win)} of 1-on-1 games, ${pc(P.sizes[3].win)} of 3-player games and ${pc(P.sizes[4].win)} of 4-player games, against strong, tuned decks (power ${powerGoal(d)}). A fair share would be 50%, 33% and 25%.`);
   const h = P.sizes[4].how; const hows = [['combat','combat damage'],['commander',`${cmdName}’s commander damage`],['drain','drain and life loss'],['combo','a two-card combo']].filter(([k])=>h[k]>=10).sort((a,b)=>h[b[0]]-h[a[0]]);
   if (P.sizes[4].win>0) f.push(`<b>How it wins:</b> usually around turn ${P.sizes[4].medWin} in a 4-player game, ${hows.map(([k,l])=>`${l} (${pc(h[k])})`).join(', ') || 'by combat damage'}.`);
   const tw = OPP_KEYS.map(k=>({k, v:P.types[k][4]})).filter(x=>x.v!=null).sort((a,b)=>b.v-a.v);
@@ -4046,7 +4025,7 @@ function gameLogPanel(d){
 }
 function simPanel(d){
   const sm = S.sim[d.id];
-  const head = `<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:220px"><div class="eyebrow">Playtest</div><h2>How this deck plays at the table</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">3,000 simulated games against five kinds of opponents (${OPP_KEYS.map(k=>OPP_TYPES[k].name).join(', ')}) in 1-on-1, 3-player and 4-player pods, built to your target (bracket ${d.bracket}, power ${powerGoal(d)}). Plus 1,000 solo games that check the mana.${d.suggestions.length?' Your plan is played too, so you can compare.':''}</p></div>
+  const head = `<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:220px"><div class="eyebrow">Playtest</div><h2>How this deck plays at the table</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">3,000 simulated games against five kinds of opponents (${OPP_KEYS.map(k=>OPP_TYPES[k].name).join(', ')}) in 1-on-1, 3-player and 4-player pods, all strong, tuned decks (power ${powerGoal(d)}). Plus 1,000 solo games that check the mana.${d.suggestions.length?' Your plan is played too, so you can compare.':''}</p></div>
     <button class="btn primary" data-act="sim" ${sm&&(sm.busy||sm.refreshing)?'disabled':''}>${sm&&!sm.busy?'Run again':'Run simulation'}</button></div>${sm&&sm.refreshing?'<div class="working small"><span class="spin"></span>Re-testing after your changes…</div>':''}`;
   const wrap = x => `<div class="panel" style="display:flex;flex-direction:column;gap:12px">${x}</div>`;
   if (!sm) return wrap(head);
@@ -4347,12 +4326,6 @@ function newsFits(d){
   }
   return out.sort((a,b)=>b.sc-a.sc).slice(0, 5);
 }
-function newsPanel(d){
-  const list = newsFits(d); if (!list.length) return '';
-  const short = deckStatus(d).total < 100; const taken = new Set();
-  return `<div class="panel news"><div><div class="eyebrow">New cards · released since ${esc(NEWS.since)}</div><h3>Worth a look for ${esc(d.name)}</h3><p class="muted small" style="margin:2px 0 0">Checked against this deck every week when the card data refreshes.</p></div>
-    <div class="gflist">${list.map(f=>gfRow(d, f, short)).join('')}</div></div>`;
-}
 
 /* ---------- plain-English card search ---------- */
 const SMART_SYN = {removal:['removal'], kill:['removal'], destroy:['removal'], exile:['removal'], wipe:['sweeper'], wrath:['sweeper'], draw:['draw'], cards:['draw'], ramp:['ramp'], mana:['ramp'], rock:['ramp'], counter:['interaction'], counterspell:['interaction'], discard:['interaction'], recursion:['recursion'], reanimate:['recursion'], protect:['protection'], protection:['protection'], hexproof:['protection'], tutor:['tutor'], finisher:['finisher'], win:['finisher'], lifegain:['lifegain'], life:['lifegain'], drain:['drain'], token:['tokens'], tokens:['tokens'], counters:['counters'], sacrifice:['sacrifice'], landfall:['landfall'], graveyard:['graveyard'], equipment:['equipment']};
@@ -4396,12 +4369,6 @@ Keep it loose enough to find 5-20 cards: prefer one or two tags or text patterns
   let names = smartRun(d, f);
   if (!names.length && how==='claude'){ f = {...f, text:[], notText:[]}; names = smartRun(d, f); }
   S.smart[d.id] = {q, how, explain: f.explain || '', names}; render();
-}
-function smartPanel(d){
-  const sm = S.smart[d.id]; const short = deckStatus(d).total < 100; const taken = new Set();
-  return `<form class="smartsearch" id="smart-form" role="search"><label class="eyebrow" for="smart-q">Search in plain English</label><div class="row"><input id="smart-q" value="${esc(sm?sm.q:'')}" placeholder="e.g. cheap instant-speed removal, angels that draw cards, lands that make two colors" autocomplete="off"><button class="btn" type="submit" ${sm&&sm.busy?'disabled':''}>${sm&&sm.busy?'Searching…':'Search'}</button>${sm&&!sm.busy?`<button class="btn ghost sm" type="button" data-act="smart-clear">Clear</button>`:''}</div></form>
-    ${sm&&!sm.busy?`<p class="muted small" style="margin:0">${sm.names.length} card${sm.names.length===1?'':'s'} for “${esc(sm.q)}”${sm.explain?` (${esc(sm.explain)})`:''}${sm.how==='keywords'?' · matched by keywords':''}, in this deck’s colors, best fits first.</p>
-      ${sm.names.length?`<div class="gflist smartres">${sm.names.map(n=>gfRow(d, fitFor(d, card(n)), short)).join('')}</div>`:''}`:''}`;
 }
 
 /* ---------- draw odds ---------- */
@@ -4525,39 +4492,6 @@ function fillSlotPanel(d){
   if (!picks.length) return '';
   return `<div class="panel fillslot"><div class="row"><div style="flex:1;min-width:220px"><div class="eyebrow">${n} open slot${n===1?'':'s'}</div><h3>Your deck has ${st.total} cards. Best fits for the last ${n===1?'slot':n+' slots'}</h3></div><button class="btn sm" data-act="tab" data-t="fits">More great fits</button></div>
     ${picks.map(f=>gfRow(d, f, true)).join('')}</div>`;
-}
-function tabFits(d){
-  if (!TEXTS) loadTexts().then(()=>{ if (curDeck()===d && S.tab==='sugg') render(); });
-  const ft = S.fit; const st = deckStatus(d); const short = st.total < 100;
-  let list = greatFits(d);
-  if (ft.src==='owned') list = list.filter(e=>!e.own.startsWith('Buy'));
-  else if (ft.src==='binder') list = list.filter(e=>e.spare);
-  if (ft.tag!=='all') list = list.filter(e=>e.c.tags.includes(ft.tag));
-  if (ft.type!=='all') list = list.filter(e=>e.c.ptype===ft.type);
-  if (ft.sort==='rank') list = list.slice().sort((x,y)=>(x.c.rank||99999)-(y.c.rank||99999)); else if (ft.sort==='mv') list = list.slice().sort((x,y)=>x.c.cmc-y.c.cmc);
-  { const inPlan = new Set(planRows(d).rows.map(r=>norm(r.s.card))); list = list.filter(f=>!f.planned && !inPlan.has(norm(f.c.name))); }
-  const shown = list.slice(0, Math.min(ft.limit, 60));
-  const fp = d.fitPicks && d.fitPicks.sig===deckSig(d) ? d.fitPicks : null; const busy = S.fitBusy[d.id];
-  const taken = new Set(d.suggestions.filter(x=>x.kind==='add' && x.status==='open' && x.replaces).map(x=>norm(x.replaces)));
-  const fpRows = fp ? fp.picks.map(x=>{ const f = greatFits(d).find(y=>norm(y.c.name)===norm(x.card)); return f ? gfRow(d, f, short, x) : ''; }).join('') : '';
-  const fpSet = new Set(fp ? fp.picks.map(x=>norm(x.card)) : []);
-  return `<div id="greatfits" class="fitsec"><div class="panel" style="display:flex;flex-direction:column;gap:10px">
-      <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:240px">
-        <p class="muted small" style="margin:0;max-width:75ch">${edhOf(d)?(edhOf(d).claude?`Uses Claude’s list of cards popular with ${esc(edhOf(d).name)} (no EDHREC snapshot for this commander yet). `:`Uses EDHREC data from ${edhOf(d).decks.toLocaleString()} ${esc(edhOf(d).name)} decks (${esc(EDH.at)}) and Commander Spellbook combos. `):d.cards.cmd[0]?`No EDHREC snapshot for ${esc(d.cards.cmd[0].name)} yet. <button class="linkbtn" data-act="ask-popular" ${claudeOff()||S.popBusy[d.id]?'disabled':''}>${S.popBusy[d.id]?'Asking Claude…':'Ask Claude for popular picks'}</button>. `:''}Ranked from how much Commander players use each card, how well it fits this deck’s themes${tribeOf(d).size?' and tribe':''}, the jobs the deck is short on, and its curve. Within your budget (${d.budget>=4?'any price':PRICE_TXT[d.budget]}) and target bracket ${d.bracket}. ${short?`<b>Your deck has ${st.total} cards: “Add” puts a card straight in.</b>`:'“Add to plan” pairs the card with the deck card it should replace.'}</p></div>
-        <button class="btn primary" data-act="gf-claude" ${claudeOff()||busy&&!busy.err?'disabled':''}>${fp?'Ask Claude again':'Ask Claude for the best 5'}</button></div>
-      ${busy?(busy.err?`<p class="err" style="margin:0">${esc(busy.err)}</p>`:`<div class="working"><span class="spin"></span>Claude is checking the shortlist against your deck…</div>`):''}
-      ${fp?`<div class="gfpicks"><div class="eyebrow">Top picks for this deck</div>${fpRows}${fp.skip&&fp.skip.length?`<p class="muted small" style="margin:6px 0 0"><b>Looks good on paper, but skip:</b> ${fp.skip.map(x=>`${cl(x.card)} (${esc(x.why)})`).join('; ')}</p>`:''}</div>`:''}
-      ${smartPanel(d)}
-    </div>
-    <details class="fbox fitf" ${S.fitFiltersOpen||['src','tag','type'].some(k=>ft[k]!=='all')||ft.sort!=='fit'?'open':''}><summary>Filters${['src','tag','type'].some(k=>ft[k]!=='all')?' (on)':''}</summary><div class="filters">
-      ${sel('rec-from','Recommend from',recFrom(d),Object.entries(REC_FROM).filter(([k])=>k!=='commander'||edhOf(d)))}
-      ${sel('fit-src','Show',ft.src,[['all','All of them'],['owned','Cards I own'],['binder','Spares only']])}
-      ${sel('fit-tag','Job or theme',ft.tag,[['all','Any'],...[...ROLES,...THEMES].map(t=>[t,LABEL[t]])])}
-      ${sel('fit-type','Card type',ft.type,[['all','Any type'],...TYPES.map(t=>[t,cap(t)])])}
-      ${sel('fit-sort','Sort',ft.sort,[['fit','Best fit'],['rank','Most played'],['mv','Mana value']])}
-    </div></details>
-    <p class="muted small" style="margin:0">${list.length} card${list.length===1?'':'s'}${list.length>shown.length?`, showing the top ${shown.length}`:''}.</p>
-    ${shown.length?`<div class="gflist">${shown.filter(f=>!fpSet.has(norm(f.c.name))).map(f=>gfRow(d, f, short)).join('')}</div>${list.length>shown.length && ft.limit<60?`<div><button class="btn" data-act="fit-more">Show more</button></div>`:''}`:'<p class="muted">Nothing matches these filters.</p>'}</div>`;
 }
 async function askFits(d){ await edhReady(d);
   const sample = await getSample(); if (!sample) throw {code:'not_granted'};
@@ -5004,7 +4938,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, deckContext, planRows, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d); if (r0||a||b||p0) saveDeck(d); } S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date
