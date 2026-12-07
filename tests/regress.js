@@ -27,6 +27,11 @@ const docs = {}; for (const f of fs.readdirSync(dir)){ const r = JSON.parse(fs.r
       if (w!==1300) continue;
       const st = await ev(id=>{ const L=window.__lab; const dd=L.S.decks.find(x=>x.id===id); const r=L.planRows(dd).rows; return {rows:r.length, confs:r.map(x=>x.conf), cutsUnique: new Set(r.filter(x=>x.rp).map(x=>x.rp.name)).size===r.filter(x=>x.rp).length, total:[...dd.cards.cmd,...dd.cards.main].reduce((a,c)=>a+c.q,0)}; }, d.id);
       ok(`${d.name}: plan has no cut twice`, st.cutsUnique, `${st.rows} rows ${st.confs.join(',')}`);
+      const pq = await ev(id=>{ const L=window.__lab; const dd=L.S.decks.find(x=>x.id===id); const rows=L.planRows(dd).rows; const plan=rows.filter(r=>r.conf==='strong'||r.conf==='good');
+        const cs = L.comboStatus ? L.comboStatus(dd) : {near:[]}; const cuts = new Set(rows.filter(r=>r.rp).map(r=>r.rp.name));
+        const broken = rows.filter(r=>{ const c = cs.near.find(x=>x.add.name===r.s.card); return c && c.cards.some(n=>cuts.has(n)); }).map(r=>r.s.card);
+        return {n:plan.length, broken, reasons: plan.every(r=>(r.addWhy||'').length>10 && (!r.rp || (r.cutWhy||'').length>10))}; }, d.id);
+      ok(`${d.name}: short plan (6 or fewer), every swap explained, no combo it adds is cut`, pq.n<=6 && pq.reasons && !pq.broken.length, JSON.stringify(pq));
       ok(`${d.name}: 100 cards`, st.total===100, String(st.total));
       await ev(()=>document.querySelector('[data-act=tab][data-t="status"]').click()); await p.waitForTimeout(300);
       ok(`${d.name}: scorecard renders`, await ev(()=>document.querySelectorAll('.btile').length) >= 12);
@@ -58,6 +63,11 @@ const docs = {}; for (const f of fs.readdirSync(dir)){ const r = JSON.parse(fs.r
       await ev(()=>document.querySelector('[data-act=go][data-v="collection"]').click()); await p.waitForTimeout(500);
       await p.fill('#qadd-q', 'Sol Ring'); await ev(()=>document.querySelector('#qadd-form button[type=submit]').click()); await p.waitForTimeout(300);
       ok('quick add works', /Added Sol Ring/.test(await ev(()=>document.querySelector('#toast').innerText)));
+      ok('a quick-added card is listed as recently added', await ev(()=>!!document.querySelector('#view') && /Recently added/.test(document.querySelector('#view').innerText)));
+      await ev(id=>document.querySelector(`[data-act=go][data-v="deck:${id}"]`).click(), decks[0].id); await p.waitForTimeout(300);
+      await ev(()=>document.querySelector('[data-act=tab][data-t="sugg"]').click()); await p.waitForTimeout(500);
+      await ev(()=>document.querySelector('[data-act=plan-refresh]').click()); await p.waitForTimeout(500);
+      ok('Refresh re-plans', /Plan refreshed/.test(await ev(()=>document.querySelector('#toast').innerText)));
     }
     await p.close();
   }

@@ -3,6 +3,7 @@
 The weekly update takes the first item under **Next** (see `MAINTENANCE.md`). Reorder, add or delete items any time.
 
 ## Next
+- Similar-deck data: only with Moxfield's written permission (they have no public API). Until then EDHREC, which already aggregates public Moxfield and Archidekt lists, covers it.
 - Build a deck: pick a partner automatically when the best pair covers clearly more of your collection.
 - Plan: show a "biggest weakness" line at the top of the plan, from the scorecard's lowest grade and the playtest's worst matchup, with the swaps that address it marked.
 - Card tracker: group cards by set and show which sets you own the most of.
@@ -12,5 +13,6 @@ The weekly update takes the first item under **Next** (see `MAINTENANCE.md`). Re
 - Guide: short animated tour for first-time users.
 
 ## Done
+- 2026-12-07: One clear plan (six swaps, one reason each, all sources in one ranking), re-plan on collection changes, UI pass.
 - 2026-12-04: Playtest casts the partner (second commander) too.
 - 2026-12-04: Partners, five new opponent types, splurge picks, build filters, guide and FAQ, weekly updates.

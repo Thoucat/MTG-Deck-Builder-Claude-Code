@@ -57,6 +57,8 @@ if True:
             if k=='ramp' and is_land: continue
             # "exile target creature you control" (blink) or "destroy target land you control" isn't removal
             src_ = re.sub(r'target [^.;]{0,50}?you (control|own)', 'your own permanent', low) if k in ('removal', 'interaction') else low
+            # graveyard hate ("exile up to one target card from a graveyard") isn't removal either
+            if k=='removal': src_ = re.sub(r'target cards? (from|in) [^.;]{0,30}graveyards?|target player.s graveyard', 'a graveyard card', src_)
             if any(p.search(src_) for p in ps): tags.append(k)
         for k,p in themes.items():
             if p.search(low): tags.append(k)

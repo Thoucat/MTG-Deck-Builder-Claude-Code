@@ -1,5 +1,5 @@
 // Smoke test for a data refresh: a brand-new user (empty database) pastes a short decklist and the app
-// should load the card data, the commander's EDHREC page, great fits with trust badges, and card images.
+// should load the card data, the commander's EDHREC page, a short plan with one reason per card, and card images.
 // Run from the repository root:  node -r ./tests/serve-hook.js tests/smoke.js
 const {chromium} = require('playwright');
 (async()=>{
@@ -21,8 +21,8 @@ const {chromium} = require('playwright');
   ok('great fits come back', r.fits >= 40, `${r.fits}: ${(r.top||[]).join(', ')}`);
   ok('most of the top 40 fits have images', r.withImg >= 30, `${r.withImg} of 40`);
   await p.evaluate(()=>document.querySelector('[data-act=tab][data-t="sugg"]').click()); await p.waitForTimeout(800);
-  const badges = await p.evaluate(()=>document.querySelectorAll('.swap2 .trust, #greatfits .trust').length);
-  ok('great fits show trust badges', badges >= 10, `${badges} badges`);
+  const pl = await p.evaluate(()=>{ const rows=[...document.querySelectorAll('section.swaps > .swap2')]; return {n:rows.length, why:rows.every(r=>r.querySelectorAll('.s-why')[0]?.textContent.trim().length>10), labels:document.querySelectorAll('.swap2 .trust, .s-src').length}; });
+  ok('the plan shows at most six swaps, each with a reason and no source labels', pl.n>=1 && pl.n<=6 && pl.why && !pl.labels, JSON.stringify(pl));
   await p.evaluate(()=>document.querySelector('[data-act=tab][data-t="status"]').click()); await p.waitForTimeout(500);
   ok('the scorecard renders', await p.evaluate(()=>document.querySelectorAll('.btile').length) >= 12);
   ok('no page errors', !errs.length, errs.join(' | '));

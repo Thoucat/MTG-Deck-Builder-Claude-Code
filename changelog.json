@@ -1,5 +1,16 @@
 [
  {
+  "date": "2026-12-07",
+  "title": "One clear plan",
+  "items": [
+   "The plan is now one short list: the best 6 changes, each with one plain reason for the card coming in and one for the card going out. Everything else waits under More options and moves up as you make swaps.",
+   "No more source labels: Claude, the Hall of Fame review, EDHREC, combos, the playtest and your collection feed one ranking. Details on each swap shows what backs it.",
+   "Adding cards to your collection re-plans every deck; new cards that make a plan are marked New card, and ↻ Refresh re-checks everything.",
+   "Smarter picks: no more stacking four cards for a gap of one, no adding a combo piece while cutting its partner, one-shot rituals don't count as ramp, and graveyard hate no longer counts as removal.",
+   "Easier to use: Ask Claude moved into the deck header, adding cards sits at the top of the Card tracker, and the Overview no longer repeats suggestions."
+  ]
+ },
+ {
   "date": "2026-12-04",
   "title": "Safer collection imports",
   "items": [
