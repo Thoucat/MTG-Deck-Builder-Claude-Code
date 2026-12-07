@@ -26,7 +26,7 @@ const pr = await p.evaluate(()=>window.__prompts.find(x=>x.includes('expert Comm
 await p.reload(); await p.waitForTimeout(3500);
 await open('Ghalta'); await p.waitForTimeout(200); await click('[data-act=tab][data-t="list"]'); await p.waitForTimeout(300);
 await p.fill('#ver-name','Before swaps'); await click('[data-act=ver-save]'); await p.waitForTimeout(200);
-await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(200); await click('section.swaps .swap2 [data-act=swap]'); await p.waitForTimeout(200); await click('section.swaps .swap2 [data-act=swap]'); await p.waitForTimeout(200);
+await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(200); await click('.plansec > .swaps > .swap2 [data-act=swap]'); await p.waitForTimeout(200); await click('.plansec > .swaps > .swap2 [data-act=swap]'); await p.waitForTimeout(200);
 await click('[data-act=tab][data-t="list"]'); await p.waitForTimeout(300); await click('[data-act=ver-cmp]'); await p.waitForTimeout(300);
 const vc = await txt('.vcmp'); ok('version compare shows cards in and out', /In since then \(2\)/.test(vc) && /Out since then \(2\)/.test(vc), vc.slice(0,260));
 await click('[data-act=ver-restore]'); await p.waitForTimeout(300); ok('restore brings the version back', !(await p.evaluate(()=>!!document.querySelector('.vcmp'))) && /Back to/.test(await txt('#toast')));

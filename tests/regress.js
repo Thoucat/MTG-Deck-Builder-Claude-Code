@@ -36,7 +36,7 @@ const docs = {}; for (const f of fs.readdirSync(dir)){ const r = JSON.parse(fs.r
       await ev(()=>document.querySelector('[data-act=tab][data-t="status"]').click()); await p.waitForTimeout(300);
       ok(`${d.name}: scorecard renders`, await ev(()=>document.querySelectorAll('.btile').length) >= 12);
       await ev(()=>document.querySelector('[data-act=tab][data-t="sugg"]').click()); await p.waitForTimeout(600);
-      const sw = await ev(()=>{ const btn=document.querySelector('section.swaps .swap2 [data-act=swap]'); if (!btn) return null; const r=btn.dataset.r; btn.click(); return r; });
+      const sw = await ev(()=>{ const btn=document.querySelector('.plansec > .swaps > .swap2 [data-act=swap]'); if (!btn) return null; const r=btn.dataset.r; btn.click(); return r; });
       if (sw){ await p.waitForTimeout(400); const has = await ev(([id,r])=>window.__lab.S.decks.find(x=>x.id===id).cards.main.some(c=>c.name===r), [d.id, sw]);
         await ev(()=>document.querySelector('.deck-head [data-act=undo]').click()); await p.waitForTimeout(300);
         const back = await ev(([id,r])=>window.__lab.S.decks.find(x=>x.id===id).cards.main.some(c=>c.name===r), [d.id, sw]);

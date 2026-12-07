@@ -23,13 +23,13 @@ await open('Karlo'); await p.waitForTimeout(200); await click('[data-act=tab][da
 ok('plan shows playtest now → with plan', /Playtest: wins \d+% of 4-player games now → \d+% with this plan/.test(await txt('.planimpact')), (await txt('.planimpact')).slice(0,160));
 // 3. a swap triggers a quiet re-test
 const r0 = await rep('Karlo');
-await click('section.swaps .swap2 [data-act=swap]'); await p.waitForTimeout(300);
+await click('.plansec > .swaps > .swap2 [data-act=swap]'); await p.waitForTimeout(300);
 const strip = await txt('.planimpact'); ok('after a swap the strip says it is re-testing', /re-testing/.test(strip));
 await p.waitForTimeout(7000); const r1 = await rep('Karlo');
 ok('report refreshed after the swap', r1.at>r0.at, `4p ${r0.win[4]}% → ${r1.win[4]}%`);
 // 4. typing is not interrupted by a background re-test
 await click('[data-act=tab][data-t="list"]'); await p.waitForTimeout(200);
-await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(100); await click('section.swaps .swap2 [data-act=swap]'); await p.waitForTimeout(100);
+await click('[data-act=tab][data-t="sugg"]'); await p.waitForTimeout(100); await click('.plansec > .swaps > .swap2 [data-act=swap]'); await p.waitForTimeout(100);
 await click('[data-act=tab][data-t="list"]'); await p.waitForTimeout(200);
 await p.evaluate(()=>{ const e=document.querySelector('details.editbox'); window.__lab.S.editOpen=true; if (e) e.open=true; }); await p.focus('#deck-text'); await p.keyboard.type('1 Typed Card');
 await p.waitForTimeout(7000);

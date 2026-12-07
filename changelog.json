@@ -1,6 +1,18 @@
 [
  {
   "date": "2026-12-07",
+  "title": "Built to win: your cards first, then what to buy",
+  "items": [
+   "No more power, bracket or budget limits. Every plan aims for the highest win rate.",
+   "The plan has two parts: From your collection (every card you own that fits is now checked, not only the popular ones) and Worth buying (the cards that push the deck furthest after that, at any price).",
+   "Now / With your cards / Plus cards to buy show what each step does to the playtest win rate, power, the deck's rank among yours, and its ramp, draw, removal and other jobs. Each swap shows its own effect.",
+   "Consider a card: type any card on a deck's Plan tab (or open a card and press Consider) to see whether it belongs, what it would replace, and why.",
+   "Card of the day now says how the card would do in each of your decks and what it would replace, with a one-click swap.",
+   "Removed sections that repeated the plan: Dream upgrades, Other cards to consider and the close-calls list (now a small 'Ideas that didn't make it')."
+  ]
+ },
+ {
+  "date": "2026-12-07",
   "title": "One clear plan",
   "items": [
    "The plan is now one short list: the best 6 changes, each with one plain reason for the card coming in and one for the card going out. Everything else waits under More options and moves up as you make swaps.",
