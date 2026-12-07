@@ -68,6 +68,17 @@ const docs = {}; for (const f of fs.readdirSync(dir)){ const r = JSON.parse(fs.r
       await ev(()=>document.querySelector('[data-act=tab][data-t="sugg"]').click()); await p.waitForTimeout(500);
       await ev(()=>document.querySelector('[data-act=plan-refresh]').click()); await p.waitForTimeout(500);
       ok('Refresh re-plans', /Plan refreshed/.test(await ev(()=>document.querySelector('#toast').innerText)));
+      // consider a card: verdict, a cut, and it can go into the plan
+      const cand = await ev(()=>{ const L=window.__lab; const d=L.S.decks.find(x=>x.id===L.S.view.slice(5)); const have=new Set(d.cards.main.map(c=>c.name)); return ['Mind Stone','Thought Vessel','Wayfarer\'s Bauble','Fellwar Stone','Hedron Archive'].find(n=>!have.has(n)); });
+      await p.fill('#cons-q', cand); await ev(()=>document.querySelector('#cons-form button[type=submit]').click()); await p.waitForTimeout(500);
+      const cres = await ev(()=>{ const e=document.querySelector('#consider .consres'); return e ? {pill:(e.querySelector('.cons-sum .pill')||{}).textContent, cut:!!e.querySelector('[data-act=cons-plan]'), opts:e.querySelectorAll('#cons-cut option').length} : null; });
+      ok('consider a card gives a verdict and a cut', cres && /Strong add|Good add|Your call|Not recommended/.test(cres.pill) && cres.cut && cres.opts > 5, JSON.stringify(cres));
+      await p.fill('#cons-q', 'Swords to Plowshares'); await ev(()=>document.querySelector('#cons-form button[type=submit]').click()); await p.waitForTimeout(300);
+      ok('consider explains cards that can’t go in', await ev(()=>!!document.querySelector('#consider .cons-bad, #consider .consres')));
+      await p.fill('#cons-q', cand); await ev(()=>document.querySelector('#cons-form button[type=submit]').click()); await p.waitForTimeout(300);
+      await ev(()=>document.querySelector('[data-act=cons-plan]').click()); await p.waitForTimeout(400);
+      ok('a considered card can go into the plan', await ev(n=>{ const L=window.__lab; const d=L.S.decks.find(x=>x.id===L.S.view.slice(5)); return d.suggestions.some(x=>x.status==='open' && x.card===n && x.source==='user' && x.replaces); }, cand));
+      ok('considered cards are remembered', await ev(n=>{ const L=window.__lab; const d=L.S.decks.find(x=>x.id===L.S.view.slice(5)); return (d.considered||[]).includes(n); }, cand));
     }
     await p.close();
   }
