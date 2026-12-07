@@ -500,7 +500,7 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .editbox[open] summary::before{content:'▾ '}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .lchip .iconbtn{background:none;border:0;padding:0 4px;color:var(--muted)}
-.declined>summary{list-style:none}.declined>summary::-webkit-details-marker{display:none}.declined[open]{flex-basis:100%}.declined[open] .declbox{margin-top:8px;max-height:50vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.optimized{margin:0;padding:12px 14px;border-radius:var(--r);background:var(--good-soft);color:var(--fg)}.declined>summary{list-style:none}.declined>summary::-webkit-details-marker{display:none}.declined[open]{flex-basis:100%}.declined[open] .declbox{margin-top:8px;max-height:50vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
 .lchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;background:var(--bg);font-size:13px}
 .deck-card{position:relative;isolation:isolate;overflow:hidden}
 .deck-card .hero-bg{position:absolute;inset:-30px;z-index:-1;background-size:cover;background-position:center 25%;filter:blur(30px) saturate(1.2);opacity:0;transition:opacity .4s}
@@ -3276,6 +3276,12 @@ function buildRows(d, adds, cuts){
     for (const r of rows){ if (!r.rp) continue; const cb = ctx.comboAdds.get(norm(r.s.card)); if (!cb) continue;
       const lost = cb.cards.filter(n=>norm(n)!==norm(r.s.card) && cutBy.has(norm(n))); if (!lost.length) continue;
       cutBy.delete(norm(r.rp.name)); r.rp = null; r.conf = 'call'; r.gain = 0; r.cutWhy = ''; r.note = `Its combo needs ${lost.join(' and ')}, which another swap in the plan cuts.`; } }
+  // a swap from your collection stays in the plan only when the playtest backs it up: no forced swaps once the deck is the best your cards make it
+  if (S.prefs.provenOwn!==false) for (const r of rows){
+    if (!r.own || !r.rp || r.conf==='call' || r.s.addOnly || ['mana','curve','color','colorfix','user'].includes(r.s.source)) continue;
+    const t = swapTest(d, r.s.id); if (!t || t.cut!==r.rp.name){ r.unproven = true; continue; }
+    const sc = swapScore(t); if (sc >= 1 || r.just) continue;   // the single-swap playtest is noisy (about ±1.5 points): ask for a clear gain
+    r.conf = 'call'; r.notProven = true; r.note = `Playtested on its own, this swap came out ${sc>=0?'+':''}${sc.toFixed(1)} win points, which isn’t a real upgrade, so it’s left out of the plan.`; }
   const rank = {strong:0, good:1, call:2};
   rows.sort((a,b)=>(b.own-a.own) || rank[a.conf]-rank[b.conf] || b.gain-a.gain);
   // short lists: the best few changes in each section; the rest wait as next in line and move up as you make swaps
@@ -3329,7 +3335,7 @@ function swapRow2(d, r){
   const imp = swapImpact(d, r);
   return `<div class="swap2 conf-${conf}">
     <div class="s-side s-in">${thumb(s.card)}<div class="s-txt"><div class="s-nm"><span class="s-sign">+</span>${cl(s.card)}${i&&i.flags.includes('G')?' <span class="chip warn" title="Counts toward the Game Changer limit for your bracket">Game Changer</span>':''}</div>
-      <div class="s-badges"><span class="conf c-${conf}" title="${esc(CONF[conf][1])}">${CONF[conf][0]}</span>${ownChip(d, s, i)}${r.fresh?'<span class="chip new" title="You added it to your collection recently">New card</span>':''}</div>
+      <div class="s-badges"><span class="conf c-${conf}" title="${esc(CONF[conf][1])}">${CONF[conf][0]}</span>${r.unproven && r.conf!=='call' && S.prefs.provenOwn!==false?'<span class="chip" title="The playtest hasn’t tried this swap on its own yet. It leaves the plan if it doesn’t raise the win rate.">Being playtested</span>':''}${ownChip(d, s, i)}${r.fresh?'<span class="chip new" title="You added it to your collection recently">New card</span>':''}</div>
       <p class="s-why">${esc(r.addWhy||'')}</p></div></div>
     <div class="s-side s-out">${r.rp?thumb(r.rp.name):'<span class="sthumb empty" aria-hidden="true">＋</span>'}<div class="s-txt">${r.rp?`<div class="s-nm"><span class="s-sign out">−</span>${cl(r.rp.name)} ${lockBtn(d, r.rp.name)}</div><p class="s-why">${esc(r.cutWhy||'')}</p>`:`<div class="s-nm muted">Nothing to cut</div><p class="s-why">${r.s.addOnly?`It fills an open slot (the deck has ${deckStatus(d).total} cards).`:esc(r.note||'')}</p>`}</div></div>
     ${imp?`<p class="s-imp small">${imp}</p>`:''}${r.just?`<p class="s-just small">${esc(r.just)}</p>`:''}
@@ -3409,7 +3415,7 @@ const PLAN_CACHE = new Map();
 function planRows(d, filtered){
   if (PLAN_BUSY.has(d.id)) return {rows:[], loose:[]};   // asked while this deck's plan is being built (a card moving between decks)
   if (filtered) return planRowsRaw(d, true);
-  const key = [d.updatedAt, d.suggestions.length, d.suggestions.filter(x=>x.status==='open').length, pathOf(d), deckSig(d), S.decks.map(x=>x.updatedAt).join(','), !!TEXTS, EDH&&Object.keys(EDH.commanders).length, d.simReport&&d.simReport.at, S.collection.size, S.collectionAt, S.collDiff&&S.collDiff.at, S.planNonce||0, d.simReport&&d.simReport.swaps&&d.simReport.swaps.at, d.simReport&&(d.simReport.reject||[]).length].join('|');
+  const key = [d.updatedAt, d.suggestions.length, d.suggestions.filter(x=>x.status==='open').length, pathOf(d), deckSig(d), S.decks.map(x=>x.updatedAt).join(','), !!TEXTS, EDH&&Object.keys(EDH.commanders).length, d.simReport&&d.simReport.at, S.collection.size, S.collectionAt, S.collDiff&&S.collDiff.at, S.planNonce||0, d.simReport&&d.simReport.swaps&&d.simReport.swaps.at, d.simReport&&(d.simReport.reject||[]).length, S.prefs.provenOwn!==false].join('|');
   const hit = PLAN_CACHE.get(d.id); if (hit && hit.key===key) return hit.val;
   const val = planRowsRaw(d, false); PLAN_CACHE.set(d.id, {key, val}); return val;
 }
@@ -3510,11 +3516,13 @@ function impactCol(I, k, label, sub, base){
 }
 function planSection(d, kind, rows, more){
   const own = kind==='own'; const ready = rows.filter(r=>r.rp || r.s.addOnly); const shop = own ? 0 : shoppingItems(d.id).length;
-  const empty = own ? (S.collection.size ? 'None of the cards you own beats what’s in this deck right now. Add new cards to your collection and press Refresh.' : 'Import your collection (Collection page) to see which of your cards would make this deck stronger.') : 'Nothing to buy beats this deck plus your own cards right now.';
+  const tried = own ? planRows(d).rows.filter(r=>r.own && r.notProven).length : 0;
+  const optimized = own && !rows.length && !more.length && S.prefs.provenOwn!==false && S.collection.size;
+  const empty = own ? (S.collection.size ? `${optimized?'<b>Optimized with the cards you own.</b> ':''}None of the cards you own beats what’s in this deck right now${tried?`: the playtest tried ${tried} of your best candidates and none raised the win rate`:''}. Worth buying below shows what would push it further; add new cards to your collection and press Refresh.` : 'Import your collection (Collection page) to see which of your cards would make this deck stronger.') : 'Nothing to buy beats this deck plus your own cards right now.';
   return `<section class="plansec ${own?'ps-own':'ps-buy'}">
     <div class="row ps-head"><div style="flex:1;min-width:220px"><h3>${own?'From your collection':'Worth buying'}</h3><p class="muted small">${own?'Swaps using cards you own: spares first, then cards in your other decks (marked with where they come from).':'Cards you don’t own that raise this deck’s win rate the most after the swaps above, at any price.'}</p></div>
       <div class="row">${ready.length>1?`<button class="btn ${own?'primary':''}" data-act="swap-plan" data-v="${kind}">Make all ${ready.length}</button>`:''}${shop?`<button class="btn" data-act="shop-copy" data-v="${esc(d.id)}">Shopping list (${shop})</button>`:''}</div></div>
-    <div class="swaps">${rows.map(r=>swapRow2(d, r)).join('') || `<p class="muted small">${empty}</p>`}</div>
+    <div class="swaps">${rows.map(r=>swapRow2(d, r)).join('') || `<p class="${optimized?'optimized':'muted small'}">${empty}</p>`}</div>
     ${more.length?`<details class="nextin" ${S.moreOpen?'open':''}><summary class="small"><b>Next in line (${more.length})</b> <span class="muted">move up as you make the swaps above</span></summary><div class="swaps">${more.map(r=>swapRow2(d, r)).join('')}</div></details>`:''}
   </section>`;
 }
@@ -4776,6 +4784,7 @@ function tabSettings(d){
     <div class="field"><label for="st-name">Deck name</label><input id="st-name" value="${esc(d.name)}"></div>
     <div class="field"><label for="st-strategy">Notes for Claude: game plan, what bugs you, what you enjoy</label><textarea id="st-strategy" placeholder="e.g. Feels unfocused. Gets big but can’t close games. No recursion after wipes.">${esc(d.strategy)}</textarea></div>
     <p class="muted small" style="margin:0">No power or bracket limit: every plan aims for the highest win rate, using your own cards first and then the best cards to buy.</p>
+    <label class="small row" style="gap:8px"><input type="checkbox" id="proven-own" ${S.prefs.provenOwn===false?'':'checked'}> Only keep swaps from my collection that the playtest confirms raise the win rate (a deck stays as it is once it’s the best your cards make it)</label>
     <label class="small row" style="gap:8px"><input type="checkbox" id="auto-ana" ${S.prefs.autoAna===false?'':'checked'}> Re-analyze automatically once 3 or more cards have changed since the last analysis (all decks; runs after a minute and a half without edits, at most every 10 minutes)</label>
     <div class="field"><label>Locked cards and preferences</label>
       ${(d.likes && (d.likes.keep.length||d.likes.avoid.length)) || reviewKeeps(d).length ? `<div class="grid2"><div><div class="eyebrow">🔒 Locked: never cut</div><div class="chips">${((d.likes&&d.likes.keep)||[]).map((x,i)=>`<span class="lchip">${cl(x.name)}${x.why&&x.why!=='locked'?`<span class="muted small" title="${esc(x.why)}">· your note</span>`:''}<button class="iconbtn" data-act="unlike" data-v="keep:${i}" aria-label="Unlock ${esc(x.name)}">✕</button></span>`).join('')}${reviewKeeps(d).filter(n=>!((d.likes&&d.likes.keep)||[]).some(x=>norm(x.name)===norm(n))).map(n=>`<span class="lchip">${cl(n)}<span class="muted small">· Hall of Fame</span><button class="iconbtn" data-act="unkeep-rev" data-v="${esc(n)}" aria-label="Stop protecting ${esc(n)}">✕</button></span>`).join('')}</div>${!((d.likes&&d.likes.keep)||[]).length&&!reviewKeeps(d).length?'<span class="muted small">None</span>':''}</div><div><div class="eyebrow">Don’t suggest</div>${((d.likes&&d.likes.avoid)||[]).map((x,i)=>`<div class="row small" style="gap:6px">${cl(x.name)}<span class="muted">${esc(x.why)}</span><button class="iconbtn" data-act="unlike" data-v="avoid:${i}" aria-label="Forget">✕</button></div>`).join('')||'<span class="muted small">None</span>'}</div></div>` : '<span class="muted small">None yet. Use “Push back” on a swap you disagree with, and the app remembers it here.</span>'}</div>
@@ -5064,6 +5073,7 @@ function importColl(text, replace){
   toast(`${replace?'Imported':'Added'} ${sum([...m.values()].map(c=>c.q))} cards (${m.size} unique)`, false, made.length ? `${made.length} made a deck plan: ${made.slice(0,4).map(x=>`${x.card} (${x.deck})`).join(', ')}${made.length>4?'…':''}` : 'Your deck plans were refreshed with them.');
 }
 document.addEventListener('change', e => {
+  if (e.target.id==='proven-own'){ S.prefs.provenOwn = e.target.checked; savePrefs(); PLAN_CACHE.clear(); render(); toast(e.target.checked?'Swaps from your collection now need the playtest to back them up':'Swaps from your collection are shown on the planner’s rating alone'); return; }
   if (e.target.id==='auto-ana'){ S.prefs.autoAna = e.target.checked; savePrefs(); toast(e.target.checked?'Decks re-analyze on their own after bigger changes':'Auto re-analyze is off: use Re-analyze when you want a fresh read'); for (const d of S.decks) if (e.target.checked) scheduleAuto(d); else clearTimeout(AUTO_T[d.id]); return; }
   const t=e.target, d=curDeck();
   if (t.id==='coll-file' && t.files && t.files[0]){ const r=new FileReader(); r.onload=()=>importColl(String(r.result), !S.collection.size); r.readAsText(t.files[0]); t.value=''; return; }
