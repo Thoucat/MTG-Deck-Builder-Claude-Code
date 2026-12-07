@@ -1,6 +1,23 @@
 [
  {
   "date": "2026-12-07",
+  "title": "Home, letter grades, progress bars and land suggestions",
+  "items": [
+   "Home replaces All decks: shortcuts to the health check, card tracker, Analyze all decks, the shopping list, Build, import and the guide, then your decks, strongest first.",
+   "Power is now a letter grade everywhere (F, D, C, B, A, S, S+). The 1–10 score is still shown in small print and in the Overview details.",
+   "Re-analyze and Analyze all decks run the same full check (Claude’s read, playtest, Claude’s plan check, playtest again) and show a progress bar with the time left. Each deck’s plan updates from it.",
+   "Decks re-analyze on their own once 3 or more cards have changed (after a minute and a half without edits, at most every 10 minutes). You can turn this off in Settings.",
+   "The Hall of Fame review is retired. Its job is now part of Re-analyze, so there is a single plan.",
+   "The Plan tab shows your deck grades as imported → now → with the plan, so you can see what your swaps have done.",
+   "Click any benchmark to see how to raise it, with a few cards that would, each with a button to add it to the plan.",
+   "A swap the playtest says costs win rate is now kept only when it fills a job the deck is short of or completes a combo, and it says why. Otherwise it drops down the list.",
+   "A reason never leans on a card that isn’t in your deck (like “Akroma’s Will covers both jobs” when Akroma’s Will was only another suggestion).",
+   "The Curve tab has land suggestions: lands you own or could buy that fix colors, enter untapped or do a second job, each swapped for your weakest land. It never adds a tapped land to a deck that already has several. The tapped-lands list moved into it.",
+   "The side menu can be shrunk to icons."
+  ]
+ },
+ {
+  "date": "2026-12-07",
   "title": "Audit fixes: Claude sees your full decklist again",
   "items": [
    "The Plan tab no longer gets stuck on “Playtesting…”. It shows the last measured win rate (marked ≈) while it re-checks, says “Playtesting…” only while games are really being played, and settles in a few rounds instead of up to eight.",

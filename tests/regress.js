@@ -29,7 +29,8 @@ const docs = {}; for (const f of fs.readdirSync(dir)){ const r = JSON.parse(fs.r
       ok(`${d.name}: plan has no cut twice`, st.cutsUnique, `${st.rows} rows ${st.confs.join(',')}`);
       const pq = await ev(id=>{ const L=window.__lab; const dd=L.S.decks.find(x=>x.id===id); const rows=L.planRows(dd).rows; const plan=rows.filter(r=>r.conf==='strong'||r.conf==='good');
         const cs = L.comboStatus ? L.comboStatus(dd) : {near:[]}; const cuts = new Set(rows.filter(r=>r.rp).map(r=>r.rp.name));
-        const broken = rows.filter(r=>{ const c = cs.near.find(x=>x.add.name===r.s.card); return c && c.cards.some(n=>cuts.has(n)); }).map(r=>r.s.card);
+        // a combo card the planner parked (no cut, with a note) is not being added
+        const broken = rows.filter(r=>r.rp).filter(r=>{ const c = cs.near.find(x=>x.add.name===r.s.card); return c && c.cards.some(n=>cuts.has(n)); }).map(r=>r.s.card);
         return {n:plan.length, broken, reasons: plan.every(r=>(r.addWhy||'').length>10 && (!r.rp || (r.cutWhy||'').length>10))}; }, d.id);
       ok(`${d.name}: short plan (at most 8 own + 6 to buy), every swap explained, no combo it adds is cut`, pq.n<=14 && pq.reasons && !pq.broken.length, JSON.stringify(pq));
       ok(`${d.name}: 100 cards`, st.total===100, String(st.total));
