@@ -3,6 +3,7 @@
   "date": "2026-12-07",
   "title": "Audit fixes: Claude sees your full decklist again",
   "items": [
+   "The Plan tab no longer gets stuck on “Playtesting…”. It shows the last measured win rate (marked ≈) while it re-checks, says “Playtesting…” only while games are really being played, and settles in a few rounds instead of up to eight.",
    "Fixed a bug that sent Claude a blank decklist (only the summary stats got through), so analyses, chat answers and best-fit picks now read every card.",
    "Next step now names the same swap the plan shows, using the playtest of that exact swap.",
    "Removed leftovers of the old power target: the Overview goal line, the 'built to your target' playtest wording, the bracket warning on deck cards and an old Undo step for a setting that no longer exists.",

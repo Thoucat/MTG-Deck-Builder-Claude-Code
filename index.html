@@ -3393,19 +3393,19 @@ function planImpact(d){
   const pw = c => liveRatings(d, c).power; const others = S.decks.filter(x=>x!==d && x.cards.cmd.length).map(x=>liveRatings(x).power);
   const rankOf = p => 1 + others.filter(x=>x > p+1e-9).length;
   const r = d.simReport, fresh = simPlanFresh(d) && r;
-  const win = {now: r && r.win ? r.win[4] : null, own: fresh ? (buyR.length ? (r.afterOwn ? r.afterOwn.win[4] : null) : (r.after ? r.after.win[4] : null)) : null, all: fresh && r.after ? r.after.win[4] : null};
+  const win = {now: r && r.win ? r.win[4] : null, own: r && simFresh(d) ? (buyR.length ? (r.afterOwn ? r.afterOwn.win[4] : null) : (r.after ? r.after.win[4] : null)) : null, all: r && simFresh(d) && r.after ? r.after.win[4] : null};
   const cn = localScores(now).counts, co = localScores(own).counts, ca = localScores(all).counts;
   const roles = [['ramp','Ramp'],['draw','Draw'],['removal','Removal'],['sweeper','Wipes'],['recursion','Recursion'],['protection','Protection'],['finisher','Finishers'],['lands','Lands']];
   const p0 = pw(now), p1 = pw(own), p2 = pw(all);
-  return {ownR, buyR, n:S.decks.filter(x=>x.cards.cmd.length).length,
+  return {ownR, buyR, n:S.decks.filter(x=>x.cards.cmd.length).length, stale: !fresh, pending: simPending(d),
     now:{p:p0, rank:rankOf(p0), win:win.now, c:cn}, own:{p:p1, rank:rankOf(p1), win:win.own, c:co}, all:{p:p2, rank:rankOf(p2), win:win.all, c:ca}, roles};
 }
 function impactCol(I, k, label, sub, base){
   const x = I[k], b = I[base||'now']; const dlt = (v, w, dg) => v==null||w==null||Math.abs(v-w) < (dg?0.05:0.5) ? '' : ` <span class="${v>w?'up':'down'}">${v>w?'+':'−'}${Math.abs(v-w).toFixed(dg)}</span>`;
   const ch = k==='now' ? '' : I.roles.filter(([t])=>(x.c[t]||0)!==(b.c[t]||0)).map(([t,l])=>`${l} ${b.c[t]||0}→${x.c[t]||0}`).join(' · ');
   return `<div class="imcol im-${k}"><div class="eyebrow">${label}</div>
-    <div class="imbig">${x.win!=null?`Wins <b class="num">${x.win}%</b>${dlt(x.win, b.win, 0)}`:k==='now'?'<span class="muted">Playtest not run yet</span>':'<span class="muted">Playtesting…</span>'}</div>
-    <div class="small muted">of 4-player playtest games</div>
+    <div class="imbig">${x.win!=null?`Wins <b class="num">${k!=='now'&&I.stale?'≈':''}${x.win}%</b>${dlt(x.win, b.win, 0)}`:I.pending?'<span class="muted">Playtesting…</span>':'<span class="muted">Not playtested yet</span>'}</div>
+    <div class="small muted">${k!=='now'&&I.stale&&x.win!=null?(I.pending?'re-checking the latest plan…':'from a slightly earlier plan'):'of 4-player playtest games'}</div>
     <div class="small">Power ${r1(x.p).toFixed(1)}${dlt(x.p, b.p, 1)}</div>
     ${I.n>1?`<div class="small muted">#${x.rank} of your ${I.n} decks by power</div>`:''}
     ${sub?`<div class="small muted">${sub}</div>`:''}${ch?`<div class="small imroles">${esc(ch)}</div>`:''}</div>`;
@@ -3916,15 +3916,17 @@ async function runSimRaw(d, quiet){ await edhReady(d);
   if (!S.decks.includes(d)) return;
   S.sim[d.id] = {now, after, pods, podsAfter, at:Date.now(), sig:deckSig(d), goal:powerGoal(d)};
   if (keepNow){ const c = compactSim(d, pods, podsAfter, now); d.simReport = {...d.simReport, planSig:c.planSig, after:c.after, afterOwn:null}; }
-  else d.simReport = compactSim(d, pods, podsAfter, now);
+  else { const old = d.simReport; d.simReport = compactSim(d, pods, podsAfter, now); if (old && old.sig===deckSig(d) && old.reject) d.simReport.reject = old.reject; }   // vetoed swaps stay vetoed for this version of the deck
   // the whole plan, played: if a section's swaps together lower the win rate, drop its weakest swap and play again
   if (d.simReport && d.simReport.win){ const R = d.simReport; R.reject = R.reject || [];
     const now4 = R.win[4], own4 = podsOwn ? Math.round(podsOwn.sizes[4].win) : (ownRows && R.after ? R.after.win[4] : null), all4 = R.after ? R.after.win[4] : null;
     const rowsP = planRows(d).rows.filter(r=>IN_PLAN(r) && r.rp);
     const worst = list => list.map(r=>({r, sc: swapTest(d, r.s.id) && swapTest(d, r.s.id).cut===r.rp.name ? swapScore(swapTest(d, r.s.id)) : r.gain/2})).sort((a,b)=>a.sc-b.sc)[0];
-    const drop = list => { const w = worst(list); if (w) R.reject.push(norm(w.r.s.card)+'>'+norm(w.r.rp.name)); };
-    if (own4!=null && own4 < now4 - 2) drop(rowsP.filter(r=>r.own));
-    else if (all4!=null && buyRows && all4 < (own4!=null ? own4 : now4) - 2) drop(rowsP.filter(r=>!r.own)); }
+    const drop = list => { const sc = list.map(r=>({r, sc: swapTest(d, r.s.id) && swapTest(d, r.s.id).cut===r.rp.name ? swapScore(swapTest(d, r.s.id)) : r.gain/2})); const bad = sc.filter(x=>x.sc < 0); const w = worst(list);
+      for (const x of (bad.length ? bad : w ? [w] : [])){ const k = norm(x.r.s.card)+'>'+norm(x.r.rp.name); if (!R.reject.includes(k)) R.reject.push(k); } };
+    const vetoOk = ((SIM_CHAIN.get(d.id)||{}).n||0) < 4;   // after a few rounds, only measure: the plan has to settle (the playtest's own noise is about ±2 points)
+    if (vetoOk && own4!=null && own4 < now4 - 2) drop(rowsP.filter(r=>r.own));
+    else if (vetoOk && all4!=null && buyRows && all4 < (own4!=null ? own4 : now4) - 2) drop(rowsP.filter(r=>!r.own)); }
   if (d.simReport && podsOwn) d.simReport.afterOwn = {win:{2:Math.round(podsOwn.sizes[2].win), 3:Math.round(podsOwn.sizes[3].win), 4:Math.round(podsOwn.sizes[4].win)}}; persist('deck_'+d.id, ()=>serialDeck(d));   // saved without bumping the deck's "changed" time
   softRender();
   if (planRows(d).rows.length && !swapsDone(d)) setTimeout(()=>{ if (S.decks.includes(d) && !S.swapBusy[d.id] && !swapsDone(d)) rankSwaps(d); }, 300);
@@ -3976,10 +3978,11 @@ const simPlanFresh = d => simFresh(d) && d.simReport.planSig===planSigOf(d);
 const SIM_CHAIN = new Map();   // automatic re-runs for one version of a deck, so plan and playtest settle instead of chasing each other
 function scheduleSim(d){
   if (dbStatus!=='ok' || !d.cards.cmd.length || deckStatus(d).total<90) return;
-  { const c = SIM_CHAIN.get(d.id); const sig = deckSig(d); if (!c || c.sig!==sig) SIM_CHAIN.set(d.id, {sig, n:0}); else if (++c.n > 8) return; }
-  if (simPlanFresh(d)){ if (!swapsDone(d) && planRows(d).rows.length && !S.swapBusy[d.id]){ clearTimeout(S.simTimer[d.id]); S.simTimer[d.id] = setTimeout(()=>{ if (!swapsDone(d) && !S.swapBusy[d.id]) rankSwaps(d); }, 3500); } return; }
-  clearTimeout(S.simTimer[d.id]); S.simTimer[d.id] = setTimeout(()=>{ if (S.decks.includes(d) && !simPlanFresh(d)) runSim(d, true); }, 3500);
+  { const c = SIM_CHAIN.get(d.id); const sig = deckSig(d); if (!c || c.sig!==sig) SIM_CHAIN.set(d.id, {sig, n:0}); else if (++c.n > 8){ S.simTimer[d.id]=null; return; } }
+  if (simPlanFresh(d)){ if (!swapsDone(d) && planRows(d).rows.length && !S.swapBusy[d.id]){ clearTimeout(S.simTimer[d.id]); S.simTimer[d.id] = setTimeout(()=>{ S.simTimer[d.id]=null; if (!swapsDone(d) && !S.swapBusy[d.id]) rankSwaps(d); softRender(); }, 3500); } return; }
+  clearTimeout(S.simTimer[d.id]); S.simTimer[d.id] = setTimeout(()=>{ S.simTimer[d.id]=null; if (S.decks.includes(d) && !simPlanFresh(d)) runSim(d, true); softRender(); }, 3500);
 }
+const simPending = d => !!(S.simRunning[d.id] || S.swapBusy[d.id] || S.simTimer[d.id]);   // a playtest is running or about to
 const PROBLEMS = {screw:'Mana screw', flood:'Flooded', wiped:'Got board-wiped', nodraw:'Ran out of cards', noclose:'Couldn’t close the game', combo:'Opponent comboed', removal:'Commander kept dying', slow:'Too slow', fast:'Fast start', bomb:'Drew a bomb'};
 const HOWS = {combat:'Combat', commander:'Commander damage', drain:'Drain / life loss', combo:'Combo', alt:'Something else'};
 function logGame(d){
