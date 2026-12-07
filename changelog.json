@@ -1,6 +1,16 @@
 [
  {
   "date": "2026-12-07",
+  "title": "Bring back declined cards, safer Re-analyze, smarter plans",
+  "items": [
+   "The Plan tab has a Declined list: every card you skipped or pushed back on. Bring one back, or all of them, and the planner considers them again (Undo works too).",
+   "A deck you delete while it’s being re-analyzed stays deleted, and Re-analyze says it’s done only after its last playtest finishes. Re-analyzing just the decks that need it works again from the Health check.",
+   "Cards your earlier Hall of Fame review protected are now ordinary locks you can see and remove in Settings, so the plan no longer offers to cut them.",
+   "Plans never add a combo card while cutting the other half of that combo, and they no longer take another deck’s commander, or a card of the creature type it’s built around, out of that deck."
+  ]
+ },
+ {
+  "date": "2026-12-07",
   "title": "Home, letter grades, progress bars and land suggestions",
   "items": [
    "Home replaces All decks: shortcuts to the health check, card tracker, Analyze all decks, the shopping list, Build, import and the guide, then your decks, strongest first.",
