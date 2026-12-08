@@ -1,0 +1,416 @@
+{
+"data": {
+"id": "deck_karlov",
+"name": "Karlov (reasons)",
+"cards": {
+"cmd": [
+{
+"name": "Karlov of the Ghost Council",
+"q": 1
+}
+],
+"main": [
+{
+"name": "Anguished Unmaking",
+"q": 1
+},
+{
+"name": "Arcane Signet",
+"q": 1
+},
+{
+"name": "Authority of the Consuls",
+"q": 1
+},
+{
+"name": "Blind Obedience",
+"q": 1
+},
+{
+"name": "Blood Artist",
+"q": 1
+},
+{
+"name": "Bojuka Bog",
+"q": 1
+},
+{
+"name": "Caves of Koilos",
+"q": 1
+},
+{
+"name": "Command Tower",
+"q": 1
+},
+{
+"name": "Concealed Courtyard",
+"q": 1
+},
+{
+"name": "Dawn of Hope",
+"q": 1
+},
+{
+"name": "Debt to the Deathless",
+"q": 1
+},
+{
+"name": "Diabolic Tutor",
+"q": 1
+},
+{
+"name": "Elspeth, Sun's Champion",
+"q": 1
+},
+{
+"name": "Exquisite Blood",
+"q": 1
+},
+{
+"name": "Exsanguinate",
+"q": 1
+},
+{
+"name": "Fellwar Stone",
+"q": 1
+},
+{
+"name": "Fetid Heath",
+"q": 1
+},
+{
+"name": "Fumigate",
+"q": 1
+},
+{
+"name": "Ghostly Prison",
+"q": 1
+},
+{
+"name": "Isolated Chapel",
+"q": 1
+},
+{
+"name": "Kabira Crossroads",
+"q": 1
+},
+{
+"name": "Kambal, Consul of Allocation",
+"q": 1
+},
+{
+"name": "Leyline Axe",
+"q": 1
+},
+{
+"name": "Mortify",
+"q": 1
+},
+{
+"name": "Mortuary Mire",
+"q": 1
+},
+{
+"name": "Night's Whisper",
+"q": 1
+},
+{
+"name": "Obzedat, Ghost Council",
+"q": 1
+},
+{
+"name": "Orzhov Basilica",
+"q": 1
+},
+{
+"name": "Orzhov Signet",
+"q": 1
+},
+{
+"name": "Orzhova, the Church of Deals",
+"q": 1
+},
+{
+"name": "Path to Exile",
+"q": 1
+},
+{
+"name": "Phyrexian Arena",
+"q": 1
+},
+{
+"name": "Pristine Talisman",
+"q": 1
+},
+{
+"name": "Rhox Faithmender",
+"q": 1
+},
+{
+"name": "Sanguine Bond",
+"q": 1
+},
+{
+"name": "Scoured Barrens",
+"q": 1
+},
+{
+"name": "Shattered Sanctum",
+"q": 1
+},
+{
+"name": "Shineshadow Snarl",
+"q": 1
+},
+{
+"name": "Sol Ring",
+"q": 1
+},
+{
+"name": "Soul Warden",
+"q": 1
+},
+{
+"name": "Soul's Attendant",
+"q": 1
+},
+{
+"name": "Suture Priest",
+"q": 1
+},
+{
+"name": "Swiftfoot Boots",
+"q": 1
+},
+{
+"name": "Swords to Plowshares",
+"q": 1
+},
+{
+"name": "Talisman of Hierarchy",
+"q": 1
+},
+{
+"name": "Temple of Silence",
+"q": 1
+},
+{
+"name": "Tithe Drinker",
+"q": 1
+},
+{
+"name": "Veinwitch Coven",
+"q": 1
+},
+{
+"name": "Vito, Thorn of the Dusk Rose",
+"q": 1
+},
+{
+"name": "Vizkopa Guildmage",
+"q": 1
+},
+{
+"name": "Well of Lost Dreams",
+"q": 1
+},
+{
+"name": "Whip of Erebos",
+"q": 1
+},
+{
+"name": "Witch of the Moors",
+"q": 1
+},
+{
+"name": "Death Grasp",
+"q": 1
+},
+{
+"name": "Guardian of Faith",
+"q": 1
+},
+{
+"name": "Read the Bones",
+"q": 1
+},
+{
+"name": "Foreboding Statue // Forsaken Thresher",
+"q": 1
+},
+{
+"name": "Fateful Absence",
+"q": 1
+},
+{
+"name": "Grasp of Fate",
+"q": 1
+},
+{
+"name": "Sign in Blood",
+"q": 1
+},
+{
+"name": "Cliffhaven Vampire",
+"q": 1
+},
+{
+"name": "Indulging Patrician",
+"q": 1
+},
+{
+"name": "Angelic Destiny",
+"q": 1
+},
+{
+"name": "Hog-Monkey",
+"q": 1
+},
+{
+"name": "Stolen Stark Tech",
+"q": 1
+},
+{
+"name": "Dazzling Angel",
+"q": 1
+},
+{
+"name": "Righteous Valkyrie",
+"q": 1
+},
+{
+"name": "Lyra Dawnbringer",
+"q": 1
+},
+{
+"name": "Orzhov Charm",
+"q": 1
+},
+{
+"name": "Painful Truths",
+"q": 1
+},
+{
+"name": "Exotic Orchard",
+"q": 1
+},
+{
+"name": "Fisk Tower",
+"q": 1
+},
+{
+"name": "Reassembling Skeleton",
+"q": 1
+},
+{
+"name": "Deathpact Angel",
+"q": 1
+},
+{
+"name": "Angel of Vitality",
+"q": 1
+},
+{
+"name": "Lifecreed Duo",
+"q": 1
+},
+{
+"name": "Gray Merchant of Asphodel",
+"q": 1
+},
+{
+"name": "Plains",
+"q": 12
+},
+{
+"name": "Swamp",
+"q": 10
+}
+],
+"maybe": []
+},
+"suggestions": [
+{
+"id": "archon",
+"kind": "add",
+"card": "Celestial Archon",
+"qty": 1,
+"category": "synergy",
+"direction": "core",
+"reason": "From your collection: bestowed on Karlov it gives +4/+4, flying and first strike, and stays as a body if he leaves.",
+"source": "analysis",
+"status": "open",
+"replaces": "Foreboding Statue // Forsaken Thresher",
+"repSrc": "auto",
+"swapWhy": "The combo piece is unnecessary in the commander-damage plan, while Archon adds evasion and power.",
+"swapWhyFor": "Exquisite Blood"
+},
+{
+"id": "demon",
+"kind": "add",
+"card": "Desecration Demon",
+"qty": 1,
+"category": "synergy",
+"direction": "core",
+"reason": "Big ramp is the worst matchup, and a 4-mana 6/6 flier closes games much faster than a slow 4-mana draw artifact. It is also a Demon, so **Unholy Annex** drains opponents for 2 each turn instead of costing you life. It is a spare you already own.",
+"source": "analysis",
+"status": "open",
+"replaces": "Well of Lost Dreams",
+"repSrc": "review",
+"swapWhy": "",
+"swapWhyFor": "Well of Lost Dreams"
+},
+{
+"id": "cleric",
+"kind": "add",
+"card": "Starscape Cleric",
+"qty": 1,
+"category": "synergy",
+"direction": "core",
+"reason": "Enduring Tenacity usually costs more than $5, so it is over budget. Starscape Cleric is a cheap 2-mana copy of the lifegain-to-drain trigger that stacks with Cliffhaven Vampire and your wardens, and it lowers the curve versus 6-mana Deathpact Angel.",
+"source": "analysis",
+"status": "open",
+"replaces": "Deathpact Angel",
+"repSrc": "claude",
+"swapWhy": "",
+"swapWhyFor": "Deathpact Angel"
+},
+{
+"id": "bastion",
+"kind": "add",
+"card": "Bastion of Remembrance",
+"qty": 1,
+"category": "synergy",
+"direction": "core",
+"reason": "Leyline Axe gives Karlov double strike and trample, the closing power the player specifically asked for, so keep it. Removal is already up two from this plan, so cut the fragile Grasp of Fate for Bastion of Remembrance, which drains with Blood Artist when wipes hit.",
+"source": "analysis",
+"status": "open",
+"replaces": "Grasp of Fate",
+"repSrc": "claude",
+"swapWhy": "Leyline Axe gives Karlov double strike and trample, the closing power the player specifically asked for, so keep it. Removal is already up two from this plan, so cut the fragile Grasp of Fate for Bastion of Remembrance, which drains with Blood Artist when wipes hit.",
+"swapWhyFor": "Grasp of Fate"
+},
+{
+"id": "gary",
+"kind": "add",
+"card": "Marauding Blight-Priest",
+"qty": 1,
+"category": "synergy",
+"direction": "core",
+"reason": "Gray Merchant is a strong owned drain finisher alongside Sanguine Bond. Hog-Monkey, though, is the weakest creature here, so cut Speaker of the Heavens instead. Blight-Priest turns every warden trigger into a drain on each opponent.",
+"source": "analysis",
+"status": "open",
+"replaces": null,
+"repSrc": "auto",
+"swapWhy": "",
+"swapWhyFor": null
+}
+],
+"bracket": 3,
+"path": "core",
+"updatedAt": 1796050585951,
+"chat": [],
+"history": [],
+"games": []
+}
+}

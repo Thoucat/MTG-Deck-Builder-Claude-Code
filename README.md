@@ -13,7 +13,7 @@ and lets Claude analyze, review and chat about it. Each signed-in person's decks
   file per group of commanders, plus `edh/index.json` (`tools/edh_top.py`).
 - `edh/top.json`: each snapshot commander's 120 most-played cards, for ranking commanders against a collection (`tools/edh_toplist.py`).
 - `news.json`: cards first printed in the last 90 days (`tools/news.py`).
-- `imgs/`: bundled card images for decks' and recommended cards (`tools/images_new.py`).
+- `img/`: bundled card images in 400 packs (`pNNN.webp`, each the WebP files of about 15 cards end to end), located by `img/index.json` (`tools/imgpack.py` packs and unpacks them; `tools/images_new.py` adds new cards).
 
 ## Refreshing the data
 `tools/refresh.sh` does everything: downloads Scryfall's Oracle Cards file, rebuilds the card data, fetches

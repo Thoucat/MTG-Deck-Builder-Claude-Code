@@ -28,7 +28,7 @@ Then audit the diff yourself, line by line:
 - **Suggestions:** dump the plan for the fixture decks before and after (`planRows`), and check no swap got worse
   or contradicts another.
 - **Safety:** no new hosts, no `eval`, values from data or Claude are escaped (`esc()`), no secrets.
-- **Size:** the published files stay under 250 MB in total (`du -ch index.html *.json edh imgs`).
+- **Size:** the published files stay under 250 MB in total (`du -ch index.html *.json edh img`). An artifact version holds at most **512 files**, so card images are 400 packs (`img/pNNN.webp`, about 15 cards each, grouped by color identity then popularity; `tools/imgpack.py`). Keep the file count under 512 (`find . -path ./.git -prune -o -path ./build -prune -o -type f -print | wc -l`, minus tests/tools/docs that are not published). A publish takes at most 256 files per call, so packs go up in two batches, with `img/index.json`, before the `index.html` that uses them.
 
 If anything fails and can't be fixed in the session, stop: don't merge or publish, and report why.
 
