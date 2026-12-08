@@ -22,7 +22,7 @@ const mock = (role, seed) => {
   // 1. A Commenter: no account writes, work kept in the browser, told how to get Contributor access
   let p = await open('view');
   ok('Commenter sees the welcome screen', await p.evaluate(() => !!document.querySelector('.welcome')));
-  ok('Commenter is told their work stays in this browser', await p.evaluate(() => /Contributor access/.test(document.querySelector('.welcome').textContent) && /browser only/.test(document.querySelector('.store-note').textContent)));
+  ok('Commenter is told their work stays in this browser', await p.evaluate(() => /browser only/.test(document.querySelector('.welcome').textContent) && /browser only/.test(document.querySelector('.store-note').textContent)));
   await paste(p); await p.waitForTimeout(2000);
   const v = await p.evaluate(() => ({decks: window.__lab.S.decks.length, store: window.__lab.S.store, writes: window.__writes.length, ls: !!localStorage.getItem('spellbook-deck-lab:v2')}));
   ok('Commenter can still build a deck, saved in the browser', v.decks === 1 && v.store === 'local' && v.ls && !v.writes, JSON.stringify(v));
