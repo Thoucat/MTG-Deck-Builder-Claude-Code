@@ -13,6 +13,7 @@ The weekly update takes the first item under **Next** (see `MAINTENANCE.md`). Re
 - Guide: short animated tour for first-time users.
 
 ## Done
+- 2026-12-07: Declined list to bring skipped cards back; v54 fixes (deleted decks during Re-analyze, review keeps as locks, combo halves, other decks' commanders).
 - 2026-12-07: Built to win: no power/bracket/budget limits; plan split into From your collection (whole collection checked) and Worth buying, with win-rate, power, rank and job impact; per-swap playtests steer the plan; plan and playtest settle instead of chasing each other; Consider a card; Card of the day per-deck fit.
 - 2026-12-07: One clear plan (six swaps, one reason each, all sources in one ranking), re-plan on collection changes, UI pass.
 - 2026-12-04: Playtest casts the partner (second commander) too.

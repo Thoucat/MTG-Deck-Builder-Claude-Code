@@ -500,6 +500,7 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .editbox[open] summary::before{content:'▾ '}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .lchip .iconbtn{background:none;border:0;padding:0 4px;color:var(--muted)}
+.optimized{margin:0;padding:12px 14px;border-radius:var(--r);background:var(--good-soft);color:var(--fg)}.declined>summary{list-style:none}.declined>summary::-webkit-details-marker{display:none}.declined[open]{flex-basis:100%}.declined[open] .declbox{margin-top:8px;max-height:50vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
 .lchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;background:var(--bg);font-size:13px}
 .deck-card{position:relative;isolation:isolate;overflow:hidden}
 .deck-card .hero-bg{position:absolute;inset:-30px;z-index:-1;background-size:cover;background-position:center 25%;filter:blur(30px) saturate(1.2);opacity:0;transition:opacity .4s}
@@ -881,7 +882,13 @@ function fixDeck(d){
   if (d.history) d.history = d.history.filter(e=>!((e.hasRec||e.hasTarget) && !e.cards && !e.sugg && !('likes' in e) && !('maybeRep' in e) && !('review' in e) && !e.hasPath && !e.hasProf && !e.games));   // undo steps for settings that no longer exist
   d.chat=d.chat||[]; if(d.bracket==null) d.bracket=3; if(d.budget==null) d.budget=2; if(d.strategy==null) d.strategy='';
   if (d.simReport && !simReportOk(d.simReport)) d.simReport = null;
-  if (d.review){ for (const x of d.suggestions) if (x.source==='review'){ x.source='analysis'; delete x.pickOf; } d.review = null; }   // the Hall of Fame review is retired: Re-analyze and the plan cover it   // saved by an older version (fewer opponent types): the playtest runs again
+  if (d.review){ for (const x of d.suggestions) if (x.source==='review'){ x.source='analysis'; delete x.pickOf; }
+    // the cards the review protected become ordinary locks you can see and remove in Settings
+    const keeps = Array.isArray(d.review.keepCards) ? d.review.keepCards : [];
+    if (keeps.length){ d.likes = d.likes || {keep:[], avoid:[]}; d.likes.keep = d.likes.keep || []; d.likes.avoid = d.likes.avoid || [];
+      for (const n of keeps) if ([...d.cards.main, ...d.cards.maybe].some(c=>norm(c.name)===norm(n)) && !d.likes.keep.some(x=>norm(x.name)===norm(n))) d.likes.keep.push({name:n, why:'kept by your earlier deck review', at:Date.now()}); }
+    for (const x of d.suggestions) if (x.dropNote==='The Hall of Fame review keeps this card') x.dropNote = 'Locked: kept by your earlier deck review';
+    d.review = null; }   // the Hall of Fame review is retired: Re-analyze and the plan cover it   // saved by an older version (fewer opponent types): the playtest runs again
   return d;
 }
 
@@ -896,6 +903,7 @@ function persist(id, dataFn){
   if (S.store==='local'){ saveLocal(); return; }
   if (S.store!=='db') return;
   const q = writeQ[id] || (writeQ[id]={timer:null,busy:false,dirty:false,fn:null});
+  if (DELETED.has(id)) dataFn = ()=>null;   // a deck deleted while Re-analyze or a playtest was still running stays deleted
   q.fn = dataFn; clearTimeout(q.timer); q.timer = setTimeout(()=>flush(id), 600);
 }
 async function flush(id){
@@ -954,7 +962,8 @@ async function restoreBackup(){
 }
 function saveColl(){ persist('collection', serialColl); }
 function savePrefs(){ persist('prefs', ()=>({...S.prefs})); }
-function removeDeckDoc(d){ persist('deck_'+d.id, ()=>null); }
+const DELETED = new Set();
+function removeDeckDoc(d){ DELETED.add('deck_'+d.id); clearTimeout(AUTO_T[d.id]); persist('deck_'+d.id, ()=>null); }
 
 function ingest(coll, prefs, decks){
   if (coll && Array.isArray(coll.baseline)) S.baseline = new Map(coll.baseline.map(([k,q])=>[norm(k),q]));
@@ -1372,7 +1381,7 @@ function candidates(d){
   const out = new Map();
   const consider = (name, src) => { const i=card(name); if(!i) return; const k=norm(i.name); if (inDeck.has(k) || /Basic/.test(i.type) || i.flags.includes('B')) return; if ([...i.ci].some(ch=>!ci.has(ch))) return; const e=out.get(k)||{c:i,binder:0,decks:[]}; if (src==='binder') e.binder=spareOf(name); else if(!e.decks.includes(src)) e.decks.push(src); out.set(k,e); };
   for (const c of S.collection.values()) if (spareOf(c.name)>0) consider(c.name,'binder');
-  if (S.prefs.decksOwned) for (const o of S.decks) if (o!==d) for (const c of [...o.cards.cmd,...o.cards.main]){ const mc=moveCost(o,c.name); if (mc.level==='hurts' && !spareOf(c.name)) continue; consider(c.name, o.name); }
+  if (S.prefs.decksOwned) for (const o of S.decks) if (o!==d) for (const c of o.cards.main){ const mc=moveCost(o,c.name); if (mc.level==='hurts' && !spareOf(c.name)) continue; consider(c.name, o.name); }
   const list=[...out.values()];
   for (const e of list) if (!e.binder && e.decks.length){ const src=S.decks.find(x=>x.name===e.decks[0]); e.move = src ? moveCost(src, e.c.name) : null; }
   return list;
@@ -1464,13 +1473,22 @@ async function fullAnalyze(d, opt={}){
   S.busy[d.id] = {start:Date.now(), frac:0, auto:!!opt.auto}; if (!opt.quiet) render();
   const out = await analyze(d, true);
   if (!out || !S.decks.includes(d)){ if (S.busy[d.id] && !S.busy[d.id].err) delete S.busy[d.id]; render(); return null; }
+  const gone = () => { if (S.decks.includes(d)) return false; delete S.busy[d.id]; render(); return true; };   // deleted while it ran
+  if (gone()) return null;
   await simStage(d, 'play2', 'Playtesting the new plan…');
+  if (gone()) return null;
   let log = null;
   setProg(d, 'check', 0, 'Claude is checking every swap in the plan…');
   try{ log = await primeCheck(d, x=>setProg(d, 'check', x)); }catch(e){}
+  if (gone()) return null;
   await simStage(d, 'play3', 'Final playtest of the checked plan…');
+  if (gone()) return null;
+  // the playtest settles the plan's order and may queue one more short run: finish it before saying it's done
+  d.autoAt = Date.now(); saveDeck(d);
+  for (const t0 = Date.now(); Date.now() - t0 < 90000 && S.decks.includes(d) && (S.simRunning[d.id] || S.simTimer[d.id]); ){ setProg(d, 'play3', 0.9, 'Finishing the playtest…'); await new Promise(r=>setTimeout(r, 400)); }
+  if (gone()) return null;
   const took = Date.now() - S.busy[d.id].start; S.prefs.anaMs = Math.round((S.prefs.anaMs||took)*0.5 + took*0.5); savePrefs();
-  delete S.busy[d.id]; d.autoAt = Date.now(); saveDeck(d);
+  delete S.busy[d.id];
   if (!opt.quiet){ render(); toast(opt.auto ? `${d.name} was re-analyzed after your changes` : `Analysis updated${out.dropped?`: ${out.dropped} illegal suggestion${out.dropped===1?'':'s'} removed`:''}${log?` · plan check: ${log.kept} kept, ${log.upgraded} upgraded, ${log.dropped} dropped, ${log.added} added`:''}`); }
   return {out, log};
 }
@@ -1479,10 +1497,24 @@ const reviewKeeps = d => (d.review && Array.isArray(d.review.keepCards)) ? d.rev
 const keepSet = d => new Set([...((d.likes&&d.likes.keep)||[]).map(x=>norm(x.name)), ...reviewKeeps(d).map(norm)]);
 const avoidSet = d => new Set(((d.likes&&d.likes.avoid)||[]).map(x=>norm(x.name)));
 function remember(d, list, name, why){ d.likes = d.likes || {keep:[], avoid:[]}; const arr = d.likes[list]; if (!arr.some(x=>norm(x.name)===norm(name))) arr.push({name, why:why||'', at:Date.now()}); }
+// cards you declined or pushed back on, so they can be put back into consideration
+function declinedCards(d){
+  const inDeck = n => [...d.cards.cmd, ...d.cards.main].some(c=>norm(c.name)===norm(n)); const m = new Map();
+  for (const x of d.suggestions) if (x.kind==='add' && x.status==='dismissed' && !inDeck(x.card) && !m.has(norm(x.card))) m.set(norm(x.card), {name:x.card, why:x.dropNote||x.reason||''});
+  for (const x of ((d.likes&&d.likes.avoid)||[])) if (!inDeck(x.name)) m.set(norm(x.name), {name:x.name, why:x.why ? 'You pushed back: '+x.why : 'You asked not to see it'});
+  return [...m.values()];
+}
+function reviveCards(d, names){
+  const want = new Set(names.map(norm)); let n = 0;
+  if (d.likes && d.likes.avoid) d.likes.avoid = d.likes.avoid.filter(x=>!want.has(norm(x.name)));
+  d.suggestions = d.suggestions.filter(x=>!(x.kind==='add' && x.status==='dismissed' && x.source==='fit' && want.has(norm(x.card))));   // "not for me" markers
+  for (const x of d.suggestions) if (x.kind==='add' && x.status==='dismissed' && want.has(norm(x.card))){ x.status='open'; delete x.dropNote; n++; }
+  dedupeSuggestions(d); ensurePairs(d); PLAN_CACHE.clear(); GF_CACHE.clear(); PCTX.clear(); return want.size;
+}
 function applyPrefs(d){
   const keep = keepSet(d), avoid = avoidSet(d); let changed=false;
   for (const x of d.suggestions){ if (x.status!=='open') continue;
-    if ((x.kind==='add' && avoid.has(norm(x.card))) || (x.kind==='cut' && keep.has(norm(x.card)))){ x.status='dismissed'; x.dropNote = x.dropNote || (x.kind==='cut' && reviewKeeps(d).some(n=>norm(n)===norm(x.card)) ? 'The Hall of Fame review keeps this card' : 'You asked not to see this'); changed=true; }
+    if ((x.kind==='add' && avoid.has(norm(x.card))) || (x.kind==='cut' && keep.has(norm(x.card)))){ x.status='dismissed'; x.dropNote = x.dropNote || (x.kind==='cut' ? 'Locked: you keep this card' : 'You asked not to see this'); changed=true; }
     else if (x.kind==='add' && x.replaces && keep.has(norm(x.replaces))){ x.replaces=null; x.repSrc=null; changed=true; } }
   return changed;
 }
@@ -1693,6 +1725,11 @@ function cardWorth(ctx, i, mode, roles){
 }
 const PLAN_MAX = 8, BUY_MAX = 6;   // swaps shown from your collection / to buy; the rest wait as next in line
 const isOwnCard = n => isBasic(n) || ownedQ(n) > 0;
+// a card you own only inside other decks, where it's the commander or one of the creature types that deck is built around: the planner doesn't take it from there
+function lockedElsewhere(d, name){
+  if (isBasic(name) || spareOf(name) > 0) return false; const k = norm(name); const i = card(name); const sub = i ? (i.main.split('\u2014')[1]||'').trim().split(/\s+/) : [];
+  const homes = S.decks.filter(o=>o!==d && [...o.cards.cmd, ...o.cards.main].some(c=>norm(c.name)===k)); if (!homes.length) return false;
+  return homes.every(o=>o.cards.cmd.some(c=>norm(c.name)===k) || (o.cards.cmd.length && sub.some(w=>tribeOf(o).has(w)))); }
 const IN_PLAN = r => r.conf==='strong' || r.conf==='good';
 // cards added to the collection in the last import (or the last 14 days)
 let TOP_ST = null; function topStaples(){ if (!TOP_ST){ const seen = new Set(); TOP_ST = []; for (const c of CARDS.values()) if (c.rank && c.rank <= 1200 && !seen.has(c.name)){ seen.add(c.name); TOP_ST.push(c); } } return TOP_ST; }
@@ -1705,6 +1742,7 @@ function cutBlock(ctx, add, cut, state){
   if (ctx.keep.has(k)) return 'it’s locked';
   if (state.used.has(k)) return 'another swap already cuts it';
   if (state.keep && state.keep.has(k)) return 'another swap in the plan builds a combo with it';
+  { const cb = ctx.comboAdds && ctx.comboAdds.get(norm(add.name)); if (cb && cb.cards.some(n=>norm(n)===k)) return `${add.name} needs it for its combo`; }
   if (ctx.comboPieces.has(k)) return 'it’s part of a combo in the deck';
   const addLand = add.ptype==='land', cutLand = cut.ptype==='land';
   if (!addLand && cutLand && state.lands <= ctx.ms.rec) return `you’d drop to ${state.lands-1} lands (about ${ctx.ms.rec} recommended)`;
@@ -2097,7 +2135,7 @@ function queueRetarget(d){
 }
 
 /* ---------- undo: every change to a deck can be taken back, newest first; the history is saved with the deck ---------- */
-const UNDO_ACTS = new Set(['lock','cons-swap','cons-plan','cons-add','trim-cut','trim-maybe','trim-all','gf-swap','gf-dismiss','gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','land-plan','land-plan-all','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext']);
+const UNDO_ACTS = new Set(['revive','revive-all','lock','cons-swap','cons-plan','cons-add','trim-cut','trim-maybe','trim-all','gf-swap','gf-dismiss','gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','land-plan','land-plan-all','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext']);
 function undoSnap(d){ return {cards:JSON.stringify(d.cards), sugg:new Map(d.suggestions.map(x=>[x.id, JSON.stringify(x)])), ids:d.suggestions.map(x=>x.id), likes:JSON.stringify(d.likes||null), maybeRep:JSON.stringify(d.maybeRep||{}), review:JSON.stringify(d.review||null), path:d.path||null, curveProfile:d.curveProfile||null, recFrom:d.recFrom||null, games:JSON.stringify(d.games||[]), bracket:d.bracket, powerGoal:d.powerGoal||null, sig:d.analysis?d.analysis.sig:null}; }
 function undoRecord(d, b, label){
   const e = {at:Date.now(), label:String(label||'Last change').slice(0,160)}; let any=false;
@@ -2127,7 +2165,7 @@ function undoLast(d){
   if (e.cards) d.cards = e.cards;
   if (e.sugg){ const byId = new Map(d.suggestions.map(x=>[x.id,x])); for (const id of e.added||[]) byId.delete(id); for (const x of e.sugg) byId.set(x.id, x);
     const order = e.order||[]; const list = order.filter(id=>byId.has(id)).map(id=>byId.get(id)); for (const [id,x] of byId) if (!order.includes(id)) list.push(x); d.suggestions = list; }
-  if ('likes' in e) d.likes = e.likes; if ('maybeRep' in e) d.maybeRep = e.maybeRep; if ('review' in e) d.review = e.review;
+  if ('likes' in e) d.likes = e.likes; if ('maybeRep' in e) d.maybeRep = e.maybeRep; 
   if (e.hasPath) d.path = e.path; if (e.hasProf) d.curveProfile = e.curveProfile; if (e.hasTarget){ d.bracket = e.bracket; d.powerGoal = e.powerGoal; } if (e.hasRec){ d.recFrom = e.recFrom; d.ownedOnly = e.recFrom==='owned'; } if (e.games) d.games = e.games;
   if ('sig' in e && d.analysis) d.analysis.sig = e.sig;
   return e;
@@ -2459,12 +2497,15 @@ Reply with JSON only:
   d.prime = {at:Date.now(), ...log, notes:log.notes.slice(0,12)};
   saveDeck(d); return log;
 }
-async function analyzeAll(){
-  const list = S.decks.filter(d=>d.cards.cmd.length); S.bulkMsg=''; S.bulkErr=false; const done=[], fails=[];
+async function analyzeAll(only){
+  const list = (only || S.decks).filter(d=>d.cards.cmd.length); S.bulkMsg=''; S.bulkErr=false; const done=[], fails=[];
   S.bulk = {i:0, n:list.length, start:Date.now()};
   for (let i=0;i<list.length;i++){
     const d=list[i]; Object.assign(S.bulk, {i:i+1, name:d.name, d}); render();
-    const r = await fullAnalyze(d, {quiet:true});
+    let r;
+    if (S.busy[d.id] && !S.busy[d.id].err){ while (S.busy[d.id] && !S.busy[d.id].err) await new Promise(z=>setTimeout(z, 800)); r = S.busy[d.id] || !S.decks.includes(d) ? null : {out:{}, log:d.prime||null}; }
+    else r = await fullAnalyze(d, {quiet:true});
+    if (!S.decks.includes(d)) continue;
     if (!r){ fails.push(`${d.name}: ${(S.busy[d.id]&&S.busy[d.id].err)||'not finished'}`); if (S.sampleState==='denied') break; continue; }
     const log = r.log; let line = `${d.name}: power ${PGR(liveRatings(d).power)}`;
     if (log) line += `, plan check ${log.kept} kept, ${log.upgraded} upgraded, ${log.dropped} dropped, ${log.added} added`;
@@ -2472,7 +2513,7 @@ async function analyzeAll(){
     done.push(line);
   }
   S.bulk=null; S.bulkErr=!!fails.length;
-  S.bulkMsg = `${done.length ? 'Analyzed every deck and rebuilt its plan. '+done.join(' · ')+'.' : ''}${fails.length?' Not finished: '+fails.join(' '):''}`;
+  S.bulkMsg = `${done.length ? (only ? `Re-analyzed ${done.length} deck${done.length===1?'':'s'} and rebuilt ${done.length===1?'its plan':'their plans'}. ` : 'Analyzed every deck and rebuilt its plan. ')+done.join(' · ')+'.' : ''}${fails.length?' Not finished: '+fails.join(' '):''}`;
   render(); toast(done.length?`All ${done.length} deck${done.length===1?'':'s'} analyzed: their plans are updated`:'Analysis didn’t finish');
 }
 // one progress bar for the whole run: finished decks plus how far the current one is
@@ -2482,17 +2523,6 @@ function bulkBar(){ const B = S.bulk; if (!B) return ''; const cur = B.d && S.bu
   return `<div class="progbox"><div class="row" style="gap:8px"><span class="spin"></span><span id="bulk-text" style="flex:1">${esc(B.name||'')} (${B.i} of ${B.n}): ${esc(cur&&cur.text||'starting…')}</span><span class="muted small" id="bulk-eta">${fmtLeft(bulkLeft())}</span></div><div class="pbar"><i id="bulk-bar" style="width:${(bulkFrac()*100).toFixed(1)}%"></i></div></div>`; }
 function updateBulk(){ const B=S.bulk; if (!B) return; const cur = B.d && S.busy[B.d.id]; const t=$('#bulk-text'), e=$('#bulk-eta'), b=$('#bulk-bar');
   if (t) t.textContent = `${B.name} (${B.i} of ${B.n}): ${cur&&cur.text||''}`; if (e) e.textContent = fmtLeft(bulkLeft()); if (b) b.style.width = (bulkFrac()*100).toFixed(1)+'%'; }
-async function bulkAnalyze(){
-  const list = S.decks.filter(d=>!d.analysis || deckStatus(d).stale || daysSince(d.analysis.at)>30);
-  S.bulkMsg=''; S.bulkErr=false; let ok=0; const fails=[];
-  for (let i=0;i<list.length;i++){
-    const d=list[i]; S.bulk={i:i+1, n:list.length, name:d.name, d, start:Date.now()}; render();
-    const r = await fullAnalyze(d, {quiet:true});
-    if (!r){ fails.push(`${d.name}: ${S.busy[d.id].err}`); if (S.sampleState==='denied') break; } else ok++;
-  }
-  S.bulk=null; S.bulkErr=!!fails.length; S.bulkMsg = `Re-analyzed ${ok} deck${ok===1?'':'s'}.${fails.length?' Not finished: '+fails.join(' '):''}`;
-  S.view='health'; render();
-}
 
 /* card tracker: every card you own, where each copy is, and what the plans would do with it */
 function trackerData(){
@@ -3195,11 +3225,11 @@ function buildRows(d, adds, cuts){
       const w = cardWorth(ctx, c, 'add'); const o = ownInfo(c.name, d); const mv = !o.spare && o.decks && o.decks.length ? 0.5 : 0;   // a card you'd pull from another deck counts a little less
       have.add(norm(c.name)); return {s:s0, a:c, w, v:w.v + (f ? Math.min(1.2, f.sc/4) : 0) + bonus(s0, c) - mv, fit:true}; };
     let nb = 0; for (const f of greatFits(d).slice(0, 60)){ const k = norm(f.c.name); if (have.has(k) || f.planned) continue;
-      if (isOwnCard(f.c.name)){ scored.push(mk(f.c, f)); continue; } if (nb >= 14) continue; nb++; scored.push(mk(f.c, f)); }
+      if (isOwnCard(f.c.name)){ if (!lockedElsewhere(d, f.c.name)) scored.push(mk(f.c, f)); continue; } if (nb >= 14) continue; nb++; scored.push(mk(f.c, f)); }
     // every card you own that can go in this deck, not only the popular ones
     const avoid = avoidSet(d); const dis = new Set(d.suggestions.filter(x=>x.kind==='add' && x.status==='dismissed').map(x=>norm(x.card)));
     const cutOut = new Set(d.suggestions.filter(x=>x.status==='applied').flatMap(x=>x.kind==='cut'?[x.card]:x.swapped?[x.swapped]:[]).map(norm));
-    const pool = []; for (const [k0] of ownedMap()){ const c = card(k0); if (!c || !okFor(d, c)) continue; const k = norm(c.name); if (have.has(k) || avoid.has(k) || dis.has(k) || cutOut.has(k)) continue;
+    const pool = []; for (const [k0] of ownedMap()){ const c = card(k0); if (!c || !okFor(d, c)) continue; const k = norm(c.name); if (have.has(k) || avoid.has(k) || dis.has(k) || cutOut.has(k) || lockedElsewhere(d, c.name)) continue;
       pool.push({c, v:cardWorth(ctx, c, 'add').v}); have.add(k); }
     pool.sort((x,y)=>y.v-x.v); for (const x of pool.slice(0, 30)) scored.push(mk(x.c, gfi.get(norm(x.c.name))));
     // the strongest cards to buy at any price: this commander's most-played cards and Commander's top staples
@@ -3277,6 +3307,17 @@ function buildRows(d, adds, cuts){
       greedy(list.filter(x=>!callIds.has(x.s.id))); greedy(list.filter(x=>callIds.has(x.s.id))); } };
   run(scored.filter(x=>x.own)); const nOwn = rows.length; run(scored.filter(x=>!x.own));
   rows.forEach((r, i)=>{ r.own = i < nOwn; });
+  // last check over the whole plan: a card added for its combo never stays next to a swap that cuts the other piece
+  { const cutBy = new Map(rows.filter(r=>r.rp).map(r=>[norm(r.rp.name), r]));
+    for (const r of rows){ if (!r.rp) continue; const cb = ctx.comboAdds.get(norm(r.s.card)); if (!cb) continue;
+      const lost = cb.cards.filter(n=>norm(n)!==norm(r.s.card) && cutBy.has(norm(n))); if (!lost.length) continue;
+      cutBy.delete(norm(r.rp.name)); r.rp = null; r.conf = 'call'; r.gain = 0; r.cutWhy = ''; r.note = `Its combo needs ${lost.join(' and ')}, which another swap in the plan cuts.`; } }
+  // a swap from your collection stays in the plan only when the playtest backs it up: no forced swaps once the deck is the best your cards make it
+  if (S.prefs.provenOwn!==false) for (const r of rows){
+    if (!r.own || !r.rp || r.conf==='call' || r.s.addOnly || ['mana','curve','color','colorfix','user'].includes(r.s.source)) continue;
+    const t = swapTest(d, r.s.id); if (!t || t.cut!==r.rp.name){ r.unproven = true; continue; }
+    const sc = swapScore(t); if (sc >= 1 || r.just) continue;   // the single-swap playtest is noisy (about ±1.5 points): ask for a clear gain
+    r.conf = 'call'; r.notProven = true; r.note = `Playtested on its own, this swap came out ${sc>=0?'+':''}${sc.toFixed(1)} win points, which isn’t a real upgrade, so it’s left out of the plan.`; }
   const rank = {strong:0, good:1, call:2};
   rows.sort((a,b)=>(b.own-a.own) || rank[a.conf]-rank[b.conf] || b.gain-a.gain);
   // short lists: the best few changes in each section; the rest wait as next in line and move up as you make swaps
@@ -3330,7 +3371,7 @@ function swapRow2(d, r){
   const imp = swapImpact(d, r);
   return `<div class="swap2 conf-${conf}">
     <div class="s-side s-in">${thumb(s.card)}<div class="s-txt"><div class="s-nm"><span class="s-sign">+</span>${cl(s.card)}${i&&i.flags.includes('G')?' <span class="chip warn" title="Counts toward the Game Changer limit for your bracket">Game Changer</span>':''}</div>
-      <div class="s-badges"><span class="conf c-${conf}" title="${esc(CONF[conf][1])}">${CONF[conf][0]}</span>${ownChip(d, s, i)}${r.fresh?'<span class="chip new" title="You added it to your collection recently">New card</span>':''}</div>
+      <div class="s-badges"><span class="conf c-${conf}" title="${esc(CONF[conf][1])}">${CONF[conf][0]}</span>${r.unproven && r.conf!=='call' && S.prefs.provenOwn!==false?'<span class="chip" title="The playtest hasn’t tried this swap on its own yet. It leaves the plan if it doesn’t raise the win rate.">Being playtested</span>':''}${ownChip(d, s, i)}${r.fresh?'<span class="chip new" title="You added it to your collection recently">New card</span>':''}</div>
       <p class="s-why">${esc(r.addWhy||'')}</p></div></div>
     <div class="s-side s-out">${r.rp?thumb(r.rp.name):'<span class="sthumb empty" aria-hidden="true">＋</span>'}<div class="s-txt">${r.rp?`<div class="s-nm"><span class="s-sign out">−</span>${cl(r.rp.name)} ${lockBtn(d, r.rp.name)}</div><p class="s-why">${esc(r.cutWhy||'')}</p>`:`<div class="s-nm muted">Nothing to cut</div><p class="s-why">${r.s.addOnly?`It fills an open slot (the deck has ${deckStatus(d).total} cards).`:esc(r.note||'')}</p>`}</div></div>
     ${imp?`<p class="s-imp small">${imp}</p>`:''}${r.just?`<p class="s-just small">${esc(r.just)}</p>`:''}
@@ -3410,7 +3451,7 @@ const PLAN_CACHE = new Map();
 function planRows(d, filtered){
   if (PLAN_BUSY.has(d.id)) return {rows:[], loose:[]};   // asked while this deck's plan is being built (a card moving between decks)
   if (filtered) return planRowsRaw(d, true);
-  const key = [d.updatedAt, d.suggestions.length, d.suggestions.filter(x=>x.status==='open').length, pathOf(d), deckSig(d), S.decks.map(x=>x.updatedAt).join(','), !!TEXTS, EDH&&Object.keys(EDH.commanders).length, d.simReport&&d.simReport.at, S.collection.size, S.collectionAt, S.collDiff&&S.collDiff.at, S.planNonce||0, d.simReport&&d.simReport.swaps&&d.simReport.swaps.at, d.simReport&&(d.simReport.reject||[]).length].join('|');
+  const key = [d.updatedAt, d.suggestions.length, d.suggestions.filter(x=>x.status==='open').length, pathOf(d), deckSig(d), S.decks.map(x=>x.updatedAt).join(','), !!TEXTS, EDH&&Object.keys(EDH.commanders).length, d.simReport&&d.simReport.at, S.collection.size, S.collectionAt, S.collDiff&&S.collDiff.at, S.planNonce||0, d.simReport&&d.simReport.swaps&&d.simReport.swaps.at, d.simReport&&(d.simReport.reject||[]).length, S.prefs.provenOwn!==false].join('|');
   const hit = PLAN_CACHE.get(d.id); if (hit && hit.key===key) return hit.val;
   const val = planRowsRaw(d, false); PLAN_CACHE.set(d.id, {key, val}); return val;
 }
@@ -3511,11 +3552,13 @@ function impactCol(I, k, label, sub, base){
 }
 function planSection(d, kind, rows, more){
   const own = kind==='own'; const ready = rows.filter(r=>r.rp || r.s.addOnly); const shop = own ? 0 : shoppingItems(d.id).length;
-  const empty = own ? (S.collection.size ? 'None of the cards you own beats what’s in this deck right now. Add new cards to your collection and press Refresh.' : 'Import your collection (Collection page) to see which of your cards would make this deck stronger.') : 'Nothing to buy beats this deck plus your own cards right now.';
+  const tried = own ? planRows(d).rows.filter(r=>r.own && r.notProven).length : 0;
+  const optimized = own && !rows.length && !more.length && S.prefs.provenOwn!==false && S.collection.size;
+  const empty = own ? (S.collection.size ? `${optimized?'<b>Optimized with the cards you own.</b> ':''}None of the cards you own beats what’s in this deck right now${tried?`: the playtest tried ${tried} of your best candidates and none raised the win rate`:''}. Worth buying below shows what would push it further; add new cards to your collection and press Refresh.` : 'Import your collection (Collection page) to see which of your cards would make this deck stronger.') : 'Nothing to buy beats this deck plus your own cards right now.';
   return `<section class="plansec ${own?'ps-own':'ps-buy'}">
     <div class="row ps-head"><div style="flex:1;min-width:220px"><h3>${own?'From your collection':'Worth buying'}</h3><p class="muted small">${own?'Swaps using cards you own: spares first, then cards in your other decks (marked with where they come from).':'Cards you don’t own that raise this deck’s win rate the most after the swaps above, at any price.'}</p></div>
       <div class="row">${ready.length>1?`<button class="btn ${own?'primary':''}" data-act="swap-plan" data-v="${kind}">Make all ${ready.length}</button>`:''}${shop?`<button class="btn" data-act="shop-copy" data-v="${esc(d.id)}">Shopping list (${shop})</button>`:''}</div></div>
-    <div class="swaps">${rows.map(r=>swapRow2(d, r)).join('') || `<p class="muted small">${empty}</p>`}</div>
+    <div class="swaps">${rows.map(r=>swapRow2(d, r)).join('') || `<p class="${optimized?'optimized':'muted small'}">${empty}</p>`}</div>
     ${more.length?`<details class="nextin" ${S.moreOpen?'open':''}><summary class="small"><b>Next in line (${more.length})</b> <span class="muted">move up as you make the swaps above</span></summary><div class="swaps">${more.map(r=>swapRow2(d, r)).join('')}</div></details>`:''}
   </section>`;
 }
@@ -3555,7 +3598,7 @@ function tabSugg(d){
       <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:240px"><div class="eyebrow">The plan · built to win</div>
         <h2>${I.ownR.length||I.buyR.length ? `Make ${esc(d.name)} as strong as it can be` : 'No clear upgrades right now'}</h2>
         <p class="muted small" style="margin:2px 0 0">No power limit. Every swap is chosen to raise the win rate.${busy?' <span class="spin" style="width:10px;height:10px" title="Playtesting your changes"></span>':''}</p></div>
-        <div class="row"><button class="btn ghost" data-act="plan-refresh" title="Check your collection and the latest data again">↻ Refresh</button>${dirs.length?`<button class="btn ghost" data-act="pathpick" aria-expanded="${!!S.pathPicker}">Playstyle</button>`:''}${!d.analysis?`<button class="btn" data-act="analyze" ${claudeOff()?'disabled':''}>Ask Claude for ideas too</button>`:''}</div></div>
+        <div class="row"><button class="btn ghost" data-act="plan-refresh" title="Check your collection and the latest data again">↻ Refresh</button>${dirs.length?`<button class="btn ghost" data-act="pathpick" aria-expanded="${!!S.pathPicker}">Playstyle</button>`:''}${!d.analysis?`<button class="btn" data-act="analyze" ${claudeOff()?'disabled':''}>Ask Claude for ideas too</button>`:''}${(()=>{ const dc = declinedCards(d); return dc.length ? `<details class="declined"><summary class="btn ghost">Declined (${dc.length})</summary><div class="declbox"><p class="small muted" style="margin:0 0 6px">Cards you skipped or pushed back on. Bring one back and the planner considers it again.</p><div class="chips">${dc.map(x=>`<span class="lchip" title="${esc(x.why)}">${cl(x.name)}<button class="iconbtn" data-act="revive" data-n="${esc(x.name)}" aria-label="Bring ${esc(x.name)} back" title="Bring back">↺</button></span>`).join('')}</div><button class="btn sm" data-act="revive-all" style="margin-top:8px">Bring all ${dc.length} back</button></div></details>` : ''; })()}</div></div>
       ${benchStrip(d)}
       <div class="impact3">${impactCol(I,'now','Now')}${I.ownR.length?impactCol(I,'own',`With your cards (${I.ownR.length} swap${I.ownR.length===1?'':'s'})`):''}${I.buyR.length?impactCol(I,'all',`${I.ownR.length?'Plus':'With'} ${I.buyR.length} card${I.buyR.length===1?'':'s'} to buy`, '', I.ownR.length?'own':'now'):''}</div>
       ${fresh.size?`<p class="small planfresh">${freshIn?`<b>${freshIn} of your new card${freshIn===1?'':'s'}</b> made this plan (marked <span class="chip new">New card</span>).`:`Your ${fresh.size} new card${fresh.size===1?' was':'s were'} checked: none beats what’s in this deck right now.`}</p>`:''}
@@ -4777,6 +4820,7 @@ function tabSettings(d){
     <div class="field"><label for="st-name">Deck name</label><input id="st-name" value="${esc(d.name)}"></div>
     <div class="field"><label for="st-strategy">Notes for Claude: game plan, what bugs you, what you enjoy</label><textarea id="st-strategy" placeholder="e.g. Feels unfocused. Gets big but can’t close games. No recursion after wipes.">${esc(d.strategy)}</textarea></div>
     <p class="muted small" style="margin:0">No power or bracket limit: every plan aims for the highest win rate, using your own cards first and then the best cards to buy.</p>
+    <label class="small row" style="gap:8px"><input type="checkbox" id="proven-own" ${S.prefs.provenOwn===false?'':'checked'}> Only keep swaps from my collection that the playtest confirms raise the win rate (a deck stays as it is once it’s the best your cards make it)</label>
     <label class="small row" style="gap:8px"><input type="checkbox" id="auto-ana" ${S.prefs.autoAna===false?'':'checked'}> Re-analyze automatically once 3 or more cards have changed since the last analysis (all decks; runs after a minute and a half without edits, at most every 10 minutes)</label>
     <div class="field"><label>Locked cards and preferences</label>
       ${(d.likes && (d.likes.keep.length||d.likes.avoid.length)) || reviewKeeps(d).length ? `<div class="grid2"><div><div class="eyebrow">🔒 Locked: never cut</div><div class="chips">${((d.likes&&d.likes.keep)||[]).map((x,i)=>`<span class="lchip">${cl(x.name)}${x.why&&x.why!=='locked'?`<span class="muted small" title="${esc(x.why)}">· your note</span>`:''}<button class="iconbtn" data-act="unlike" data-v="keep:${i}" aria-label="Unlock ${esc(x.name)}">✕</button></span>`).join('')}${reviewKeeps(d).filter(n=>!((d.likes&&d.likes.keep)||[]).some(x=>norm(x.name)===norm(n))).map(n=>`<span class="lchip">${cl(n)}<span class="muted small">· Hall of Fame</span><button class="iconbtn" data-act="unkeep-rev" data-v="${esc(n)}" aria-label="Stop protecting ${esc(n)}">✕</button></span>`).join('')}</div>${!((d.likes&&d.likes.keep)||[]).length&&!reviewKeeps(d).length?'<span class="muted small">None</span>':''}</div><div><div class="eyebrow">Don’t suggest</div>${((d.likes&&d.likes.avoid)||[]).map((x,i)=>`<div class="row small" style="gap:6px">${cl(x.name)}<span class="muted">${esc(x.why)}</span><button class="iconbtn" data-act="unlike" data-v="avoid:${i}" aria-label="Forget">✕</button></div>`).join('')||'<span class="muted small">None</span>'}</div></div>` : '<span class="muted small">None yet. Use “Push back” on a swap you disagree with, and the app remembers it here.</span>'}</div>
@@ -4881,7 +4925,7 @@ document.addEventListener('click', e => {
     case 'bak-restore': if (b.dataset.v==='yes') restoreBackup(); else { S.restoreAsk = true; render(); } break;
     case 'hview': S.view=b.dataset.v; render(); window.scrollTo(0,0); break;
     case 'hanalyze': { const dd=S.decks.find(x=>x.id===b.dataset.v); if (dd){ S.view='deck:'+dd.id; S.tab='status'; fullAnalyze(dd); } break; }
-    case 'bulk-analyze': if (!S.bulk) bulkAnalyze(); break;
+    case 'bulk-analyze': if (!S.bulk) analyzeAll(S.decks.filter(d=>!d.analysis || deckStatus(d).stale || daysSince(d.analysis.at)>30)); break;
     case 'analyze-all': if (!S.bulk){ if (S.view.startsWith('deck:')) S.view='health'; analyzeAll(); } break;
     case 'sim': S.simEx[d.id]=0; runSim(d); break;
     case 'sim-ex': S.simEx[d.id]=(S.simEx[d.id]||0)+1; render(); break;
@@ -4926,6 +4970,8 @@ document.addEventListener('click', e => {
     case 'tag-all': { const names = [...S.decks.flatMap(x=>[...x.cards.cmd,...x.cards.main,...x.cards.maybe].map(c=>c.name)), ...[...S.collection.values()].filter(c=>spareOf(c.name)>0).map(c=>c.name)]; runTagging(names, 'all'); break; }
     case 'plan-refresh': { S.planNonce = (S.planNonce||0)+1; PLAN_CACHE.clear(); GF_CACHE.clear(); PCTX.clear(); render();
       const made = planHits([...newCards()]).filter(x=>x.deck===d.name); toast('Plan refreshed', false, made.length ? `New cards in it: ${made.map(x=>x.card).join(', ')}` : 'It checked your whole collection, the latest data and the playtest.'); break; }
+    case 'revive': { const n=b.dataset.n; reviveCards(d, [n]); saveDeck(d); render(); toast(`${n} is back in consideration for the plan`); break; }
+    case 'revive-all': { const dc=declinedCards(d); reviveCards(d, dc.map(x=>x.name)); saveDeck(d); render(); toast(`${dc.length} declined card${dc.length===1?' is':'s are'} back in consideration`); break; }
     case 'plansort': S.planSort = S.planSort==='playtest' ? 'plan' : 'playtest'; render(); break;
     case 'pathpick': S.pathPicker=!S.pathPicker; render(); break;
     case 'setpath': d.path=b.dataset.v; S.pathPicker=false; saveDeck(d); render(); toast(b.dataset.v==='none'?'Showing core fixes only':`Path changed to ${(d.analysis?.directions||[]).find(x=>x.id===b.dataset.v)?.name||''}`); break;
@@ -5064,6 +5110,7 @@ function importColl(text, replace){
   toast(`${replace?'Imported':'Added'} ${sum([...m.values()].map(c=>c.q))} cards (${m.size} unique)`, false, made.length ? `${made.length} made a deck plan: ${made.slice(0,4).map(x=>`${x.card} (${x.deck})`).join(', ')}${made.length>4?'…':''}` : 'Your deck plans were refreshed with them.');
 }
 document.addEventListener('change', e => {
+  if (e.target.id==='proven-own'){ S.prefs.provenOwn = e.target.checked; savePrefs(); PLAN_CACHE.clear(); render(); toast(e.target.checked?'Swaps from your collection now need the playtest to back them up':'Swaps from your collection are shown on the planner’s rating alone'); return; }
   if (e.target.id==='auto-ana'){ S.prefs.autoAna = e.target.checked; savePrefs(); toast(e.target.checked?'Decks re-analyze on their own after bigger changes':'Auto re-analyze is off: use Re-analyze when you want a fresh read'); for (const d of S.decks) if (e.target.checked) scheduleAuto(d); else clearTimeout(AUTO_T[d.id]); return; }
   const t=e.target, d=curDeck();
   if (t.id==='coll-file' && t.files && t.files[0]){ const r=new FileReader(); r.onload=()=>importColl(String(r.result), !S.collection.size); r.readAsText(t.files[0]); t.value=''; return; }
