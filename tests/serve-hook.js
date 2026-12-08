@@ -4,7 +4,7 @@
 const fs = require('fs'), path = require('path');
 const pw = require('playwright');
 const ROOT = process.env.ROOT || path.resolve(__dirname, '..');
-const TYPES = {'.html':'text/html; charset=utf-8', '.json':'application/json', '.js':'text/javascript'};
+const TYPES = {'.html':'text/html; charset=utf-8', '.json':'application/json', '.js':'text/javascript', '.webp':'image/webp'};
 async function route(target){ await target.route('http://localhost:8765/**', r=>{ const f = path.join(ROOT, decodeURIComponent(new URL(r.request().url()).pathname));
   if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.fulfill({status:404, body:''});
   r.fulfill({status:200, body:fs.readFileSync(f), contentType:TYPES[path.extname(f)]||'application/octet-stream'}); }); }

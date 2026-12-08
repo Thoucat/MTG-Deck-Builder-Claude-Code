@@ -1,6 +1,16 @@
 [
  {
   "date": "2026-12-08",
+  "title": "Faster on phones, truer swap reasons",
+  "items": [
+   "Card images are now one small file per card and load as they scroll into view, so opening a decklist downloads about 2 MB instead of about 185 MB. Small spots show the card's art, and a card with no image shows its name and cost.",
+   "Swap reasons stay about the swap you see: no leftovers from an earlier cut, no cards that aren't in the deck, no reasons that argue with themselves or with another swap, and no budget talk. A card Claude skipped only for its price competes again.",
+   "Counterspells and discard count as a job in blue decks (and a small one in black), fast mana like Sol Ring or Mox Diamond isn't cut as surplus ramp, and Smothering Tithe no longer counts as card draw.",
+   "The power grade stays within one grade of the playtest win rate, the Plan tab says when the plan scores below your current list, and on phones Home shows your decks first."
+  ]
+ },
+ {
+  "date": "2026-12-08",
   "title": "Share Spellbook with friends",
   "items": [
    "Everyone who opens Spellbook gets their own private decks and collection, starting empty. Share it as a Contributor so their work saves to their own account.",

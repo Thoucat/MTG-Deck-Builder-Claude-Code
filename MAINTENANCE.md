@@ -28,7 +28,7 @@ Then audit the diff yourself, line by line:
 - **Suggestions:** dump the plan for the fixture decks before and after (`planRows`), and check no swap got worse
   or contradicts another.
 - **Safety:** no new hosts, no `eval`, values from data or Claude are escaped (`esc()`), no secrets.
-- **Size:** the published files stay under 250 MB in total (`du -ch index.html *.json edh imgs`).
+- **Size:** the published files stay under 250 MB in total (`du -ch index.html *.json edh img`). `img/` holds about 6,100 files: a publish takes at most 256 files per call, so new images go up in batches, before the `index.html` that uses them.
 
 If anything fails and can't be fixed in the session, stop: don't merge or publish, and report why.
 
