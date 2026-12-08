@@ -11,6 +11,16 @@
  },
  {
   "date": "2026-12-08",
+  "title": "Playtest: more opponents, more varied games",
+  "items": [
+   "The playtest now plays 15 kinds of opponents, adding Tribal, Reanimator, Artifacts, Enchantress and Landfall decks.",
+   "No two games are alike: you sit in a random seat (only the first player skips the first draw), mulligans follow the London rule, and opponents stumble on mana, draw their best cards or run more or less removal from game to game.",
+   "Log 5 real games with the opponents you faced and the playtest leans toward the decks your table actually plays.",
+   "Plan suggestions react to the new matchups, and the report says whether the deck wins more going first or from a later seat."
+  ]
+ },
+ {
+  "date": "2026-12-08",
   "title": "Share Spellbook with friends",
   "items": [
    "Everyone who opens Spellbook gets their own private decks and collection, starting empty. Share it as a Contributor so their work saves to their own account.",
