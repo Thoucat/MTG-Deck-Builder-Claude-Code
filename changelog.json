@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-12-08",
+  "title": "Share Spellbook with friends",
+  "items": [
+   "Everyone who opens Spellbook gets their own private decks and collection, starting empty. Share it as a Contributor so their work saves to their own account.",
+   "If you share it as a Viewer or Commenter, they can still use it: their decks are kept in their browser, and the app tells them to ask you for Contributor access.",
+   "A backup copy of your decks and collection is now saved each week. Health check shows when it was made and can put it back."
+  ]
+ },
+ {
   "date": "2026-12-07",
   "title": "Bring back declined cards, safer Re-analyze, smarter plans",
   "items": [
