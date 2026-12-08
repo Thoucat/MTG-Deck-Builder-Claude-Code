@@ -1,6 +1,13 @@
 [
  {
   "date": "2026-12-08",
+  "title": "New decks are analyzed on their own",
+  "items": [
+   "When you import or build a deck, Claude runs the full analysis (the same as Re-analyze, playtest included) by itself as soon as the deck has 100 cards that are all recognized. It runs once; after that, Re-analyze and the usual automatic re-analysis after bigger changes take over. Turning off automatic analysis in a deck's Settings tab turns this off too."
+  ]
+ },
+ {
+  "date": "2026-12-08",
   "title": "Faster on phones, truer swap reasons",
   "items": [
    "Card images now come in small packs of about 15 cards, grouped by color and popularity, and load as they scroll into view, so opening a decklist downloads about 15 MB the first time instead of about 185 MB. Small spots show the card's art, and a card with no image shows its name and cost.",
