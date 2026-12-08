@@ -2,8 +2,8 @@
 
 Which cards: every commander in the EDHREC snapshot, every card played in at least MIN_INC% (40%) of a
 snapshot commander's decks, every combo piece, and the most-played cards overall.
-Images are resized to 300px wide WebP and stored one file per face as img/<slug>.webp (back face <slug>.2.webp),
-with img/index.json listing every card that has one ({"cards": [...], "back": [...]}).
+Images are resized to 300px wide WebP. The published images are packs (img/pNNN.webp, see tools/imgpack.py):
+this unpacks them to build/img/ (one file per face), adds the new ones there, and packs img/ again.
 
 Usage (from the repository root): python3 tools/images_new.py <scryfall oracle-cards .jsonl.gz or .json> [max_new=1500]
 """
@@ -12,11 +12,14 @@ from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 
 SRC = sys.argv[1]; MAX_NEW = int(sys.argv[2]) if len(sys.argv) > 2 else 1500
-MIN_INC = 40; TOP_RANK = 1500; OUT = 'img/'; W = 300   # 300px wide is what the card popup shows
+MIN_INC = 40; TOP_RANK = 1500; OUT = 'build/img/'; W = 300   # 300px wide is what the card popup shows
 norm = lambda n: re.split(r'\s+//?\s+', n)[0].replace('’', "'").replace('‘', "'").strip().lower()
-sys.path.insert(0, os.path.dirname(__file__)); from imgslug import slug
-IDX = json.load(open(OUT + 'index.json')) if os.path.exists(OUT + 'index.json') else {'cards': [], 'back': []}
-have = set(IDX['cards'])
+sys.path.insert(0, os.path.dirname(__file__)); from imgslug import slug; import imgpack
+if not os.path.exists(OUT + 'names.json'):
+    if os.path.exists('img/index.json'): imgpack.unpack(OUT)
+    else: os.makedirs(OUT, exist_ok=True); json.dump({}, open(OUT + 'names.json', 'w'))
+NAMES = json.load(open(OUT + 'names.json'))   # slug -> card key
+have = set(NAMES.values())
 want = {}   # key -> priority (lower first)
 idx = json.load(open('edh/index.json'))
 for k, (name, decks, sh) in idx['commanders'].items(): want[norm(name)] = 0
@@ -67,14 +70,13 @@ def get(u):
 def job(kv):
     k, us = kv; time.sleep(0.1); return k, [x for x in map(get, us) if x]
 
-os.makedirs(OUT, exist_ok=True); added = []; back = set(IDX['back'])
+os.makedirs(OUT, exist_ok=True); added = []
 with ThreadPoolExecutor(4) as ex:
     for n, (k, out) in enumerate(ex.map(job, sorted(urls.items())), 1):
         if out:
             for f, data in enumerate(out[:2]): open(f'{OUT}{slug(k)}{".2" if f else ""}.webp', 'wb').write(data)
-            if len(out) > 1: back.add(k)
-            added.append(k)
+            NAMES[slug(k)] = k; added.append(k)
         if n % 200 == 0: print(n, file=sys.stderr, flush=True)
-json.dump({'cards': sorted(have | set(added)), 'back': sorted(back)}, open(OUT + 'index.json', 'w'), separators=(',', ':'))
-tot = sum(os.path.getsize(OUT + f) for f in os.listdir(OUT) if f.endswith('.webp'))
-print('added', len(added), 'images; total', round(tot / 1e6, 1), 'MB', file=sys.stderr)
+json.dump(NAMES, open(OUT + 'names.json', 'w'), separators=(',', ':'))
+print('added', len(added), 'images', file=sys.stderr)
+imgpack.pack(OUT.rstrip('/'))   # 400 packs: with the app's other files, a version stays under its 512-file limit

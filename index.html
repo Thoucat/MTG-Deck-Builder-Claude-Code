@@ -763,12 +763,21 @@ function syms(text){
   return esc(text).replace(/\{([^}]+)\}/g,(m,x)=>{ const c = x.replace('/P','').split('/').find(ch=>'WUBRG'.includes(ch)); const t = x==='T'?'↷':x.replace('/P','ᴾ'); return `<span class="ms ${c||''}" title="{${x}}">${t.length>2?t.replace('/',''):t}</span>`; });
 }
 function cl(name, label){ return `<button type="button" class="cardlink" data-card="${esc(name)}">${esc(label==null?name:label)}</button>`; }
-// one WebP file per card face (img/<slug>.webp, back face <slug>.2.webp): a deck downloads only the cards it shows
-const imgSlug = k => k.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'card';
-const imgUrl = (k, back) => `img/${imgSlug(k)}${back?'.2':''}.webp`;
+// card images come in packs (img/pNNN.webp, about 15 cards each, grouped by color identity and popularity; tools/imgpack.py):
+// a pack is fetched once, the first time one of its cards is shown, and each card is cut out of it
+const imgPacks = new Map(), imgSrcs = new Map();
+function imgSrc(k, back){
+  const id = back ? k+'\n2' : k; if (imgSrcs.has(id)) return imgSrcs.get(id);
+  const l = IMG_LOC.get(k); if (!l || (back && l.length<4)) return Promise.resolve(null);
+  if (!imgPacks.has(l[0])) imgPacks.set(l[0], fetch(`img/p${String(l[0]).padStart(3,'0')}.webp`).then(r=>r.ok?r.arrayBuffer():Promise.reject(new Error('pack '+r.status))).catch(e=>{ imgPacks.delete(l[0]); throw e; }));
+  const pr = imgPacks.get(l[0]).then(buf=>new Promise(ok=>{ const fr = new FileReader(); fr.onload = ()=>ok(fr.result); fr.onerror = ()=>ok(null);
+    fr.readAsDataURL(new Blob([new Uint8Array(buf, back ? l[1]+l[2] : l[1], back ? l[3] : l[2])], {type:'image/webp'})); }))
+    .catch(()=>{ imgSrcs.delete(id); return null; });
+  imgSrcs.set(id, pr); return pr;
+}
 function cardImages(name){
   const k = norm(name);
-  return imgIndexP.then(()=>IMG_INDEX && IMG_INDEX.has(k) ? [imgUrl(k), ...(IMG_BACK.has(k)?[imgUrl(k, true)]:[])] : null);
+  return imgIndexP.then(()=>IMG_INDEX && IMG_INDEX.has(k) ? Promise.all([imgSrc(k), ...(IMG_BACK.has(k)?[imgSrc(k, true)]:[])]).then(a=>a[0]?a.filter(Boolean):null) : null);
 }
 let modalEl = null;
 let modalOpener=null;
@@ -2353,8 +2362,8 @@ function renderHome(){
 
 /* ---------- health check ---------- */
 const DATA_DATE = new Date('2026-12-01T00:00:00Z');
-let IMG_INDEX = null, IMG_BACK = new Set();
-const imgIndexP = fetch('img/index.json').then(r=>r.ok?r.json():null).then(a=>{ if (a && Array.isArray(a.cards)){ IMG_INDEX=new Set(a.cards); IMG_BACK=new Set(a.back||[]); if (S.view==='health') render(); } }).catch(()=>{});
+let IMG_INDEX = null, IMG_BACK = new Set(), IMG_LOC = new Map();
+const imgIndexP = fetch('img/index.json').then(r=>r.ok?r.json():null).then(a=>{ if (a && Array.isArray(a.cards) && Array.isArray(a.loc)){ a.cards.forEach((k,i)=>{ IMG_LOC.set(k, a.loc[i]); if (a.loc[i].length>3) IMG_BACK.add(k); }); IMG_INDEX=new Set(a.cards); if (S.view==='health') render(); } }).catch(()=>{});
 const daysSince = t => Math.floor((Date.now()-t)/86400000);
 // Role counts after applying every swap in the deck's current plan.
 function countsAfterPlan(d){
@@ -4394,9 +4403,7 @@ function tabPlayRaw(d){
 // card images load only as their tiles come near the screen
 const imgIO = 'IntersectionObserver' in window ? new IntersectionObserver(es=>{ for (const e of es) if (e.isIntersecting){ imgIO.unobserve(e.target); showTileImage(e.target); } }, {rootMargin:'300px 0px'}) : null;
 function showTileImage(el){ if (!el.isConnected) return; const k = el.dataset.img; if (!IMG_INDEX || !IMG_INDEX.has(k)) return;
-  const im = new Image(); im.decoding = 'async';
-  im.onload = ()=>{ if (el.isConnected){ el.style.backgroundImage = `url("${im.src}")`; el.classList.add('hasimg'); } };
-  im.src = imgUrl(k); }
+  imgSrc(k).then(u=>{ if (!el.isConnected) return; if (!u){ noImage(el); return; } el.style.backgroundImage = `url("${u}")`; el.classList.add('hasimg'); }); }
 function fillTileImages(){
   if (!IMG_INDEX){ imgIndexP.then(()=>{ if (IMG_INDEX) fillTileImages(); }); return; }
   for (const el of document.querySelectorAll('[data-img]')){ if (el.dataset.done) continue; el.dataset.done='1';

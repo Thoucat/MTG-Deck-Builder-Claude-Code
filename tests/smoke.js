@@ -20,8 +20,11 @@ const {chromium} = require('playwright');
   ok('the commander’s EDHREC page loads', r.edh > 1000, `${r.edh} decks`);
   ok('great fits come back', r.fits >= 40, `${r.fits}: ${(r.top||[]).join(', ')}`);
   ok('most of the top 40 fits have images', r.withImg >= 30, `${r.withImg} of 40`);
-  { const im = await p.evaluate(async()=>{ const u = await window.__lab.cardImages('Sol Ring'); if (!u) return null; const res = await fetch(u[0]); return {u:u[0], ok:res.ok, type:res.headers.get('content-type'), kb:Math.round((await res.arrayBuffer()).byteLength/1024)}; });
-    ok('a card image is its own small file', im && im.ok && im.kb < 80, JSON.stringify(im)); }
+  { const im = await p.evaluate(async()=>{ const u = await window.__lab.cardImages('Sol Ring'); if (!u) return null;
+      const packs = performance.getEntriesByType('resource').filter(e=>/img\/p\d{3}\.webp/.test(e.name)).length;
+      const ok = await new Promise(res=>{ const im = new Image(); im.onload=()=>res(im.naturalWidth); im.onerror=()=>res(0); im.src=u[0]; });
+      return {dataUrl:u[0].startsWith('data:image/webp'), kb:Math.round(u[0].length*3/4/1024), width:ok, packs}; });
+    ok('a card image is cut from a small pack and draws', im && im.dataUrl && im.width>200 && im.kb < 80 && im.packs < 40, JSON.stringify(im)); }
   await p.evaluate(()=>document.querySelector('[data-act=tab][data-t="sugg"]').click()); await p.waitForTimeout(800);
   const pl = await p.evaluate(()=>{ const rows=[...document.querySelectorAll('.plansec > .swaps > .swap2')]; return {n:rows.length, why:rows.every(r=>r.querySelectorAll('.s-why')[0]?.textContent.trim().length>10), labels:document.querySelectorAll('.swap2 .trust, .s-src').length}; });
   ok('the plan shows a short list in two sections, each swap with a reason and no source labels', pl.n>=1 && pl.n<=14 && pl.why && !pl.labels, JSON.stringify(pl));
