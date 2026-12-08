@@ -922,6 +922,36 @@ function autoCheck(d){
   if (cardsChanged(d) < 3 || Date.now() - (d.autoAt||0) < 600000) return;
   fullAnalyze(d, {auto:true});
 }
+// A weekly backup copy of everything saved, kept beside it in the person's own private space as bak_<id> documents.
+const BAK_EVERY = 7*86400000;
+async function snapshotBackup(docs){
+  const live = docs.filter(x=>x.id==='collection'||x.id==='prefs'||x.id==='tags'||x.id.startsWith('deck_'));
+  if (!live.length) return;
+  const old = docs.filter(x=>x.id.startsWith('bak_') && x.id!=='bak_meta').map(x=>x.id);
+  try{
+    for (const x of live) await S.db.doc(S.dbPath+'/bak_'+x.id).set(x.data);
+    for (const id of old) if (!live.some(x=>'bak_'+x.id===id)) await S.db.doc(S.dbPath+'/'+id).delete();
+    S.backup = {at:Date.now(), ids:live.map(x=>x.id), decks:live.filter(x=>x.id.startsWith('deck_')).length};
+    await S.db.doc(S.dbPath+'/bak_meta').set(S.backup);
+  }catch(e){}
+}
+async function restoreBackup(){
+  const B = S.backup; if (!B || S.store!=='db' || S.restoring) return;
+  S.restoring = true; render();
+  try{
+    for (const q of Object.values(writeQ)) clearTimeout(q.timer);
+    const docs = [];
+    for (const id of B.ids){ const g = await withTimeout(S.db.doc(S.dbPath+'/bak_'+id).get(), 10000); if (g && g.exists !== false && g.data()) docs.push({id, data:JSON.parse(JSON.stringify(g.data()))}); }
+    if (!docs.length) throw new Error('empty');
+    for (const x of docs) await S.db.doc(S.dbPath+'/'+x.id).set(x.data);
+    for (const d of S.decks) if (!B.ids.includes('deck_'+d.id)) await S.db.doc(S.dbPath+'/deck_'+d.id).delete();
+    let coll=null, prefs=null; const decks=[];
+    for (const x of docs){ if (x.id==='tags') S.tagDoc=x.data; else if (x.id==='collection') coll=x.data; else if (x.id==='prefs') prefs=x.data; else decks.push({id:x.id.slice(5), ...x.data}); }
+    S.collection = new Map(); ingest(coll, prefs, decks); S.view = 'home';
+    toast(`Restored the backup from ${new Date(B.at).toLocaleDateString()}`);
+  }catch(e){ toast('The backup could not be restored. Nothing was changed on screen; reload and try again.'); }
+  S.restoring = false; S.restoreAsk = false; render();
+}
 function saveColl(){ persist('collection', serialColl); }
 function savePrefs(){ persist('prefs', ()=>({...S.prefs})); }
 function removeDeckDoc(d){ persist('deck_'+d.id, ()=>null); }
@@ -940,21 +970,26 @@ async function initStore(){
   if (window.claude && typeof window.claude.use==='function'){ try{ db = await window.claude.use('db'); }catch(e){} try{ user = await window.claude.use('user'); }catch(e){} }
   // Everyone gets their own private space: data/users/<their id>/. Nobody else, the page's owner included, can read it.
   const uid = user ? await user.id().catch(()=>null) : null;
-  if (db && uid){
+  const owner = user ? await user.isOwner().catch(()=>false) : false;
+  // Someone the page is shared with as a Viewer or Commenter can't save to their account: their work stays in this browser.
+  if (db && uid && !owner){ let w=null; try{ w = typeof user.can==='function' ? await user.can('data.write') : null; }catch(e){} if (w===false) S.readOnly = true; }
+  if (db && uid && !S.readOnly){
     S.db=db; S.store='db'; S.dbPath='data/users/'+uid;
     try{
       let snap = await withTimeout(db.collection(S.dbPath).get(), 10000);
-      if (!snap.docs.length && await user.isOwner().catch(()=>false)){
+      if (!snap.docs.length && owner){
         // first visit after the move to private storage: bring the owner's earlier data across (the old copy stays as a backup)
         try{ const old = await withTimeout(db.collection('lab').get(), 10000); if (old.docs.length){ snap = old; S.migrated = true; } }catch(e){}
       }
-      let coll=null, prefs=null; const decks=[];
+      let coll=null, prefs=null; const decks=[]; const raw=[];
       // Stored documents come back read-only; copy them so the app can edit decks in place.
-      for (const doc of snap.docs){ const v=JSON.parse(JSON.stringify(doc.data()||{}));
+      for (const doc of snap.docs){ const v=JSON.parse(JSON.stringify(doc.data()||{})); raw.push({id:doc.id, data:v});
+        if (doc.id==='bak_meta'){ S.backup = v; continue; }
         if (doc.id==='tags'){ S.tagDoc = v; continue; }
         if (doc.id==='collection') coll=v; else if (doc.id==='prefs') prefs=v; else if (doc.id.startsWith('deck_')) decks.push({id:doc.id.slice(5),...v}); }
       ingest(coll, prefs, decks);
       if (S.migrated){ for (const d of S.decks) persist('deck_'+d.id, ()=>serialDeck(d)); saveColl(); savePrefs(); }
+      else if (!S.backup || !(Date.now() - (S.backup.at||0) < BAK_EVERY)) setTimeout(()=>snapshotBackup(raw), 4000);   // copies what was just loaded, before anything changes it
     }catch(e){ S.loadErr = 'Your saved decks could not be loaded. Reload the page to try again.'; }
   }
   if (S.store!=='db'){
@@ -2145,7 +2180,7 @@ function renderRail(){
     </nav></div>
     <div class="sect"><div class="eyebrow">Decks</div><nav class="nav">${decks}
       <button data-act="new-deck" title="New deck"><span class="ic" style="color:var(--accent)">+</span><span class="t" style="color:var(--accent);font-weight:600">New deck</span></button></nav></div>
-    <div class="store-note">${S.store==='db'?'Saved to your account. Only you can see it.':S.store==='local'?'Saved in this browser only.':''}<br>Card data from Scryfall, ${DATA_DATE.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}.</div>`;
+    <div class="store-note">${S.store==='db'?'Saved to your account. Only you can see it.':S.store==='local'?(S.readOnly?'Saved in this browser only. Ask whoever shared this page for Contributor access to save to your account.':'Saved in this browser only.'):''}<br>Card data from Scryfall, ${DATA_DATE.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}.</div>`;
 }
 
 function dbBanner(){ return dbStatus==='failed' ? `<div class="banner warn"><p><b>The card database didn’t load.</b> Curve, roles, color identity and prices need it. Reload the page to try again.</p></div>` : ''; }
@@ -2217,7 +2252,7 @@ function renderHome(){
         <li><b>Optional: import your collection</b> on the <button class="linkbtn" data-act="go" data-v="collection">Card tracker</button> page (a ManaBox CSV, or any list). Then suggestions can use cards you already own.</li>
       </ol>
       <p style="margin:0"><button class="linkbtn" data-act="go" data-v="guide">Read the guide</button> for a tour of everything Spellbook does.</p>
-      <p class="muted small" style="margin:0">Your decks and collection are saved privately to your account. Nobody else can see them, including whoever shared this page with you.</p></div>`}
+      <p class="muted small" style="margin:0">${S.readOnly?'This page was shared with you to view, so your decks and collection are kept in this browser only. Ask whoever shared it for Contributor access to save them to your account.':'Your decks and collection are saved privately to your account. Nobody else can see them, including whoever shared this page with you.'}</p></div>`}
     <div class="panel" id="import-panel"><h3>Import a deck</h3><p class="muted" style="margin:4px 0 10px">Paste a decklist with a “Commander” or “// COMMANDER” heading. Set codes and foil marks are ignored.</p>
       <textarea class="list" id="quick-import" style="min-height:140px" placeholder="// COMMANDER&#10;1 Karlov of the Ghost Council&#10;&#10;1 Sol Ring&#10;…"></textarea>
       <div class="row" style="margin-top:10px"><button class="btn primary" data-act="quick-import">Create deck from list</button></div></div>`;
@@ -2322,7 +2357,8 @@ function appHealth(){
   if (age > 60) out.push({s:'warn', t:`Card data is ${age} days old: new sets, prices and banned-list changes are missing. Ask Claude Code to refresh the snapshot.`});
   if (dbStatus==='ok'){ const mine = [...new Set([...S.decks.flatMap(d=>[...d.cards.cmd,...d.cards.main,...d.cards.maybe].map(c=>c.name)), ...[...S.collection.values()].filter(c=>spareOf(c.name)>0).map(c=>c.name)])]; const un = untagged(mine).length;
     out.push(S.tagBusy ? {s:'info', t:`Claude is reading card roles: ${S.tagBusy.done} of ${S.tagBusy.n} cards`} : un ? {s:'info', t:`${un} of your cards still use automatic role tags (pattern-matched from rules text). Claude can read them properly once; ratings, stats, great fits and the playtest then use its roles.`, act:'tag-all', v:'', label:`Have Claude read ${un} cards`} : {s:'ok', t:`Every card in your decks${S.collection.size?' and spare collection':''} has roles read by Claude`}); }
-  out.push(S.store==='db' ? {s:'ok', t:'Saving to your account'} : {s:'warn', t:'Saving in this browser only; your data won’t follow you to other devices'});
+  out.push(S.store==='db' ? {s:'ok', t:'Saving to your account'} : {s:'warn', t:S.readOnly?'You can view this page but not save to it, so your decks are kept in this browser only. Ask whoever shared it with you for Contributor access.':'Saving in this browser only; your data won’t follow you to other devices'});
+  if (S.store==='db' && S.backup && S.backup.at){ const B=S.backup; out.push(S.restoring ? {s:'info', t:'Restoring your backup…'} : S.restoreAsk ? {s:'warn', t:`Put back your decks and collection as they were on ${new Date(B.at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}? Changes made since then will be lost.`, act:'bak-restore', v:'yes', label:'Yes, restore it'} : {s:'ok', t:`Backup copy saved ${ago(B.at)}: ${B.decks} deck${B.decks===1?'':'s'} and your collection. A fresh copy is made each week.`, act:'bak-restore', v:'', label:'Restore it'}); }
   out.push(claudeOff() ? {s:'warn', t:S.sampleState==='denied'?'Claude access is turned off for this page (Permissions menu)':'Claude isn’t available in this view, so analysis and chat are off'} : {s:'ok', t:'Claude is available for analysis and chat'});
   if (!S.collection.size) out.push({s:'warn', t:'No collection imported, so suggestions can’t prefer cards you own', act:'hview', v:'collection', label:'Open card tracker'});
   else out.push(S.collectionAt && daysSince(S.collectionAt)>60 ? {s:'warn', t:`Collection last imported ${daysSince(S.collectionAt)} days ago`, act:'hview', v:'collection', label:'Re-import'} : {s:'ok', t:`Collection: ${sum([...S.collection.values()].map(c=>c.q))} cards${S.collectionAt?`, imported ${ago(S.collectionAt)}`:''}`});
@@ -4842,6 +4878,7 @@ document.addEventListener('click', e => {
       if (doSwap(d,s,rn)){ saveDeck(d); render(); toast(`Swapped out ${s.swapped} for ${s.card}`); } break; }
     case 'hgo': S.view='deck:'+b.dataset.v; S.tab=b.dataset.tab||'status'; render(); window.scrollTo(0,0); break;
     case 'hask': S.view='deck:'+b.dataset.v; S.tab='status'; S.chatDraft=b.dataset.msg; render(); { const ci=$('#chat-in'); if (ci){ ci.focus(); ci.scrollIntoView({block:'center'}); } } toast('Question ready in the chat. Press Send.'); break;
+    case 'bak-restore': if (b.dataset.v==='yes') restoreBackup(); else { S.restoreAsk = true; render(); } break;
     case 'hview': S.view=b.dataset.v; render(); window.scrollTo(0,0); break;
     case 'hanalyze': { const dd=S.decks.find(x=>x.id===b.dataset.v); if (dd){ S.view='deck:'+dd.id; S.tab='status'; fullAnalyze(dd); } break; }
     case 'bulk-analyze': if (!S.bulk) bulkAnalyze(); break;
@@ -5086,7 +5123,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, deckContext, planRows, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, deckContext, planRows, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d); if (r0||a||b||p0) saveDeck(d); } S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date
