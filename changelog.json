@@ -1,6 +1,16 @@
 [
  {
   "date": "2026-12-09",
+  "title": "Roast my deck",
+  "items": [
+   "A new Roast tab on every deck calls out its glaring weak spots, worst first: thin ramp, draw or removal, too few lands, short colors, a top-heavy curve, too many tapped lands, matchups it folds to in the playtest, games it can't close, and the cards doing least.",
+   "Every burn shows the numbers behind it and the plan swaps that answer it. When nothing in the plan does yet, it offers cards to add.",
+   "Swaps on the Plan tab now say which weak spot they fix, and Claude's analysis and chat get the roast so their suggestions aim at the same problems.",
+   "Have Claude roast it: one button asks Claude for a funny, specific roast with the three changes that would help most."
+  ]
+ },
+ {
+  "date": "2026-12-09",
   "title": "Skipped cards are no longer forgotten",
   "items": [
    "Re-analyze used to erase every card you had skipped, so the Declined list was often empty and its button hidden. Your skips now survive Re-analyze, and Claude won't suggest them again unless you bring them back.",
