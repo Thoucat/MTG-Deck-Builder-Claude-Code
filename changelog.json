@@ -10,6 +10,14 @@
   ]
  },
  {
+  "title": "See what each playstyle does to your win rate",
+  "items": [
+   "In the Plan tab's Playstyle picker, every option now shows the 4-player and 1-on-1 win rates and the power grade its plan would give the deck, next to your list as it is now.",
+   "Each option is playtested on the same shuffles as your current list, so the differences come from the cards. The option that wins most is marked Recommended and is the plan you see, unless you picked one yourself.",
+   "When every playstyle leads to the same plan (the planner's strongest picks outrank each playstyle's own cards), the picker says so."
+  ]
+ },
+ {
   "date": "2026-12-09",
   "title": "Skipped cards are no longer forgotten",
   "items": [
