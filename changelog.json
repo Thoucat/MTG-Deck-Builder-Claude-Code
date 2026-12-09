@@ -1,6 +1,16 @@
 [
  {
   "date": "2026-12-09",
+  "title": "Build a deck for a bracket",
+  "items": [
+   "Each deck's Settings now has a Target bracket (1 Exhibition to 5 cEDH, from the official Commander Brackets). It starts at No limit, so nothing changes until you pick one.",
+   "With a target, the plan never adds a card that breaks it (Game Changers past the limit, mass land denial, extra turns, two-card combos at brackets 1-2 or early ones at 3) and first swaps out any card in the deck that does, each with the reason.",
+   "Claude's analysis, card ideas and plan check follow the same rules and aim for the top of the bracket; the playtest seats the deck at a table of that bracket.",
+   "The Plan tab shows the target, the Game Changer count before and after the plan, and warns when the plan pushes the deck past a typical deck of that bracket."
+  ]
+ },
+ {
+  "date": "2026-12-09",
   "title": "See what each playstyle does to your win rate",
   "items": [
    "In the Plan tab's Playstyle picker, every option now shows the 4-player and 1-on-1 win rates and the power grade its plan would give the deck, next to your list as it is now.",

@@ -657,6 +657,16 @@ const TYPES = ['creature','planeswalker','instant','sorcery','artifact','enchant
 const PRICE_TXT = {0:'price unknown',1:'under $1',2:'$1–5',3:'$5–20',4:'over $20'};
 const QUIPS = ['Shuffling up…','Cutting the deck…','Counting lands, then counting them again…','Reading the Oracle text, not the printed text…','Checking what’s on the stack…','Holding priority…','Consulting the Ghost Council…','Asking a judge…','Tapping for mana…','Looking for the missing 100th card…','Sleeving the new cards…','Respecting the Wrath…'];
 const BRACKETS = {1:'Exhibition',2:'Core',3:'Upgraded',4:'Optimized',5:'cEDH'};
+// The desired bracket a deck is built for (Settings). 0 = no limit: built to win. Rules per the official Commander Brackets
+// (beta, as updated 9 Feb 2026; Game Changers = the 'G' flag in cards.json, 53 cards). gc: Game Changers allowed, xt: extra-turn cards,
+// mld: mass land denial allowed, combo: two-card infinite combos ('none', 'late' = not ones that can come together early, 'any').
+const BR_RULES = {1:{gc:0, xt:0, mld:false, combo:'none'}, 2:{gc:0, xt:1, mld:false, combo:'none'}, 3:{gc:3, xt:1, mld:false, combo:'late'}, 4:{gc:99, xt:99, mld:true, combo:'any'}, 5:{gc:99, xt:99, mld:true, combo:'any'}};
+// how strong a deck in each bracket usually plays (the app's power scale), and the table the playtest seats it at
+const BR_POWER = {1:[2,4], 2:[4,6], 3:[6,7.5], 4:[7.5,9], 5:[9,10]};
+const BR_TABLE = {1:4, 2:5.5, 3:6.5, 4:7.5, 5:9};
+const BR_SAY = {1:'no Game Changers, mass land denial, extra turns or two-card combos; theme over power', 2:'no Game Changers, mass land denial or two-card combos; at most one extra-turn card', 3:'up to 3 Game Changers; no mass land denial; at most one extra-turn card; no two-card combos that can come together early', 4:'anything legal: optimized for power', 5:'anything legal: competitive (cEDH)'};
+const goalBr = d => d && [1,2,3,4,5].includes(d.goalBr) ? d.goalBr : 0;
+const EARLY_COMBO_MV = 5;   // a two-card combo whose pieces cost this much or less in total can come together early
 
 /* ---------- utils ---------- */
 const $ = s => document.querySelector(s);
@@ -918,7 +928,7 @@ function simReportOk(r){ return !!(r && r.win && r.types && r.lossBy4 && r.wipe 
 function fixDeck(d){
   d.cards = d.cards || {}; d.cards.cmd=d.cards.cmd||[]; d.cards.main=d.cards.main||[]; d.cards.maybe=d.cards.maybe||d.cards.side||[]; delete d.cards.side;
   d.suggestions=d.suggestions||[];
-  for (const x of d.suggestions){ if (x.status==='dismissed' && /^Doesn’t fit your target/.test(x.dropNote||'')){ x.status='open'; delete x.dropNote; } if (x.status==='open' && x.source==='target') x.status='dismissed'; }   // power limits are gone
+  for (const x of d.suggestions){ if (x.status==='dismissed' && /^Doesn’t fit your target/.test(x.dropNote||'')){ x.status='open'; delete x.dropNote; } if (x.status==='open' && x.source==='target') x.status='dismissed'; }   // old saved target cuts: the plan now works out what breaks the desired bracket live
   if (d.history) d.history = d.history.filter(e=>!((e.hasRec||e.hasTarget) && !e.cards && !e.sugg && !('likes' in e) && !('maybeRep' in e) && !('review' in e) && !e.hasPath && !e.hasProf && !e.games));   // undo steps for settings that no longer exist
   d.chat=d.chat||[]; if(d.bracket==null) d.bracket=3; if(d.budget==null) d.budget=2; if(d.strategy==null) d.strategy='';
   if (d.simReport && !simReportOk(d.simReport)) d.simReport = null;
@@ -935,7 +945,7 @@ function fixDeck(d){
 /* ---------- storage ---------- */
 const LS_KEY = 'spellbook-deck-lab:v2';
 const writeQ = {};
-function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,declRec:d.declRec||null,pathProj:d.pathProj||null,pathBest:d.pathBest||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).filter((x,i,a)=>i>=a.length-120 || isUserDecline(x)),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
+function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,declRec:d.declRec||null,pathProj:d.pathProj||null,pathBest:d.pathBest||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,goalBr:goalBr(d),budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).filter((x,i,a)=>i>=a.length-120 || isUserDecline(x)),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
 function serialColl(){ return {undo:S.collUndo||null, diff:S.collDiff||null, items:[...S.collection.values()].map(c=>[c.name,c.q]), at:S.collectionAt, baseline: S.baseline ? [...S.baseline].filter(([,q])=>q>0) : null}; }
 let lsTimer=null;
 function saveLocal(){ clearTimeout(lsTimer); lsTimer=setTimeout(()=>{ try{ localStorage.setItem(LS_KEY, JSON.stringify({coll:serialColl(), prefs:S.prefs, decks:S.decks.map(d=>({id:d.id,...serialDeck(d)}))})); }catch(e){ toast('Could not save in this browser'); } },400); }
@@ -1228,7 +1238,7 @@ const WIN_POWER = w => ({S:8, A:7, B:6, C:5, D:4, F:3})[WIN_GRADE(w)];   // the 
 const planWin = d => d.simReport && d.simReport.after && simPlanFresh(d) ? d.simReport.after.win[4] : d.simReport && d.simReport.win && simFresh(d) ? d.simReport.win[4] : undefined;
 // No power limits: every deck is built to win. The playtest's opponents play at this strength (a strong, tuned table).
 const TABLE_POWER = 7.5;
-const powerGoal = d => TABLE_POWER;
+const powerGoal = d => goalBr(d) ? BR_TABLE[goalBr(d)] : TABLE_POWER;
 // What a change did, in one line: "Power +0.2 · Card draw +1 · avg mana value −0.08"
 function impactOf(d, beforeCards, afterCards){
   const b = localScores(beforeCards), a = localScores(afterCards);
@@ -1353,7 +1363,7 @@ function deckContext(d, withText){
   const st = deckStatus(d);
   let t = `COMMANDER: ${d.cards.cmd.map(c=>c.name).join(' & ')} (color identity ${ciStr(st.ci)||'colorless'})\n`;
   if (withText && TEXTS) for (const c of d.cards.cmd){ const x=TEXTS.get(norm(c.name)); if (x) t += `    ${x.replace(/\n+/g,' ')}\n`; }
-  t += `DECK NAME: ${d.name}\nGOAL: no power limit and no bracket limit. Make this deck win as many games as possible at a strong table (Game Changers, combos and fast mana are all fine). Locally estimated bracket ${st.bracket.est}: ${st.bracket.why.join(', ')}.\n`;
+  t += `DECK NAME: ${d.name}\n${goalText(d, st)}\n`;
   t += `LIVE POWER ESTIMATE: ${r1(liveRatings(d).power)}/10.\n`;
   const rf = recFrom(d);
   t += `RECOMMEND FROM: the player's own cards first (spares before cards in their other decks), then the cards to buy that raise the win rate most, at any price.\n`;
@@ -1364,7 +1374,7 @@ function deckContext(d, withText){
     const odd = d.cards.main.filter(c=>!isBasic(c.name) && !edh.map.has(norm(c.name))).map(c=>c.name).slice(0,25);
     t += `${edh.claude?`POPULAR WITH THIS COMMANDER (Claude's estimate, no EDHREC data bundled)`:`EDHREC (${edh.decks.toLocaleString()} ${edh.name} decks; ${EDH.at})`}: themes ${edh.themes.slice(0,5).map(x=>x[0]).join(', ')}. Most-played cards with this commander that this deck lacks (inclusion %, synergy): ${miss.map(([n,inc,syn])=>`${n} ${inc}%${syn>=0.2?` +${syn}`:''}`).join('; ')||'none'}. Deck cards EDHREC rarely sees with this commander (fine if intentional): ${odd.join(', ')||'none'}.\n`; }
   const cs = comboStatus(d);
-  if (cs.have.length || cs.near.length) t += `COMBOS (Commander Spellbook): in the deck: ${cs.have.slice(0,6).map(c=>`${c.cards.join(' + ')} (${c.makes[0]||'combo'})`).join('; ')||'none'}. One card away: ${cs.near.slice(0,6).map(c=>`${c.add.name} completes ${c.cards.join(' + ')}${c.spare?' (player owns a spare)':''}`).join('; ')||'none'}. Two-card infinite combos are not allowed at bracket 2 and only late-game at bracket 3.\n`;
+  if (cs.have.length || cs.near.length) t += `COMBOS (Commander Spellbook): in the deck: ${cs.have.slice(0,6).map(c=>`${c.cards.join(' + ')} (${c.makes[0]||'combo'})`).join('; ')||'none'}. One card away: ${cs.near.slice(0,6).map(c=>`${c.add.name} completes ${c.cards.join(' + ')}${c.spare?' (player owns a spare)':''}`).join('; ')||'none'}. ${goalBr(d)&&goalBr(d)<=3?(goalBr(d)<=2?` The player's bracket ${goalBr(d)} target allows no two-card infinite combos: don't complete one, and treat any in the deck as cuts.`:' The bracket 3 target allows two-card combos only if they can\'t come together early.'):''}\n`;
   if (dbStatus==='ok' && d.cards.cmd.length){ const ctx = planCtx(d); const vals = d.cards.main.map(c=>card(c.name)).filter(i=>i && !ctx.cmd.has(norm(i.name)) && !/Basic/.test(i.type)).map(i=>({i, w:cardWorth(ctx, i, 'cut')})).sort((a,b)=>a.w.v-b.w.v);
     const jobs = Object.entries(ctx.tg).filter(([r])=>r!=='land').map(([r,[lo,hi]])=>{ const n = ctx.st.roles[r]||0; return `${LABEL[r]} ${n} (target ${lo}-${hi}${n<lo?', SHORT':n>hi?', surplus':''})`; });
     t += `PLANNER (the app checks every swap against this; suggestions that break it are overruled): jobs ${jobs.join('; ')}. Lands ${ctx.ms.lands} (about ${ctx.ms.rec} recommended).\n`;
@@ -1488,7 +1498,7 @@ Reply with JSON only, in exactly this shape:
  "suggestions": [{"kind":"add"|"cut","card":"exact card name","qty":1,"category":"one of ${CATS.join('|')}","direction":"core or a direction id","reason":"1-2 sentences: the deck problem this fixes, and a card already in the list it works with (for cuts: why this card is the weakest in its role)","replaces":"adds only: the exact name of the decklist card this add should replace","swap_reason":"adds only: one sentence on why this add is a better use of that slot"}]
 }
 Rules:
-- "recommended": the direction that makes this deck strongest overall (there is no bracket limit), building on what the deck already does. List directions strongest first.
+- "recommended": the direction that makes this deck strongest overall ${goalBr(d)?`within its bracket ${goalBr(d)} target`:'(there is no bracket limit)'}, building on what the deck already does. List directions strongest first.
 - "directions": 3 to 5 genuinely different playstyles this commander supports (for example a focused version of the current plan, plus other archetypes). The player wants to see every option.
 - "core" suggestions fix problems every version needs (ramp, draw, removal, recursion, protection, mana base, ways to win). 6-12 adds and as many cuts.
 - For each direction, 4-8 adds and the same number of cuts that move the deck toward that playstyle.
@@ -1496,7 +1506,7 @@ Rules:
 - Cuts must be cards in the decklist; never cut the commander. Total adds per direction (core counts separately) should equal total cuts so the deck stays at 100.
 - Adds must be in the commander's color identity (${ci||'colorless'}), legal in Commander, and not already in the deck.
 - Use owned cards from the list above first. Also suggest cards to buy wherever they make the deck win more; price is no limit.
-- There is no bracket or power limit: Game Changers, fast mana, tutors and two-card combos are all welcome when they make the deck win more.
+- ${goalRule(d)}
 - Cards marked IN ANOTHER DECK are in use elsewhere. Suggest one only if that deck already plans to cut it, or nothing from the collection or a cheap purchase does the job as well; for cheap ones, say a second copy is the better option. Prefer spare collection cards.
 - Mana matters in every suggestion: after the core swaps plus any one direction, the land count should be within 1 of the recommended count in the MANA line, and the curve should not get heavier unless that direction needs it. Cut a land only when the deck is above the recommendation, add one when it is below. When the average mana value is above 3.5, favor swaps that replace expensive cards with cheaper ones that do the same job.
 - Only suggest clear upgrades that raise this deck's win rate. No sidegrades: if a swap is merely different, leave it out.
@@ -1787,14 +1797,14 @@ function pickReplacementOld(d, addName, exclude){
 const CMD_HOOKS = [['sacrifice a land',/sacrific\w* (a|another|target) land|sacrifice .{0,20}lands?\b/], ['lands entering',/land enters|landfall/], ['gaining life',/you gain life|gain \d+ life|lifelink/], ['+1/+1 counters',/\+1\/\+1 counter/], ['tokens',/create .{0,40}token/], ['creatures dying',/dies|died/], ['casting big creatures',/power 4 or greater|total power/], ['equipment',/equip/], ['the graveyard',/from your graveyard/]];
 const PCTX = new Map();
 function planCtx(d){
-  const key = [deckSig(d), !!TEXTS, !!EDH, EDH&&Object.keys(EDH.commanders).length, d.simReport&&d.simReport.at, d.bracket, JSON.stringify(d.likes||{}), (d.review&&d.review.at)||0, d.analysis?.at||0].join('|');
+  const key = [deckSig(d), !!TEXTS, !!EDH, EDH&&Object.keys(EDH.commanders).length, d.simReport&&d.simReport.at, d.bracket, goalBr(d), JSON.stringify(d.likes||{}), (d.review&&d.review.at)||0, d.analysis?.at||0].join('|');
   const hit = PCTX.get(d.id); if (hit && hit.key===key) return hit.val;
   const st = deckStatus(d); const all = [...d.cards.cmd, ...d.cards.main]; const ms = manaStats(all); const edh = edhOf(d);
   const cmdText = TEXTS ? d.cards.cmd.map(c=>(TEXTS.get(norm(c.name))||'').toLowerCase()).join(' ') : '';
   const cs = EDH && d.cards.cmd.length ? comboStatus(d) : {have:[], near:[]};
   const val = {st, tg:targetsFor(d), ms, edh, real: !!(edh && !edh.claude), cmdN: edh ? edh.name.split(',')[0] : (d.cards.cmd[0]?d.cards.cmd[0].name.split(',')[0]:'this commander'),
     hooks: CMD_HOOKS.filter(([,re])=>re.test(cmdText)), themes: Object.entries(st.themes).filter(([,v])=>v>=6).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>k), tribe:[...tribeOf(d)],
-    comboPieces: new Set(cs.have.flatMap(c=>c.cards.map(norm))), comboAdds: new Map(cs.near.map(c=>[norm(c.add.name), c])),
+    comboPieces: new Set(cs.have.filter(c=>!comboBreaks(d, c)).flatMap(c=>c.cards.map(norm))), comboAdds: new Map(cs.near.filter(c=>!comboBreaks(d, c)).map(c=>[norm(c.add.name), c])),
     swing: new Set(((simFresh(d) && d.simReport.swing) || []).map(x=>norm(x.name))), keep: keepSet(d), sn: simFresh(d) ? simNeeds(d) : {}, cmd: new Set(d.cards.cmd.map(c=>norm(c.name)))};
   PCTX.set(d.id, {key, val}); return val;
 }
@@ -1961,7 +1971,7 @@ function considerEval(d, name, cutName){
   const f = EDH && d.cards.cmd.length ? gfIndex(d).get(k) : null;
   const v = w.v + (f ? Math.min(1.2, f.sc/4) : 0) + (!isBasic(i.name) && ownedQ(i.name) > 0 ? 0.3 : 0);
   const gcIn = d.cards.main.filter(c=>card(c.name)?.flags.includes('G')).length;
-  const br = bracketBreaks(d, i, gcIn);
+  const br = bracketBreaks(d, i, gcIn, d.cards.main.filter(c=>card(c.name)?.flags.includes('T')).length);
   const open = deckStatus(d).total < 100;
   const cuts = rankCuts(d, ctx, i, state, prefer, 6);
   if (!cutName && own && own.rp && IN_PLAN(own)) cutName = own.rp.name;   // the plan already chose a cut for it
@@ -1976,7 +1986,7 @@ function considerEval(d, name, cutName){
   if (cutE && cutE.block) cutWhyT = `Careful: ${cutE.block}.`;
   const weakest = inPlan.length ? Math.min(...inPlan.map(r=>r.gain)) : null;
   let sum;
-  if (br) sum = `Not for this deck at bracket ${d.bracket}: ${br}.`;
+  if (br) sum = `Not for this deck at its bracket ${goalBr(d)} target: ${br}.`;
   else if (open) sum = `The deck has ${deckStatus(d).total} cards, so ${i.name} can go in without cutting anything.`;
   else if (!cutE) sum = `Every card in the deck does more than ${i.name}, or is locked.`;
   else if (verdict==='strong') sum = `Yes. ${i.name} is a clear upgrade over ${cutE.i.name} in this deck.`;
@@ -2191,7 +2201,7 @@ ${a ? `LATEST ANALYSIS: ${a.archetype}. ${a.summary} ${a.identity}\nWeaknesses: 
         res.sort((x,y)=>((y.o.binder>0)-(x.o.binder>0)) || (y.o.owned-x.o.owned) || ((x.c.rank||99999)-(y.c.rank||99999)));
         return res.length ? res.slice(0,30).map(({c,o})=>`${c.name} | ${c.cost||'—'} | ${c.main} | ${c.tags.join(',')} | ${ownLabel(o)}${!o.binder&&o.decks.length?(()=>{ const src=S.decks.find(x=>x.name===o.decks[0]); const mc=src?moveCost(src,c.name):null; return mc?` (moving it: ${mc.level==='free'?'free, that deck cuts it':mc.level==='hurts'?'would weaken '+src.name+', '+mc.why:'minor cost'})`:''; })():''} | ${'$'.repeat(c.price)||'?'}${c.flags.includes('G')?' | GAME CHANGER':''}`).join('\n') + (res.length>30?`\n(${res.length-30} more)`:'') : 'No matching cards.';
       }},
-    {name:'best_fits', description:'The best cards to add to this deck, ranked locally from its themes, the jobs it is short on, its curve and how much Commander players use each card. Any price, no bracket limit. Each line says why it was shortlisted and whether the player owns it.', inputSchema:{type:'object',properties:{owned_only:{type:'boolean'},role:{type:'string',description:'only cards with this role/theme tag'},limit:{type:'integer'}}},
+    {name:'best_fits', description:'The best cards to add to this deck, ranked locally from its themes, the jobs it is short on, its curve and how much Commander players use each card. Any price; within the deck’s desired bracket when it has one. Each line says why it was shortlisted and whether the player owns it.', inputSchema:{type:'object',properties:{owned_only:{type:'boolean'},role:{type:'string',description:'only cards with this role/theme tag'},limit:{type:'integer'}}},
       execute: async (q) => { await loadTexts(); let list = greatFits(d); if (q.owned_only) list = list.filter(f=>!f.own.startsWith('Buy')); if (q.role) list = list.filter(f=>f.c.tags.includes(String(q.role).toLowerCase()));
         return list.slice(0, Math.min(40, q.limit||25)).map(f=>`${f.c.name} | ${f.c.cost||'—'} | ${f.c.main} | ${f.own} | ${'$'.repeat(f.c.price)||'?'} | ${f.why.join('; ')||'popular in these colors'}${f.planned?' | already in the plan':''}`).join('\n') || 'No cards found.'; }},
     {name:'card_text', description:'Get the exact rules text of up to 10 cards.', inputSchema:{type:'object',properties:{names:{type:'array',items:{type:'string'}}},required:['names']},
@@ -2221,39 +2231,63 @@ ${a ? `LATEST ANALYSIS: ${a.archetype}. ${a.summary} ${a.identity}\nWeaknesses: 
   if (!reply.tools.length) delete reply.tools;
   saveDeck(d); render(); scrollChat();
 }
+function bracketPill(d, st){
+  const b = goalBr(d); const over = b && st.bracket.est > b;
+  return `<span class="pill ${over?'warn':b?'acc':''}" title="${esc((b?`Target bracket ${b} (${BRACKETS[b]}): ${BR_SAY[b]}. `:'')+'Plays like: '+st.bracket.why.join(', '))}">Bracket ~${st.bracket.est}${b?` · target ${b}`:''}</span>`;
+}
 function scrollChat(){ const m=$('#msgs'); if(m) m.scrollTop=m.scrollHeight; }
 
 /* ---------- target bracket and power: the plan follows at once, and a fresh analysis is queued ---------- */
-function bracketBreaks(d, i, gcInDeck){
-  return '';   // no power limits
-  if (!i) return '';
-  if (d.bracket<=2 && i.flags.includes('G')) return `Game Changer: bracket ${d.bracket} allows none`;
-  if (d.bracket===3 && i.flags.includes('G') && gcInDeck>=3) return 'a 4th Game Changer: bracket 3 allows three';
-  if (d.bracket<=3 && i.flags.includes('M')) return `mass land destruction: not allowed at bracket ${d.bracket}`;
-  if (d.bracket<=2 && i.flags.includes('T')) return `extra turns: not for bracket ${d.bracket}`;
+function comboBreaks(d, c){
+  const b = goalBr(d); if (!b || !c || !c.infinite) return '';
+  const r = BR_RULES[b]; if (r.combo==='any') return '';
+  if (r.combo==='none') return `two-card combo (${c.cards.join(' + ')}): bracket ${b} allows none`;
+  const mv = sum(c.cards.map(n=>card(n)?.cmc||0));
+  return mv <= EARLY_COMBO_MV ? `early two-card combo (${c.cards.join(' + ')}, ${mv} mana in all): bracket 3 allows only late-game combos` : '';
+}
+// why adding this card would take the deck past its desired bracket ('' when it's fine). gcInDeck: Game Changers it will already hold
+function bracketBreaks(d, i, gcInDeck, xtInDeck){
+  const b = goalBr(d); if (!b || !i) return ''; const r = BR_RULES[b];
+  if (i.flags.includes('G') && (gcInDeck||0) >= r.gc) return r.gc ? `a 4th Game Changer: bracket ${b} allows ${r.gc}` : `Game Changer: bracket ${b} allows none`;
+  if (!r.mld && i.flags.includes('M')) return `mass land denial: not allowed at bracket ${b}`;
+  if (i.flags.includes('T') && (xtInDeck||0) >= r.xt) return r.xt ? `a second extra-turn card: bracket ${b} keeps extra turns to one` : `extra turns: not for bracket ${b}`;
+  if (r.combo!=='any' && EDH && d.cards.cmd.length){ for (const c of comboStatus(d).near){ if (norm(c.add.name)!==norm(i.name)) continue; const w = comboBreaks(d, c); if (w) return w; } }
   return '';
 }
-function enforceTarget(d){
-  return {dropped:0, cuts:0};   // no power limits
-  const st = deckStatus(d); let dropped=0, cuts=0;
-  for (const x of d.suggestions) if (x.status==='open' && x.kind==='add'){ const why = bracketBreaks(d, card(x.card), st.gc.length); if (why){ x.status='dismissed'; x.dropNote=`Doesn’t fit your target: ${why}`; dropped++; } }
-  let gcLeft = d.bracket<=2 ? 0 : d.bracket===3 ? 3 : 99;
-  for (const c of d.cards.main){ const i=card(c.name); if (!i) continue; let why='';
-    if (i.flags.includes('G')){ if (gcLeft>0) gcLeft--; else why = d.bracket<=2 ? `Game Changer: bracket ${d.bracket} allows none` : 'more than three Game Changers for bracket 3'; }
-    if (!why && d.bracket<=3 && i.flags.includes('M')) why = `mass land destruction: not allowed at bracket ${d.bracket}`;
-    if (!why && d.bracket<=2 && i.flags.includes('T')) why = `extra turns: not for bracket ${d.bracket}`;
-    if (why && !d.suggestions.some(x=>x.status==='open' && x.kind==='cut' && norm(x.card)===norm(c.name))){ d.suggestions.push({id:uid6(), kind:'cut', card:c.name, qty:1, category:'synergy', direction:'core', reason:`Over your target: ${why}.`, source:'target', status:'open'}); cuts++; } }
-  if (dropped||cuts){ dedupeSuggestions(d); ensurePairs(d); }
-  return {dropped, cuts};
+// the cards in the deck now that take it past its desired bracket, each with why; locked cards are listed apart and never cut
+function overTarget(d){
+  const b = goalBr(d); if (!b || dbStatus!=='ok') return {cuts:[], locked:[]};
+  const r = BR_RULES[b]; const st = deckStatus(d); const ctx = d.cards.cmd.length ? planCtx(d) : null; const cmd = new Set(d.cards.cmd.map(c=>norm(c.name)));
+  const worth = i => ctx ? cardWorth(ctx, i, 'cut').v : 0; const out = new Map();
+  const put = (i, why) => { const k = norm(i.name); if (!cmd.has(k) && !out.has(k)) out.set(k, {name:i.name, why, i}); };
+  const pick = (names, keep, why) => { const list = names.map(n=>card(n)).filter(i=>i && !cmd.has(norm(i.name))).sort((x,y)=>worth(y)-worth(x)); list.slice(keep).forEach((i, n)=>put(i, why(i, n))); };
+  pick(st.gc, r.gc, () => r.gc ? `more than ${r.gc} Game Changers for bracket ${b}` : `Game Changer: bracket ${b} allows none`);
+  if (!r.mld) for (const n of st.mld){ const i = card(n); if (i) put(i, `mass land denial: not allowed at bracket ${b}`); }
+  pick(st.extraTurns, r.xt, () => r.xt ? `more than one extra-turn card for bracket ${b}` : `extra turns: not for bracket ${b}`);
+  if (r.combo!=='any' && EDH && d.cards.cmd.length) for (const c of comboStatus(d).have){ const w = comboBreaks(d, c); if (!w) continue;
+    if (c.cards.some(n=>out.has(norm(n)))) continue;   // already broken up by another cut
+    const pieces = c.cards.map(n=>card(n)).filter(i=>i && !cmd.has(norm(i.name))).sort((x,y)=>worth(x)-worth(y)); if (pieces.length) put(pieces[0], w); }
+  const keep = ctx ? ctx.keep : keepSet(d); const cuts = [], locked = [];
+  for (const x of out.values()) (keep.has(norm(x.name)) ? locked : cuts).push(x);
+  return {cuts, locked};
 }
-function setTarget(d, bracket, power){
-  const changedB = bracket!=null && bracket!==d.bracket;
-  if (bracket!=null) d.bracket = bracket;
-  if (power!==undefined) d.powerGoal = power;
-  const r = enforceTarget(d);
-  saveDeck(d);
-  if (!claudeOff() && dbStatus==='ok') queueRetarget(d);
-  return {...r, changedB};
+function setGoal(d, b){
+  const prev = goalBr(d); d.goalBr = [1,2,3,4,5].includes(b) ? b : 0;
+  if (prev !== goalBr(d)){ d.goalAt = Date.now(); PCTX.delete(d.id); GF_CACHE.delete(d.id); PLAN_CACHE.delete(d.id); }
+  saveDeck(d); return prev !== goalBr(d);
+}
+// what Claude is told about the deck's target
+function goalText(d, st){
+  st = st || deckStatus(d); const b = goalBr(d); const est = `Locally estimated bracket ${st.bracket.est}: ${st.bracket.why.join(', ')}.`;
+  if (!b) return `GOAL: no power limit and no bracket limit. Make this deck win as many games as possible at a strong table (Game Changers, combos and fast mana are all fine). ${est}`;
+  const [lo, hi] = BR_POWER[b]; const r = BR_RULES[b]; const lp = r1(liveRatings(d).power);
+  return `GOAL: the player wants this deck at BRACKET ${b} (${BRACKETS[b]}) of the official Commander Brackets. Rules for it: ${BR_SAY[b]}${r.gc && r.gc<99?` (the deck has ${st.gc.length} Game Changer${st.gc.length===1?'':'s'} now${st.gc.length?`: ${st.gc.join(', ')}`:''})`:''}. Within those rules, make it as strong as a bracket ${b} deck should be: power about ${lo}-${hi} of 10 (live estimate now ${lp}). ${lp > hi+0.5 ? 'It plays above that: prefer swaps that keep it fair and consistent, and point out cards that push it past the bracket.' : lp < lo ? 'It is below that: favor the strongest upgrades the rules allow.' : 'It is in that range: push toward the top of it with upgrades the rules allow.'} Never suggest an add that breaks these rules; suggest cutting cards that do. ${est}`;
+}
+function goalRule(d){
+  const b = goalBr(d);
+  if (!b) return 'There is no bracket or power limit: Game Changers, fast mana, tutors and two-card combos are all welcome when they make the deck win more.';
+  const r = BR_RULES[b];
+  return `The player's target is bracket ${b} (${BRACKETS[b]}): ${BR_SAY[b]}.${r.gc<99?` Never add a Game Changer that takes the deck past ${r.gc} in total${r.gc?'':' (so none at all)'}.`:''} Inside those rules, suggest whatever raises the win rate most, up to the power a bracket ${b} deck plays at (about ${BR_POWER[b][0]}-${BR_POWER[b][1]} of 10). If the deck breaks a rule now, list the card that breaks it as a core cut.`;
 }
 // re-analysis waits a few seconds so you can adjust both controls first
 function queueRetarget(d){
@@ -2263,7 +2297,7 @@ function queueRetarget(d){
 
 /* ---------- undo: every change to a deck can be taken back, newest first; the history is saved with the deck ---------- */
 const UNDO_ACTS = new Set(['revive','revive-now','revive-all','lock','cons-swap','cons-plan','cons-add','trim-cut','trim-maybe','trim-all','gf-swap','gf-dismiss','gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','land-plan','land-plan-all','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext']);
-function undoSnap(d){ return {cards:JSON.stringify(d.cards), sugg:new Map(d.suggestions.map(x=>[x.id, JSON.stringify(x)])), ids:d.suggestions.map(x=>x.id), likes:JSON.stringify(d.likes||null), maybeRep:JSON.stringify(d.maybeRep||{}), review:JSON.stringify(d.review||null), path:d.path||null, curveProfile:d.curveProfile||null, recFrom:d.recFrom||null, games:JSON.stringify(d.games||[]), bracket:d.bracket, powerGoal:d.powerGoal||null, sig:d.analysis?d.analysis.sig:null}; }
+function undoSnap(d){ return {cards:JSON.stringify(d.cards), sugg:new Map(d.suggestions.map(x=>[x.id, JSON.stringify(x)])), ids:d.suggestions.map(x=>x.id), likes:JSON.stringify(d.likes||null), maybeRep:JSON.stringify(d.maybeRep||{}), review:JSON.stringify(d.review||null), path:d.path||null, curveProfile:d.curveProfile||null, recFrom:d.recFrom||null, games:JSON.stringify(d.games||[]), bracket:d.bracket, powerGoal:d.powerGoal||null, goalBr:goalBr(d), sig:d.analysis?d.analysis.sig:null}; }
 function undoRecord(d, b, label){
   const e = {at:Date.now(), label:String(label||'Last change').slice(0,160)}; let any=false;
   if (b.cards!==JSON.stringify(d.cards)){ e.cards=JSON.parse(b.cards); any=true; }
@@ -2277,6 +2311,7 @@ function undoRecord(d, b, label){
   if (b.path!==(d.path||null)){ e.path=b.path; e.hasPath=1; any=true; }
   if (b.curveProfile!==(d.curveProfile||null)){ e.curveProfile=b.curveProfile; e.hasProf=1; any=true; }
   if (b.games!==JSON.stringify(d.games||[])){ e.games=JSON.parse(b.games); any=true; }
+  if (b.goalBr!==goalBr(d)){ e.goalBr=b.goalBr; e.hasGoal=1; any=true; }
   if (!any) return false;
   // the same setting changed again within two minutes: keep one step that goes back to before the first change
   const last = (d.history||[])[d.history?.length-1];
@@ -2293,7 +2328,7 @@ function undoLast(d){
   if (e.sugg){ const byId = new Map(d.suggestions.map(x=>[x.id,x])); for (const id of e.added||[]) byId.delete(id); for (const x of e.sugg) byId.set(x.id, x);
     const order = e.order||[]; const list = order.filter(id=>byId.has(id)).map(id=>byId.get(id)); for (const [id,x] of byId) if (!order.includes(id)) list.push(x); d.suggestions = list; }
   if ('likes' in e) d.likes = e.likes; if ('maybeRep' in e) d.maybeRep = e.maybeRep; 
-  if (e.hasPath) d.path = e.path; if (e.hasProf) d.curveProfile = e.curveProfile; if (e.hasTarget){ d.bracket = e.bracket; d.powerGoal = e.powerGoal; } if (e.hasRec){ d.recFrom = e.recFrom; d.ownedOnly = e.recFrom==='owned'; } if (e.games) d.games = e.games;
+  if (e.hasPath) d.path = e.path; if (e.hasProf) d.curveProfile = e.curveProfile; if (e.hasTarget){ d.bracket = e.bracket; d.powerGoal = e.powerGoal; } if (e.hasGoal) setGoal(d, e.goalBr); if (e.hasRec){ d.recFrom = e.recFrom; d.ownedOnly = e.recFrom==='owned'; } if (e.games) d.games = e.games;
   if ('sig' in e && d.analysis) d.analysis.sig = e.sig;
   return e;
 }
@@ -2392,7 +2427,7 @@ function renderHome(){
     return `<button class="deck-card" data-act="go" data-v="deck:${esc(d.id)}">
       ${d.cards.cmd[0]&&IMG_INDEX&&IMG_INDEX.has(norm(d.cards.cmd[0].name))?`<span class="hero-bg" data-img="${esc(norm(d.cards.cmd[0].name))}" aria-hidden="true"></span>`:''}
       <div class="top">${d.cards.cmd[0]?`<span class="dthumb" data-img="${esc(norm(d.cards.cmd[0].name))}"></span>`:''}<div style="min-width:0;flex:1"><div class="eyebrow">${esc(d.cards.cmd.map(c=>c.name).join(' & ')||'No commander')}</div><h3>${esc(d.name)}</h3></div>${pips(st.ci)}</div>
-      <div class="row">${sizePill(st)}<span class="pill ${legalBad(st)?'bad':'good'}">${legalBad(st)?'Not legal yet':'Legal'}</span><span class="pill">Bracket ~${st.bracket.est}</span>${a?`<span class="pill ${st.stale?'':'acc'}">${st.stale?'Changed since analysis':esc(a.archetype||'Analyzed')}</span>`:''}</div>
+      <div class="row">${sizePill(st)}<span class="pill ${legalBad(st)?'bad':'good'}">${legalBad(st)?'Not legal yet':'Legal'}</span>${bracketPill(d, st)}${a?`<span class="pill ${st.stale?'':'acc'}">${st.stale?'Changed since analysis':esc(a.archetype||'Analyzed')}</span>`:''}</div>
       <dl class="kv"><dt>${a?'Power grade':'Power grade (estimate)'}</dt><dd>${dbStatus==='ok'&&d.cards.cmd.length?pgHtml(liveRatings(d).power, {num:true}):'–'}</dd><dt>Ramp · draw · removal</dt><dd class="num">${st.roles.ramp||0} · ${st.roles.draw||0} · ${st.roles.removal||0}</dd><dt>Avg. mana value</dt><dd class="num">${st.avgMv?st.avgMv.toFixed(2):'–'}</dd><dt>Plan</dt><dd><span class="num">${dbStatus==='ok'&&(d.suggestions.length||EDH)?planRows(d).rows.filter(IN_PLAN).length:0}</span> changes</dd>${sr?`<dt>Playtest wins</dt><dd class="num">${sr.win[4]}% <span class="muted">(4 players)</span></dd>`:''}</dl>
       ${nm?`<div class="dnext"><span class="eyebrow">Next</span> ${esc(nm.short||(nm.t.length>110?nm.t.slice(0,108)+'…':nm.t))}</div>`:''}
     </button>`; }).join('');
@@ -2437,7 +2472,7 @@ function countsAfterPlan(d){
 }
 const HC = new Map();
 function deckHealth(d){
-  const key = [d.updatedAt, d.simReport&&d.simReport.at, d.review&&d.review.at, d.cards.main.length, d.cards.maybe.length, d.suggestions.length, d.path, S.collection.size, S.decks.map(x=>x.updatedAt).join(','), !!IMG_INDEX, S.sampleState].join('|');
+  const key = [d.updatedAt, goalBr(d), d.simReport&&d.simReport.at, d.review&&d.review.at, d.cards.main.length, d.cards.maybe.length, d.suggestions.length, d.path, S.collection.size, S.decks.map(x=>x.updatedAt).join(','), !!IMG_INDEX, S.sampleState].join('|');
   const hit = HC.get(d.id); if (hit && hit.key===key) return hit.out;
   const out = deckHealthRaw(d); HC.set(d.id, {key, out}); return out;
 }
@@ -2449,6 +2484,7 @@ function deckHealthRaw(d){
   if (!a) out.push({s:'warn', t:'Never analyzed, so there are no suggestions yet', act:'hanalyze', v:d.id, label:'Analyze'});
   else if (st.stale) out.push({s:'warn', t:`The list changed since the last analysis (${ago(a.at)}); suggestions may be out of date`, act:'hanalyze', v:d.id, label:'Re-analyze'});
   else if (daysSince(a.at) > 30) out.push({s:'warn', t:`Last analyzed ${daysSince(a.at)} days ago`, act:'hanalyze', v:d.id, label:'Re-analyze'});
+  if (goalBr(d) && st.bracket.est > goalBr(d)) out.push({s:'warn', t:`Plays like bracket ${st.bracket.est}, above your target of ${goalBr(d)} (${st.bracket.why.join(', ')})`, ...go('sugg','See the plan')});
   if (d.suggestions.length){
     const {rows} = planRows(d); const p = pathOf(d); const pn = (a?.directions||[]).find(x=>x.id===p)?.name;
     const hurts = rows.filter(r=>{ const m=moveAdvice(d,r.s); return m && m.level==='hurts'; });
@@ -2458,8 +2494,8 @@ function deckHealthRaw(d){
     if (noRep.length) out.push({s:'warn', t:`${noRep.length} planned add${noRep.length===1?' has':'s have'} no card to replace`, ...go('sugg','Pick cuts')});
   }
   { const cs = comboStatus(d);
-    if (false) out.push({s:'warn', t:`Two-card combo in a bracket ${d.bracket} deck: ${cs.have.filter(c=>c.infinite).map(c=>c.cards.join(' + ')).join('; ')}`, ...go('status','See combos')});
-    else if (cs.near.some(c=>c.spare)) out.push({s:'info', t:`One card from a combo, and you own the card: ${cs.near.filter(c=>c.spare).slice(0,2).map(c=>`${c.add.name} (with ${c.cards.filter(n=>n!==c.add.name).join(' + ')})`).join('; ')}`, ...go('status','See combos')}); }
+    if (goalBr(d) && goalBr(d)<=2 && cs.have.some(c=>c.infinite)) out.push({s:'warn', t:`Two-card combo in a bracket ${goalBr(d)} deck: ${cs.have.filter(c=>c.infinite).map(c=>c.cards.join(' + ')).join('; ')}`, ...go('status','See combos')});
+    else if (cs.near.some(c=>c.spare && !comboBreaks(d, c))) out.push({s:'info', t:`One card from a combo, and you own the card: ${cs.near.filter(c=>c.spare && !comboBreaks(d, c)).slice(0,2).map(c=>`${c.add.name} (with ${c.cards.filter(n=>n!==c.add.name).join(' + ')})`).join('; ')}`, ...go('status','See combos')}); }
   if (d.simReport && simReportOk(d.simReport)){ const r=d.simReport; const worst = OPP_KEYS.map(k=>[k, r.types[k][4]]).sort((a,b)=>a[1]-b[1])[0];
     if (r.win[4] < FAIR[4]*0.85) out.push({s:'info', t:`Playtest: wins ${r.win[4]}% of 4-player games (fair share 25%), weakest against ${OPP_TYPES[worst[0]].name} (${worst[1]}%)${r.after?`; the plan brings it to ${r.after.win[4]}%`:''}`, ...go('play','See playtest')}); }
   if (d.cards.cmd.length){ const lp=liveRatings(d).power; const ap = planRows(d).rows.length ? liveRatings(d, cardsAfterPlan(d), planWin(d)).power : lp;
@@ -2570,7 +2606,7 @@ async function primeCheck(d, onProg){ await edhReady(d);
   const ownNote = n => { const o=ownInfo(n,d); const c=card(n); const cl2=claims.get(norm(n)); return `${ownLabel(o)}${cl2&&o.binder&&cl2.length>=o.binder?` (spare already planned for ${cl2.join('/')})`:''}, ${PRICE_TXT[c?.price||0]}`; };
   const lines = rows.map((r,i)=>`R${i+1}${r.s.source==='review'?' | ★ HALL OF FAME PICK (fixed: answer keep)':''}${swapTest(d,r.s.id)?` | PLAYTESTED ALONE: ${swapScore(swapTest(d,r.s.id))>=0?'+':''}${swapScore(swapTest(d,r.s.id)).toFixed(1)} win points (4-player ${swapTest(d,r.s.id).d4>=0?'+':''}${swapTest(d,r.s.id).d4})`:''} | ADD ${txt(r.s.card)}\n    ownership: ${ownNote(r.s.card)}\n    REPLACES ${r.rp?txt(r.rp.name):'(nothing chosen)'}\n    current reason: ${r.s.reason}`).join('\n');
   const cands = candidates(d).filter(e=>e.binder).sort((a,b)=>(a.c.rank||99999)-(b.c.rank||99999)).slice(0,120).map(e=>`${e.c.name} | ${e.c.main} | ${e.c.tags.join(',')}${claims.get(norm(e.c.name))?' | planned for '+claims.get(norm(e.c.name)).join('/'):''}`);
-  const prompt = `You are a Hall of Fame Commander deck builder doing the final quality check on a player's upgrade plan. Every swap must be a clear, meaningful upgrade that makes THIS deck win more; there is no bracket, power or price limit. Prefer spare cards the player owns; avoid taking cards out of their other decks.
+  const prompt = `You are a Hall of Fame Commander deck builder doing the final quality check on a player's upgrade plan. Every swap must be a clear, meaningful upgrade that makes THIS deck win more; ${goalBr(d)?`it must also keep the deck inside its bracket ${goalBr(d)} target (${BR_SAY[goalBr(d)]}); there is no price limit`:'there is no bracket, power or price limit'}. Prefer spare cards the player owns; avoid taking cards out of their other decks.
 
 ${deckContext(d, false)}
 THE PLAN (each row adds a card and cuts one):
@@ -2883,7 +2919,7 @@ const FAQ = [
   ['How good are the suggestions?', 'Every suggestion goes through one planner that values each card for your deck: how often your commander’s players run it, how strong it is overall, whether it does a job your deck is short on, how it fits your commander and themes, combos, and what the playtest found. It never cuts the same card twice, a card you locked, or a card from a job you’re short on, and it keeps the land count right. Each swap is marked Strong, Good or Your call. Treat Strong and Good as solid; read the reasons on a Your call.'],
   ['Why does each suggestion show only one reason?', 'So the plan stays easy to read. Each card is ranked from all the data at once, and the reason you see is the one that matters most for your deck. Press Details on any swap to see everything behind it: EDHREC play rates, playtest results, combos, who suggested it and what it changes in the deck.'],
   ['The plan wants to cut a card I love. What do I do?', 'Lock it: press the 🔓 next to it (in the plan, the decklist or the card’s popup). No suggestion will cut it again. You can also press Skip on that swap, or Push back to tell Claude why.'],
-  ['Is there a power or bracket limit?', 'No. Every plan aims for the highest win rate: Game Changers, fast mana, tutors and combos are all fair game. The bracket shown is only a description of how the deck plays.'],
+  ['Is there a power or bracket limit?', 'Only if you set one. By default every plan aims for the highest win rate: Game Changers, fast mana, tutors and combos are all fair game. Pick a Target bracket in a deck’s Settings and the plan, the card suggestions and Claude keep that deck inside the official Commander Brackets rules for it (Game Changers, mass land denial, extra turns, two-card combos), swap out cards that break it, and push it toward the top of that bracket. The playtest then seats it at a table of that bracket.'],
   ['How accurate are power and bracket?', 'Power is shown as a letter grade, F, D, C, B, A, S or S+ (S+ is 9 or more on the 1–10 score behind it, S 8, A 7, B 6, C 5, D 4). It’s an estimate built from the deck’s jobs, curve, card quality and Game Changers, adjusted by Claude’s last analysis. It’s good for comparing decks and seeing what a swap does, not an exact rating. Bracket follows the official rules (Game Changers, two-card combos, extra turns, mass land destruction); bracket 3 decks usually play around power 6.5 to 7.5.'],
   ['How realistic is the playtest?', 'It plays thousands of games against fifteen kinds of opponents (Aggro, Midrange, Control, Big ramp, Combo, Stax, Voltron, Aristocrats, Spellslinger, Go-wide, Tribal, Reanimator, Artifacts, Enchantress, Landfall) at 2-, 3- and 4-player tables. Every game is different: a fresh shuffle, a random seat in turn order, London mulligans, and opponents that stumble on mana, draw their best cards or run more or less removal from one game to the next. Once you log 5 real games with the opponents you faced, the playtest leans toward the decks your table actually plays. It’s a simplified game, so read the findings (how you win, how you lose, what happens after a board wipe) more than the exact percentages. Log your real games and it calibrates to your table.'],
   ['Does it work with partner commanders and backgrounds?', 'Yes. Put both commanders under the Commander heading when you import. Popularity data and combos from both commanders are combined, and the color identity covers both. In Build a deck, pick a commander with Partner, Choose a Background or Friends forever and you can choose its partner.'],
@@ -2916,9 +2952,9 @@ function renderGuide(){
       <li><b>Maybeboard:</b> cards you’re considering, each with the card it would replace.</li>
       <li><b>Playtest:</b> simulated games, the findings, a game log for your real games, and draw odds.</li>
       <li><b>Decklist:</b> your cards as images grouped by type, job or mana value; lock cards; compare with another deck or a pasted list; save versions; export.</li>
-      <li><b>Settings:</b> name, notes for Claude and your locked cards.</li>
+      <li><b>Settings:</b> name, notes for Claude, target bracket and your locked cards.</li>
       <li><b>Undo:</b> every change can be undone from the header or with Ctrl+Z.</li></ul>`)}
-    ${sec('plan', 'The plan', `<p>The plan makes each deck as strong as it can be. There is no power or bracket limit: every swap is picked to raise the win rate. It has two parts:</p>
+    ${sec('plan', 'The plan', `<p>The plan makes each deck as strong as it can be: every swap is picked to raise the win rate, inside the deck’s target bracket if you set one in Settings (then cards that break it are swapped out first). It has two parts:</p>
       <ul class="list-plain gl"><li><b>From your collection</b>: the best swaps using cards you own. Every card in your collection that fits the colors is checked, spares first, then cards in your other decks (marked with the deck they’d come from).</li>
       <li><b>Worth buying</b>: the cards you don’t own that push the deck furthest after those swaps, at any price. <b>Shopping list</b> copies them.</li>
       <li><b>Deck grades</b> at the top show each benchmark as imported → now → with the plan, so you can see what your swaps have done and what the plan will still change. Click one to see how to raise it.</li>
@@ -3009,7 +3045,7 @@ function renderDeck(d){
       ${sizePill(st)}
       <span class="pill ${legalBad(st)?'bad':'good'}">${legalBad(st)?'Not legal yet':'Legal'}</span>
       ${(()=>{ const lp = r1(liveRatings(d).power); const ap = planRows(d).rows.length ? r1(liveRatings(d, cardsAfterPlan(d), planWin(d)).power) : null;
-        return `<span class="pill" title="${esc(st.bracket.why.join(', '))}">Bracket ~${st.bracket.est}</span>
+        return `${bracketPill(d, st)}
         <span class="pill acc" title="Power ${lp.toFixed(1)} of 10: Claude’s last rating, adjusted instantly for every change since.">Power ${pgHtml(lp)}${ap!=null&&PGR(ap)!==PGR(lp)?` <span class="muted">→</span> ${pgHtml(ap)} <span class="muted">with the plan</span>`:ap!=null&&Math.abs(ap-lp)>=0.05?` <span class="muted">(${ap>lp?'higher':'lower'} with the plan)</span>`:''}</span>`; })()}
       <button class="pill acc" style="border:0;cursor:pointer" data-act="tab" data-t="maybe" title="Cards you’re considering">Maybeboard <span class="num">${sum(d.cards.maybe.map(c=>c.q))}</span></button>
       ${d.analysis?`<span class="pill ${st.stale?'':'acc'}" title="${st.stale?'The ratings and stats update live as you change the deck. Re-analyze for fresh suggestions and a new verdict.':''}"><span class="dot"></span>${st.stale?'Changed since analysis · stats are live':'Analyzed '+esc(ago(d.analysis.at))}</span>`:''}
@@ -3149,7 +3185,7 @@ function scorePanel(d, st){
   return `<div class="panel score">
     <div class="scorehead">
       <span class="power" aria-label="Power ${lp.toFixed(1)} of 10"><svg viewBox="0 0 84 84" width="84" height="84"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent-2)"/></linearGradient></defs><circle cx="42" cy="42" r="34" class="trk"/><circle cx="42" cy="42" r="34" class="val" stroke="url(#pg)" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 42 42)"/></svg><b class="pg-in">${PGR(lp)}</b></span>
-      <div style="min-width:0;flex:1"><h2 style="margin:0">Bracket ${st.bracket.est} · ${BRACKET_NAME[st.bracket.est]||''}${false?``:''}</h2>
+      <div style="min-width:0;flex:1"><h2 style="margin:0">Bracket ${st.bracket.est} · ${BRACKET_NAME[st.bracket.est]||''}${goalBr(d)&&goalBr(d)!==st.bracket.est?` <span class="muted" style="font-size:.7em">target ${goalBr(d)}</span>`:''}</h2>
         <p class="muted small" style="margin:2px 0 0">${[th.length?th.join(' / '):null, `power grade ${PGR(lp)} (${lp.toFixed(1)} of 10)`, r?`wins ${r.win[4]}% of 4-player playtests${r.medWin4?`, around turn ${r.medWin4}`:''}`:null, cs.have.length?`${cs.have.length} combo${cs.have.length===1?'':'s'} in the deck`:null].filter(Boolean).join(' · ')}</p>
         <p class="muted small" style="margin:2px 0 0">${esc(st.bracket.why.join(', '))}</p></div>
     </div>
@@ -3195,7 +3231,7 @@ function tabStatus(d, st){
     </div>
     <div class="grid2">
       <div class="panel"><h3>Checks</h3><div class="checks" style="margin-top:10px">${st.checks.map(c=>`<div class="check ${c.s}"><span class="ic">${c.s==='ok'?'✓':'!'}</span><span>${esc(c.t)}</span></div>`).join('')}
-        <div class="check ok"><span class="ic">i</span><span>Plays like bracket ${st.bracket.est} (${BRACKETS[st.bracket.est]}): ${esc(st.bracket.why.join(', '))}. There’s no limit: the plan only cares about winning.</span></div></div></div>
+        ${goalBr(d) ? `<div class="check ${st.bracket.est>goalBr(d)?'warn':'ok'}"><span class="ic">${st.bracket.est>goalBr(d)?'!':'✓'}</span><span>Plays like bracket ${st.bracket.est} (${BRACKETS[st.bracket.est]}), target ${goalBr(d)} (${BRACKETS[goalBr(d)]}): ${esc(st.bracket.why.join(', '))}.${st.bracket.est>goalBr(d)?' The plan swaps out what breaks the target.':''}</span></div>` : `<div class="check ok"><span class="ic">i</span><span>Plays like bracket ${st.bracket.est} (${BRACKETS[st.bracket.est]}): ${esc(st.bracket.why.join(', '))}. No target bracket is set, so the plan only cares about winning (Settings).</span></div>`}</div></div>
       <div class="panel"><div class="row"><h3>Mana curve</h3><span class="spacer"></span><div class="legend"><span><i style="background:var(--accent)"></i>Creatures</span><span><i style="background:var(--accent-2)"></i>Other spells</span></div></div><div class="curve">${curve}</div></div>
     </div>
     <div class="grid2">
@@ -3332,7 +3368,8 @@ function buildRows(d, adds, cuts){
   PLAN_BUSY.add(d.id);
   try{
   const ctx = planCtx(d); const st = ctx.st; const rows = [];
-  const state = {used:new Set(), keep:new Set(), roles:{...st.roles, _met:{}}, lands:ctx.ms.lands};
+  const state = {used:new Set(), keep:new Set(), roles:{...st.roles, _met:{}}, lands:ctx.ms.lands, gc:st.gc.length, xt:st.extraTurns.length};
+  const GB = goalBr(d), fc = overTarget(d);   // the desired bracket, and the cards that take the deck past it
   const claudeCuts = new Map(cuts.map(x=>[norm(x.card), x]));
   const prefer = new Set(claudeCuts.keys());
   let slots = Math.max(0, 100 - st.total);
@@ -3372,18 +3409,23 @@ function buildRows(d, adds, cuts){
   const greedy = (list, isCall) => { const pool = list.slice(); while (pool.length){ let bi = 0, bv = -1e9, bw = null;
       for (let i=0;i<pool.length;i++){ const r = now(pool[i]); const v = typeof r==='number' ? r : r.v; if (v > bv){ bv = v; bi = i; bw = r.w; } }
       const x = pool.splice(bi, 1)[0]; place(bw ? {...x, v:bv, w:bw} : x, !!x.fit); } };
-  const place = (x, transient) => {
+  const place = (x, transient, forced) => {
     const pre0 = {...state.roles};
     const {s, a} = x; if (!a){ rows.push({s, rp:null, cut:null, conf:'call', gain:0, addWhy:s.reason||'', cutWhy:'', note:'This card isn’t in the card database.'}); return; }
+    { const fg = forced && forced.i.flags.includes('G') ? 1 : 0, ft = forced && forced.i.flags.includes('T') ? 1 : 0;
+      const brk = GB ? bracketBreaks(d, a, state.gc - fg, state.xt - ft) : '';
+      if (brk){ if (!transient) rows.push({s, rp:null, cut:null, conf:'call', gain:0, addWhy:cleanReason(s.reason), cutWhy:'', note:`Not for this deck’s bracket ${GB} target: ${brk}.`, overGoal:true}); return; } }
     { const cb = ctx.comboAdds.get(norm(a.name)); const lost = cb && cb.cards.filter(n=>norm(n)!==norm(a.name) && state.used.has(norm(n)));
       if (lost && lost.length){ rows.push({s, rp:null, cut:null, conf:'call', gain:0, addWhy:cleanReason(s.reason), cutWhy:'', note:`Its combo needs ${lost.join(' and ')}, which another swap in the plan cuts.`}); return; } }
     const addV = x.v;
-    if (s.addOnly || (slots > 0 && !transient)){ if (!s.addOnly) slots--; else slots = Math.max(0, slots-1);
+    if (!forced && (s.addOnly || (slots > 0 && !transient))){ if (!s.addOnly) slots--; else slots = Math.max(0, slots-1);
+      if (a.flags.includes('G')) state.gc++; if (a.flags.includes('T')) state.xt++;
       for (const r of a.tags) if (ROLES.includes(r)) state.roles[r] = (state.roles[r]||0)+1; if (a.ptype==='land') state.lands++;
       rows.push({s:s.addOnly?s:{...s, addOnly:true, autoAdd:true}, rp:null, cut:null, conf: addV>=2.5?'strong':addV>=1.2?'good':'call', gain:addV, addWhy: cleanReason(s.reason, [s.replaces], true) || addWhyOf(ctx, a, x.w, pre0) || 'Fits what this deck is doing.', cutWhy:'', note:'', fbAdd: addWhyOf(ctx, a, x.w, pre0) || 'Fits what this deck is doing.'}); return; }
     let rp = null, note = '';
-    const named = s.replaces && d.cards.main.find(c=>norm(c.name)===norm(s.replaces));
-    const engine = bestCut(d, ctx, a, state, prefer);
+    const named = !forced && s.replaces && d.cards.main.find(c=>norm(c.name)===norm(s.replaces));
+    const engine = forced ? null : bestCut(d, ctx, a, state, prefer);
+    if (forced) rp = {name:forced.name, src:'target', i:forced.i, v:-3};
     if (named){ const ni = card(named.name); const block = ni ? cutBlock(ctx, a, ni, state) : 'it isn’t in the card database';
       const nv = ni ? cardWorth(ctx, ni, 'cut', state.roles).v - (prefer.has(norm(named.name)) ? 0.6 : 0) : 99;
       const toolFix = s.source==='mana' || s.source==='curve';   // the color and curve tools already did the land and color math
@@ -3395,18 +3437,20 @@ function buildRows(d, adds, cuts){
     let gain = addV - rp.v; if ((s.source==='mana' || s.source==='curve') && rp.src!=='auto') gain = Math.max(gain, 1.5);
     if (d.simReport && simFresh(d) && (d.simReport.reject||[]).includes(norm(s.card)+'>'+norm(rp.name))){ gain = Math.min(gain, 0.3); if (!note) note = 'Played together with the other swaps, this one lowered the win rate in the playtest.'; }
     let just = '';
-    { const t = swapTest(d, s.id); if (t && t.cut===rp.name){ const sc = swapScore(t); gain += Math.max(-3, Math.min(2, sc*0.35)); if (sc <= -4) gain = Math.min(gain, 0.5);
+    if (!forced){ const t = swapTest(d, s.id); if (t && t.cut===rp.name){ const sc = swapScore(t); gain += Math.max(-3, Math.min(2, sc*0.35)); if (sc <= -4) gain = Math.min(gain, 0.5);
       // a swap whose own playtest came out behind stays only with a reason the simulator can't see; otherwise it drops out of the plan
       if (t.d4 <= -1){ const gapR = a.tags.find(r=>ROLES.includes(r) && ctx.tg[r] && (state.roles[r]||0) < ctx.tg[r][0] && !rp.i.tags.includes(r)); const cb = ctx.comboAdds.get(norm(a.name));
         if (gapR){ const n = state.roles[gapR]||0; just = `Why it’s still here: the playtest of this swap alone came out ${Math.abs(t.d4)}% behind, within its ±2% noise, but the deck has only ${n} ${roleWord(gapR)} cards and wants ${ctx.tg[gapR][0]}–${ctx.tg[gapR][1]}. Short games in the simulator undervalue that.`; }
         else if (cb) just = `Why it’s still here: it completes a combo (${cb.cards.join(' + ')}), a way to win the playtest rarely assembles.`;
         else { gain = Math.min(gain, 0.5); note = `Playtested on its own, this swap lowered 4-player wins by ${Math.abs(t.d4)}%, and nothing the playtest misses makes up for it.`; } } } }   // the playtest of this exact swap: win rate decides
+    if (forced){ gain = Math.max(2.5, gain); note = ''; }   // a card over the bracket target goes out whatever it's worth
     const conf = gain >= 2 ? 'strong' : gain >= 0.8 ? 'good' : 'call';
     if (gain < 0 && !note){ const cw0 = cardWorth(ctx, rp.i, 'cut', state.roles); note = `The planner rates ${rp.name} higher than ${s.card} for this deck${cw0.notes.length?` (${cw0.notes.slice(0,2).join('; ')})`:''}. Make this swap only if you agree with the reason above.`; }
     if (transient && conf==='call') return;
     const pre = {roles:{...state.roles}, lands:state.lands};   // the deck before this swap, for the wording
     if (x.w && x.w.need) state.roles._met[x.w.need.tag] = (state.roles._met[x.w.need.tag]||0)+1;
     { const cb = ctx.comboAdds.get(norm(a.name)); if (cb) for (const n of cb.cards) state.keep.add(norm(n)); }
+    if (rp.i.flags.includes('G')) state.gc--; if (rp.i.flags.includes('T')) state.xt--; if (a.flags.includes('G')) state.gc++; if (a.flags.includes('T')) state.xt++;
     state.used.add(norm(rp.name)); for (const r of rp.i.tags) if (ROLES.includes(r)) state.roles[r] = (state.roles[r]||0)-1; for (const r of a.tags) if (ROLES.includes(r)) state.roles[r] = (state.roles[r]||0)+1;
     if (rp.i.ptype==='land') state.lands--; if (a.ptype==='land') state.lands++;
     const claudeCut = claudeCuts.get(norm(rp.name)) || d.suggestions.find(y=>y.kind==='cut' && y.status==='open' && norm(y.card)===norm(rp.name));
@@ -3421,6 +3465,7 @@ function buildRows(d, adds, cuts){
     let why = aboutCut.length > 30 && !/\b(also removes|would lose|careful)\b/i.test(aboutCut) && !leans(aboutCut) ? cleanReason(aboutCut) : '';
     for (const c of [claudeCut && claudeCut.reason, rp.src!=='auto' && s.swapWhy && s.swapWhyFor && norm(s.swapWhyFor)===norm(rp.name) ? s.swapWhy : '']){
       if (why || !c || startSame(c) || leans(c) || /\b(also removes|would lose|careful|combos?\b.{0,20}(lost|removed))/i.test(c)) continue; const t = cleanReason(c, [s.replaces && norm(s.replaces)!==norm(rp.name) ? s.replaces : null], false, others); if (t) why = t; }
+    if (forced) why = `Over your bracket ${GB} target: ${forced.why}.`;
     if (!why) why = cutWhy(ctx, a, rp.i, pre, cw);
     // the cut Claude wrote this reason for, when the plan now cuts something else: its sentences about that card no longer apply
     const stale = [...new Set([s.origRep, s.replaces, s.swapWhyFor].filter(n=>n && norm(n)!==norm(rp.name)))];
@@ -3430,17 +3475,27 @@ function buildRows(d, adds, cuts){
     const deckNames = d.cards.main.map(c=>c.name).filter(n=>norm(n)!==norm(s.card));
     const fbAdd = addWhyOf(ctx, a, x.w, pre0) || 'Fits what this deck is doing.';
     const addWhy = cleanReason(sents(s.reason).filter(x=>!mentions(x)).join(' '), stale, changed, deckNames) || cleanReason(s.reason, stale, changed, deckNames) || fbAdd;
-    if (changed && why && stale.some(n=>why.includes(n))) why = cutWhy(ctx, a, rp.i, pre, cw);
-    rows.push({s, rp:{name:rp.name, src:rp.src}, cut:claudeCut||null, conf, gain, note, addWhy, cutWhy: why, just, fbAdd, fbCut: cutWhy(ctx, a, rp.i, pre, cw)});
+    if (changed && why && stale.some(n=>why.includes(n)) && !forced) why = cutWhy(ctx, a, rp.i, pre, cw);
+    rows.push({s, rp:{name:rp.name, src:rp.src}, cut:claudeCut||null, conf, gain, note, addWhy, cutWhy: why, just, fbAdd, fbCut: forced ? why : cutWhy(ctx, a, rp.i, pre, cw), ...(forced ? {forced:true, own:!!x.own} : {})});
   };
   // two passes: the best the deck can be with cards you own, then the purchases that push it further
   for (const x of scored) x.own = !!x.a && isOwnCard(x.a.name);
-  const run = list => { const callIds = new Set(); const snap = {used:new Set(state.used), keep:new Set(state.keep), roles:{...state.roles, _met:{...state.roles._met}}, lands:state.lands, slots, n:rows.length};
+  // first, each card over the bracket target is swapped for the best add that keeps the deck inside it, doing the same job when one can
+  const overLeft = [];
+  if (fc.cuts.length){ const taken = new Set(); const order = scored.slice().sort((x,y)=>(y.own-x.own) || (y.v-x.v));
+    for (const f of fc.cuts.slice().sort((x,y)=>(x.i.ptype==='land')-(y.i.ptype==='land'))){
+      const jobs = f.i.tags.filter(t=>ROLES.includes(t) && t!=='land'); const land = f.i.ptype==='land';
+      const ok = x => x.a && !taken.has(x.s.id) && !x.s.addOnly && (x.a.ptype==='land')===land && !state.used.has(norm(x.a.name)) && !bracketBreaks(d, x.a, state.gc - (f.i.flags.includes('G')?1:0), state.xt - (f.i.flags.includes('T')?1:0));
+      const best = order.find(x=>ok(x) && jobs.some(j=>x.a.tags.includes(j))) || order.find(ok);
+      if (!best){ overLeft.push(f); continue; }
+      taken.add(best.s.id); const n0 = rows.length; place(best, false, f); if (rows.length===n0 || !rows[n0].forced) overLeft.push(f); }
+    for (let i=scored.length-1; i>=0; i--) if (taken.has(scored[i].s.id)) scored.splice(i, 1); }
+  const run = list => { const callIds = new Set(); const snap = {used:new Set(state.used), keep:new Set(state.keep), roles:{...state.roles, _met:{...state.roles._met}}, lands:state.lands, gc:state.gc, xt:state.xt, slots, n:rows.length};
     greedy(list); for (const r of rows.slice(snap.n)) if (r.conf==='call') callIds.add(r.s.id);
-    if (callIds.size){ rows.length = snap.n; state.used = snap.used; state.keep = snap.keep; state.roles = snap.roles; state.lands = snap.lands; slots = snap.slots;
+    if (callIds.size){ rows.length = snap.n; state.used = snap.used; state.keep = snap.keep; state.roles = snap.roles; state.lands = snap.lands; state.gc = snap.gc; state.xt = snap.xt; slots = snap.slots;
       greedy(list.filter(x=>!callIds.has(x.s.id))); greedy(list.filter(x=>callIds.has(x.s.id))); } };
   run(scored.filter(x=>x.own)); const nOwn = rows.length; run(scored.filter(x=>!x.own));
-  rows.forEach((r, i)=>{ r.own = i < nOwn; });
+  rows.forEach((r, i)=>{ if (!r.forced) r.own = i < nOwn; });
   // last check over the whole plan: a card added for its combo never stays next to a swap that cuts the other piece
   { const cutBy = new Map(rows.filter(r=>r.rp).map(r=>[norm(r.rp.name), r]));
     for (const r of rows){ if (!r.rp) continue; const cb = ctx.comboAdds.get(norm(r.s.card)); if (!cb) continue;
@@ -3453,15 +3508,15 @@ function buildRows(d, adds, cuts){
       if (r.cutWhy && r.fbCut){ const t = scrubReason(r.cutWhy, ok, bad); r.cutWhy = t.length >= 25 ? t : r.fbCut; } } }
   // a swap from your collection stays in the plan only when the playtest backs it up: no forced swaps once the deck is the best your cards make it
   if (S.prefs.provenOwn!==false) for (const r of rows){
-    if (!r.own || !r.rp || r.conf==='call' || r.s.addOnly || ['mana','curve','color','colorfix','user'].includes(r.s.source)) continue;
+    if (!r.own || !r.rp || r.conf==='call' || r.s.addOnly || r.forced || ['mana','curve','color','colorfix','user'].includes(r.s.source)) continue;
     const t = swapTest(d, r.s.id); if (!t || t.cut!==r.rp.name){ r.unproven = true; continue; }
     const sc = swapScore(t); if (sc >= 1 || r.just) continue;   // the single-swap playtest is noisy (about ±1.5 points): ask for a clear gain
     r.conf = 'call'; r.notProven = true; r.note = `Playtested on its own, this swap came out ${sc>=0?'+':''}${sc.toFixed(1)} win points, which isn’t a real upgrade, so it’s left out of the plan.`; }
   const rank = {strong:0, good:1, call:2};
-  rows.sort((a,b)=>(b.own-a.own) || rank[a.conf]-rank[b.conf] || b.gain-a.gain);
+  rows.sort((a,b)=>(b.own-a.own) || (!!b.forced-!!a.forced) || rank[a.conf]-rank[b.conf] || b.gain-a.gain);
   // short lists: the best few changes in each section; the rest wait as next in line and move up as you make swaps
-  const shown = {true:0, false:0}; for (const r of rows){ r.fresh = fresh.has(norm(r.s.card)); if (r.conf==='call') continue; if (shown[r.own] >= (r.own?PLAN_MAX:BUY_MAX) && !r.s.addOnly){ r.conf = 'more'; continue; } shown[r.own]++; }
-  return {rows, loose:[]};
+  const shown = {true:0, false:0}; for (const r of rows){ r.fresh = fresh.has(norm(r.s.card)); if (r.conf==='call') continue; if (shown[r.own] >= (r.own?PLAN_MAX:BUY_MAX) && !r.s.addOnly && !r.forced){ r.conf = 'more'; continue; } shown[r.own]++; }
+  return {rows, loose:[], over:overLeft, locked:fc.locked};
   } finally { PLAN_BUSY.delete(d.id); }
 }
 function buildRowsOld(d, adds, cuts){
@@ -3599,7 +3654,7 @@ function planRows(d, filtered){
   if (filtered) return planRowsRaw(d, true);
   // the plan reads rules text (rituals, hooks): until it's loaded the plan would come out different, so wait for it
   if (!TEXTS && dbStatus==='ok' && d.cards.cmd.length){ loadTexts().then(T=>{ if (T) softRender(); }); return PLAN_WAIT; }
-  const key = [d.updatedAt, d.suggestions.length, d.suggestions.filter(x=>x.status==='open').length, pathOf(d), deckSig(d), S.decks.map(x=>x.updatedAt).join(','), !!TEXTS, EDH&&Object.keys(EDH.commanders).length, d.simReport&&d.simReport.at, S.collection.size, S.collectionAt, S.collDiff&&S.collDiff.at, S.planNonce||0, d.simReport&&d.simReport.swaps&&d.simReport.swaps.at, d.simReport&&(d.simReport.reject||[]).length, S.prefs.provenOwn!==false].join('|');
+  const key = [d.updatedAt, d.suggestions.length, d.suggestions.filter(x=>x.status==='open').length, pathOf(d), deckSig(d), S.decks.map(x=>x.updatedAt).join(','), !!TEXTS, EDH&&Object.keys(EDH.commanders).length, d.simReport&&d.simReport.at, S.collection.size, S.collectionAt, S.collDiff&&S.collDiff.at, S.planNonce||0, d.simReport&&d.simReport.swaps&&d.simReport.swaps.at, d.simReport&&(d.simReport.reject||[]).length, S.prefs.provenOwn!==false, goalBr(d)].join('|');
   const hit = PLAN_CACHE.get(d.id); if (hit && hit.key===key) return hit.val;
   const val = planRowsRaw(d, false); PLAN_CACHE.set(d.id, {key, val}); return val;
 }
@@ -3682,7 +3737,7 @@ function splurgePicks(d){
   const consider = c => { if (!c || seen.has(c.name)) return; seen.add(c.name); const k = norm(c.name);
     if (inDeck.has(k) || inPlan.has(k) || avoid.has(k) || dismissed.has(k) || c.flags.includes('B') || [...c.ci].some(ch=>!ci.has(ch)) || /Basic/.test(c.type) || c.ptype==='land') return;
     if (!(c.price >= Math.max(3, Math.min(4, (d.budget||4)+1))) || ownedQ(c.name) > 0) return;
-    if (bracketBreaks(d, c, ctx.st.gc.length)) return;
+    if (bracketBreaks(d, c, ctx.st.gc.length, ctx.st.extraTurns.length)) return;
     cands.push({c, w: cardWorth(ctx, c, 'add')}); };
   if (edh) for (const [n] of edh.cards) consider(card(n));
   for (const c of CARDS.values()) if (c.rank && c.rank <= 1500) consider(c);
@@ -3812,10 +3867,11 @@ function tabSugg(d){
   if (dirs.length && !S.pathPicker) setTimeout(()=>schedulePaths(d), 0);
   return `${trimPanel(d)}
     <div class="panel plan2">
-      <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:240px"><div class="eyebrow">The plan · built to win</div>
+      <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:240px"><div class="eyebrow">The plan · ${goalBr(d)?`bracket ${goalBr(d)} · ${BRACKETS[goalBr(d)]}`:'built to win'}</div>
         <h2>${I.ownR.length||I.buyR.length ? `Make ${esc(d.name)} as strong as it can be` : 'No clear upgrades right now'}</h2>
-        <p class="muted small" style="margin:2px 0 0">No power limit. Every swap is chosen to raise the win rate.${busy?' <span class="spin" style="width:10px;height:10px" title="Playtesting your changes"></span>':''}</p></div>
+        <p class="muted small" style="margin:2px 0 0">${goalBr(d)?`Built for bracket ${goalBr(d)}: ${esc(BR_SAY[goalBr(d)])}. Within that, every swap is chosen to raise the win rate.`:'No power limit. Every swap is chosen to raise the win rate.'}${busy?' <span class="spin" style="width:10px;height:10px" title="Playtesting your changes"></span>':''}</p></div>
         <div class="row"><button class="btn ghost" data-act="plan-refresh" title="Check your collection and the latest data again">↻ Refresh</button>${dirs.length?`<button class="btn ghost" data-act="pathpick" aria-expanded="${!!S.pathPicker}">Playstyle</button>`:''}${!d.analysis?`<button class="btn" data-act="analyze" ${claudeOff()?'disabled':''}>Ask Claude for ideas too</button>`:''}${declinedPanel(d)}</div></div>
+      ${goalStrip(d, rows)}
       ${benchStrip(d)}
       <div class="impact3">${impactCol(I,'now','Now')}${I.ownR.length?impactCol(I,'own',`With your cards (${I.ownR.length} swap${I.ownR.length===1?'':'s'})`):''}${I.buyR.length?impactCol(I,'all',`${I.ownR.length?'Plus':'With'} ${I.buyR.length} card${I.buyR.length===1?'':'s'} to buy`, '', I.ownR.length?'own':'now'):''}</div>
       ${(()=>{ const done = d.suggestions.filter(x=>x.kind==='add' && x.status==='applied' && !x.maybe).length; const left = rows.filter(r=>IN_PLAN(r) && (r.rp || r.s.addOnly)).length;
@@ -3833,6 +3889,26 @@ function tabSugg(d){
     ${calls.length?`<details class="panel morefits"><summary><b>Ideas that didn’t make it (${calls.length})</b> <span class="muted small">Suggestions the planner rates no better than the card they’d replace. Details shows why.</span></summary><div class="swaps">${calls.map(r=>swapRow2(d, r)).join('')}</div></details>`:''}
     <div class="row"><button class="linkbtn small" data-act="hist-tog">${S.f.show==='all'?'Hide':'Show'} applied and skipped</button></div>
     ${hist.length?`<section class="group"><div class="sugg">${hist.map(x=>suggItem(d,x)).join('')}</div></section>`:''}`;
+}
+// the desired bracket on the Plan tab: what it allows, where the deck and the plan stand, and anything the plan couldn't fix
+function goalStrip(d, rows){
+  const b = goalBr(d); const plan = planRows(d);
+  if (!b) return `<p class="small muted goalstrip" style="margin:6px 0 0">No target bracket. <button class="linkbtn small" data-act="tab" data-t="settings">Set one in Settings</button> to build for a bracket instead.</p>`;
+  const r = BR_RULES[b]; const st = deckStatus(d); const forced = rows.filter(x=>x.forced);
+  const after = cardsAfterPlan(d); const gcAfter = after.filter(c=>card(c.name)?.flags.includes('G')).length;
+  const lp = r1(liveRatings(d).power), ap = rows.length ? r1(liveRatings(d, after, planWin(d)).power) : lp; const [lo, hi] = BR_POWER[b];
+  const bits = [];
+  if (r.gc < 99) bits.push(`Game Changers ${st.gc.length}${gcAfter!==st.gc.length?` → ${gcAfter}`:''} of ${r.gc}`);
+  bits.push(`power ${lp.toFixed(1)}${ap!==lp?` → ${ap.toFixed(1)}`:''} (bracket ${b} decks play about ${lo}–${hi})`);
+  const warn = [];
+  if (forced.length) warn.push(`${forced.length} swap${forced.length===1?'':'s'} take${forced.length===1?'s':''} out what breaks the target: ${forced.map(x=>esc(x.rp.name)).join(', ')}.`);
+  if ((plan.over||[]).length) warn.push(`No card fits in place of ${plan.over.map(x=>esc(x.name)).join(', ')} (${esc(plan.over[0].why)}); cut ${plan.over.length===1?'it':'them'} by hand.`);
+  if ((plan.locked||[]).length) warn.push(`Locked, so not cut: ${plan.locked.map(x=>`${esc(x.name)} (${esc(x.why)})`).join('; ')}. Unlock in Settings to bring the deck inside bracket ${b}.`);
+  if (ap > hi + 0.5) warn.push(`Even inside the rules it plays above a typical bracket ${b} deck. Consider a higher target, or skip the strongest swaps.`);
+  const stale = d.analysis && d.goalAt && d.analysis.at < d.goalAt;
+  return `<div class="goalstrip small" style="margin:8px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:10px"><b>Target bracket ${b} · ${BRACKETS[b]}</b> <span class="muted">· ${bits.join(' · ')}</span> <button class="linkbtn small" data-act="tab" data-t="settings">Change</button>
+    ${warn.map(w=>`<div style="margin-top:4px">${w}</div>`).join('')}
+    ${stale?`<div style="margin-top:4px">Claude’s ideas were written before you changed the target; the planner already drops any that break it. <button class="linkbtn small" data-act="analyze" ${claudeOff()?'disabled':''}>Re-analyze for bracket ${b}</button></div>`:''}</div>`;
 }
 // Local curve and land fixes, using spare cards you own first.
 function curveFixes(d){
@@ -4659,11 +4735,11 @@ function simNeeds(d){
   return out;
 }
 function greatFits(d){
-  const key = [deckSig(d), !!TEXTS, !!EDH, recFrom(d), d.simReport&&d.simReport.at, d.bracket, d.budget, d.ownedOnly, S.collection.size, S.collectionAt, S.planNonce||0, S.decks.map(x=>x.updatedAt).join(','), d.suggestions.filter(x=>x.status!=='open').length, JSON.stringify(d.likes||{}), d.analysis?.at||0].join('|');
+  const key = [deckSig(d), !!TEXTS, !!EDH, recFrom(d), d.simReport&&d.simReport.at, d.bracket, goalBr(d), d.budget, d.ownedOnly, S.collection.size, S.collectionAt, S.planNonce||0, S.decks.map(x=>x.updatedAt).join(','), d.suggestions.filter(x=>x.status!=='open').length, JSON.stringify(d.likes||{}), d.analysis?.at||0].join('|');
   const hit = GF_CACHE.get(d.id); if (hit && hit.key===key) return hit.val;
   const st = deckStatus(d); const ci = ciOf(d); const tg = targetsFor(d);
   const edh = edhOf(d); const rf = recFrom(d);
-  const comboAdd = new Map(comboStatus(d).near.map(c=>[norm(c.add.name), c]));
+  const comboAdd = new Map(comboStatus(d).near.filter(c=>!comboBreaks(d, c)).map(c=>[norm(c.add.name), c]));
   const inDeck = new Set([...d.cards.cmd,...d.cards.main].map(c=>norm(c.name)));
   const avoid = avoidSet(d); const dismissed = new Set(d.suggestions.filter(x=>x.kind==='add' && x.status==='dismissed').map(x=>norm(x.card)));
   const planned = new Set(d.suggestions.filter(x=>x.kind==='add' && x.status==='open').map(x=>norm(x.card)));
@@ -4686,7 +4762,7 @@ function greatFits(d){
     if (seen.has(c.name)) continue; seen.add(c.name);
     const k = norm(c.name);
     if (inDeck.has(k) || avoid.has(k) || dismissed.has(k) || cutOut.has(k) || /Basic/.test(c.type) || c.flags.includes('B') || !c.rank || c.rank>25000) continue;
-    if ([...c.ci].some(ch=>!ci.has(ch)) || bracketBreaks(d, c, st.gc.length)) continue;
+    if ([...c.ci].some(ch=>!ci.has(ch)) || bracketBreaks(d, c, st.gc.length, st.extraTurns.length)) continue;
     const isLand = c.ptype==='land';
     if (isLand && ci.size===1 && (c.produced||'').length>=3) continue;   // "any color" lands are just worse basics in a one-color deck
     const e = edh ? edh.map.get(k) : null;
@@ -4996,7 +5072,7 @@ async function askFits(d){ await edhReady(d);
   const st = deckStatus(d); const short = st.total < 100;
   const list = greatFits(d).slice(0, 45);
   const lines = list.map((f,i)=>`F${i+1} | ${cardLine(f.c.name, 1, true, 200)} | ${f.own} | ${PRICE_TXT[f.c.price]} | why it was shortlisted: ${f.why.join('; ')||'popular in these colors'}`).join('\n');
-  const prompt = `You are a Hall of Fame Commander deck builder helping a player find the best cards to add to one of their decks (no power or bracket limit: the goal is the highest win rate). ${short?`The deck has ${st.total} cards, so the player wants cards to ADD with nothing cut.`:'Each add will replace a card in the deck.'}
+  const prompt = `You are a Hall of Fame Commander deck builder helping a player find the best cards to add to one of their decks (${goalBr(d)?`the deck is built for bracket ${goalBr(d)} (${BRACKETS[goalBr(d)]}): ${BR_SAY[goalBr(d)]}; within that, the goal is the highest win rate`:'no power or bracket limit: the goal is the highest win rate'}). ${short?`The deck has ${st.total} cards, so the player wants cards to ADD with nothing cut.`:'Each add will replace a card in the deck.'}
 
 ${deckContext(d, false)}${planContext(d)}
 SHORTLIST (scored locally from popularity, themes, gaps and curve; popularity is across all of Commander, not this commander):
@@ -5096,7 +5172,8 @@ function tabSettings(d){
   return `<div class="panel" style="display:flex;flex-direction:column;gap:14px;max-width:780px">
     <div class="field"><label for="st-name">Deck name</label><input id="st-name" value="${esc(d.name)}"></div>
     <div class="field"><label for="st-strategy">Notes for Claude: game plan, what bugs you, what you enjoy</label><textarea id="st-strategy" placeholder="e.g. Feels unfocused. Gets big but can’t close games. No recursion after wipes.">${esc(d.strategy)}</textarea></div>
-    <p class="muted small" style="margin:0">No power or bracket limit: every plan aims for the highest win rate, using your own cards first and then the best cards to buy.</p>
+    <div class="field"><label for="st-bracket">Target bracket</label><select id="st-bracket"><option value="0" ${goalBr(d)?'':'selected'}>No limit: as strong as possible</option>${[1,2,3,4,5].map(b=>`<option value="${b}" ${goalBr(d)===b?'selected':''}>${b} · ${BRACKETS[b]}</option>`).join('')}</select>
+      <p class="muted small" style="margin:4px 0 0">${goalBr(d)?`Bracket ${goalBr(d)} allows ${esc(BR_SAY[goalBr(d)])}. The plan, the card suggestions and Claude keep the deck inside it and push it toward the top of the bracket (power about ${BR_POWER[goalBr(d)][0]}–${BR_POWER[goalBr(d)][1]}); the playtest seats it at a bracket ${goalBr(d)} table.`:'Every plan aims for the highest win rate, using your own cards first and then the best cards to buy. Pick a bracket to build for your playgroup instead.'} It plays like bracket ${deckStatus(d).bracket.est} now.</p></div>
     <label class="small row" style="gap:8px"><input type="checkbox" id="proven-own" ${S.prefs.provenOwn===false?'':'checked'}> Only keep swaps from my collection that the playtest confirms raise the win rate (a deck stays as it is once it’s the best your cards make it)</label>
     <label class="small row" style="gap:8px"><input type="checkbox" id="auto-ana" ${S.prefs.autoAna===false?'':'checked'}> Analyze a new deck on its own once it has 100 cards, and re-analyze automatically once 3 or more cards have changed since the last analysis (all decks; runs after a minute and a half without edits, at most every 10 minutes)</label>
     <div class="field"><label>Locked cards and preferences</label>
@@ -5424,9 +5501,9 @@ document.addEventListener('change', e => {
   if (t.dataset && (t.dataset.mrep || t.dataset.rep)){ const sn=undoSnap(d); setTimeout(()=>{ const nm = t.dataset.rep ? (d.suggestions.find(x=>x.id===t.dataset.rep)||{}).card : t.dataset.mrep; if (undoRecord(d, sn, `Changed the card ${nm||''} replaces`.replace('  ',' '))){ saveDeck(d); render(); toast(`Changed the card ${nm||''} replaces`.replace('  ',' '), true); } }, 0); }
   if (t.dataset && t.dataset.mrep){ d.maybeRep=d.maybeRep||{}; d.maybeRep[norm(t.dataset.mrep)]={n:t.value, s:'user'}; saveDeck(d); render(); return; }
   if (t.dataset && t.dataset.rep){ const s=d.suggestions.find(x=>x.id===t.dataset.rep); if (s && t.value){ s.replaces=t.value; s.repSrc='user'; saveDeck(d); render(); } return; }
-  if (t.id==='tg-bracket' || t.id==='tg-power' || t.id==='st-bracket'){ const sn=undoSnap(d); const r = t.id==='tg-power' ? setTarget(d, null, Number(t.value)) : setTarget(d, Number(t.value));
-    const lbl = t.id==='tg-power' ? `Power goal ${t.value}` : `Target bracket ${t.value}`;
-    undoRecord(d, sn, lbl); saveDeck(d); render(); toast(`${lbl}${r.dropped?` · ${r.dropped} suggestion${r.dropped===1?'':'s'} dropped`:''}${r.cuts?` · ${r.cuts} card${r.cuts===1?'':'s'} marked to cut`:''}`, true, claudeOff()?'':'Re-analyzing in a few seconds so the plan fits'); return; }
+  if (t.id==='st-bracket'){ const sn=undoSnap(d); const b = Number(t.value)||0; if (!setGoal(d, b)) return;
+    const lbl = b ? `Target bracket ${b}` : 'No target bracket'; undoRecord(d, sn, lbl); saveDeck(d); render();
+    const st = deckStatus(d); toast(b ? `${lbl} (${BRACKETS[b]})${st.bracket.est>b?` · the plan now swaps out what breaks it`:''}` : `${lbl}: the plan aims for the highest win rate`, true, d.analysis && !claudeOff() ? 'Re-analyze on the Plan tab so Claude’s ideas fit too' : ''); return; }
   if (t.id==='st-name'){ d.name=t.value.trim()||'Untitled deck'; saveDeck(d); render(); }
   else if (t.id==='st-budget'){ d.budget=Number(t.value); saveDeck(d); }
   else if (t.id==='st-owned'){ d.ownedOnly=t.checked; saveDeck(d); }
@@ -5459,7 +5536,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date

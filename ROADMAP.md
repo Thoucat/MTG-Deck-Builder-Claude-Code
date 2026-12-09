@@ -13,6 +13,7 @@ The weekly update takes the first item under **Next** (see `MAINTENANCE.md`). Re
 - Guide: short animated tour for first-time users.
 
 ## Done
+- 2026-12-09: Target bracket per deck (Settings, default No limit): plan blocks adds that break it and swaps out cards over it (Game Changers, mass land denial, extra turns, two-card combos), Claude prompts carry the rules, playtest table follows the bracket. tests/bracket1.js.
 - 2026-12-09: Skips survive Re-analyze (they were wiped before), recent lost skips recovered from undo history, Declined button always shown.
 - 2026-12-09: Playstyle picker shows each option's playtested win rates and power (same shuffles as the list now); the strongest is Recommended and becomes the default plan. tests/paths1.js.
 - 2026-12-09: Declined list rechecked by today's planner: each card says whether it makes the plan now, with "Bring back the ones worth it"; revived cards get a fresh cut and stay revived after reload.
