@@ -1,6 +1,15 @@
 [
  {
   "date": "2026-12-09",
+  "title": "Skipped cards are no longer forgotten",
+  "items": [
+   "Re-analyze used to erase every card you had skipped, so the Declined list was often empty and its button hidden. Your skips now survive Re-analyze, and Claude won't suggest them again unless you bring them back.",
+   "Recent skips that an earlier Re-analyze erased are recovered from the deck's undo history (the last 20 changes per deck).",
+   "The Declined button now always shows on the Plan tab, next to Refresh, even when nothing is declined yet."
+  ]
+ },
+ {
+  "date": "2026-12-09",
   "title": "Give declined cards a second look",
   "items": [
    "The Declined list on the Plan tab now rechecks every card you skipped or pushed back on with today's planner. Each card says whether it makes the plan now, is next in line, or still isn't an upgrade, and the best ones come first.",

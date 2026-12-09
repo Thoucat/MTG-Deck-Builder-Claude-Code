@@ -934,7 +934,7 @@ function fixDeck(d){
 /* ---------- storage ---------- */
 const LS_KEY = 'spellbook-deck-lab:v2';
 const writeQ = {};
-function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).slice(-120),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
+function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,declRec:d.declRec||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).filter((x,i,a)=>i>=a.length-120 || isUserDecline(x)),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
 function serialColl(){ return {undo:S.collUndo||null, diff:S.collDiff||null, items:[...S.collection.values()].map(c=>[c.name,c.q]), at:S.collectionAt, baseline: S.baseline ? [...S.baseline].filter(([,q])=>q>0) : null}; }
 let lsTimer=null;
 function saveLocal(){ clearTimeout(lsTimer); lsTimer=setTimeout(()=>{ try{ localStorage.setItem(LS_KEY, JSON.stringify({coll:serialColl(), prefs:S.prefs, decks:S.decks.map(d=>({id:d.id,...serialDeck(d)}))})); }catch(e){ toast('Could not save in this browser'); } },400); }
@@ -1560,6 +1560,20 @@ const reviewKeeps = d => (d.review && Array.isArray(d.review.keepCards)) ? d.rev
 const keepSet = d => new Set([...((d.likes&&d.likes.keep)||[]).map(x=>norm(x.name)), ...reviewKeeps(d).map(norm)]);
 const avoidSet = d => new Set(((d.likes&&d.likes.avoid)||[]).map(x=>norm(x.name)));
 function remember(d, list, name, why){ d.likes = d.likes || {keep:[], avoid:[]}; const arr = d.likes[list]; if (!arr.some(x=>norm(x.name)===norm(name))) arr.push({name, why:why||'', at:Date.now()}); }
+// a card you said no to yourself (Skip, Dismiss, Not for me, push back), as opposed to one the plan check dropped
+function isUserDecline(x){ return !!x && x.kind==='add' && x.status==='dismissed' && !x.maybe && (x.declined || !x.dropNote || /^You (pushed back|asked not)/.test(x.dropNote)); }
+// Re-analyze used to replace every suggestion, so skips made before it were forgotten; the undo history still names the recent ones
+function recoverDeclines(d){
+  if (d.declRec) return false; d.declRec = 1; let n = 0;
+  const inDeck = nm => [...d.cards.cmd, ...d.cards.main, ...d.cards.maybe].some(c=>norm(c.name)===norm(nm));
+  const have = nm => d.suggestions.some(x=>x.kind==='add' && norm(x.card)===norm(nm) && x.status!=='open') || ((d.likes&&d.likes.avoid)||[]).some(x=>norm(x.name)===norm(nm));
+  for (const h of (d.history||[])){ const L = String(h.label||''); let nm = null, src = null;
+    let m = L.match(/^Dismissed (.+)$/); if (m){ const s0 = (h.sugg||[]).find(x=>x && norm(x.card)===norm(m[1])); if (s0 && s0.kind==='add'){ nm = s0.card; src = s0; } }
+    m = L.match(/^(.+) won’t be suggested for this deck again$/); if (m) nm = m[1];
+    if (!nm || !card(nm) || inDeck(nm) || have(nm)) continue;
+    const c = card(nm); d.suggestions.push({id:uid6(), kind:'add', card:c.name, qty:1, category:(src&&src.category)||(c.tags.find(t=>CATS.includes(t)&&t!=='land'))||'synergy', direction:'core', reason:(src&&src.reason)||'', source:(src&&src.source)||'fit', status:'dismissed', declined:true, recovered:true}); n++; }
+  return n;
+}
 // cards you declined or pushed back on, so they can be put back into consideration
 function declinedCards(d){
   const inDeck = n => [...d.cards.cmd, ...d.cards.main].some(c=>norm(c.name)===norm(n)); const m = new Map();
@@ -1586,7 +1600,8 @@ function declinedVerdicts(d){
 }
 const DECL_V = {strong:['good','Makes the plan now'], good:['good','Makes the plan now'], more:['acc','Next in line'], call:['','Still not an upgrade']};
 function declinedPanel(d){
-  const dv = declinedVerdicts(d); if (!dv.length) return '';
+  const dv = declinedVerdicts(d);
+  if (!dv.length) return `<details class="declined"${S.declOpen===d.id?' open':''}><summary class="btn ghost" data-act="decl-tog">Declined (0)</summary><div class="declbox"><p class="small muted" style="margin:0">Nothing declined yet. When you press Skip or Dismiss on a suggestion, or push back on it, the card is listed here so you can bring it back later.</p></div></details>`;
   const now = dv.filter(x=>x.verdict!=='call');   // in the plan, or next in line for it
   return `<details class="declined"${S.declOpen===d.id?' open':''}><summary class="btn ghost" data-act="decl-tog">Declined (${dv.length})${now.length?` <span class="pill good">${now.length} worth a second look</span>`:''}</summary><div class="declbox">
     <p class="small muted" style="margin:0 0 8px">Cards you skipped or pushed back on, checked again by today’s planner. Bring one back and it competes for a spot in the plan again.</p>
@@ -1600,7 +1615,7 @@ function reviveData(d, names){
   const want = new Set(names.map(norm)); let n = 0;
   if (d.likes && d.likes.avoid) d.likes.avoid = d.likes.avoid.filter(x=>!want.has(norm(x.name)));
   d.suggestions = d.suggestions.filter(x=>!(x.kind==='add' && x.status==='dismissed' && x.source==='fit' && want.has(norm(x.card))));   // "not for me" markers
-  for (const x of d.suggestions) if (x.kind==='add' && x.status==='dismissed' && want.has(norm(x.card))){ x.status='open'; delete x.dropNote; delete x.maybe; if (x.source==='target') x.source='analysis'; if (x.repSrc==='auto' || x.repSrc==='pair'){ x.replaces=null; x.repSrc=null; } n++; }   // an open 'target' suggestion is dismissed again on load; an old automatic cut is picked again with today's data
+  for (const x of d.suggestions) if (x.kind==='add' && x.status==='dismissed' && want.has(norm(x.card))){ x.status='open'; delete x.dropNote; delete x.maybe; delete x.declined; delete x.recovered; if (x.source==='target') x.source='analysis'; if (x.repSrc==='auto' || x.repSrc==='pair'){ x.replaces=null; x.repSrc=null; } n++; }   // an open 'target' suggestion is dismissed again on load; an old automatic cut is picked again with today's data
   return want.size;
 }
 function applyPrefs(d){
@@ -1703,7 +1718,9 @@ function applyAnalysis(d, r){
     if (s.direction!=='core' && !dirs.some(z=>z.id===s.direction)) s.direction='core';
     if (validSugg(d,s)){ checkRep(d,s); fresh.push(s); } else dropped++;
   }
-  d.suggestions = [...fresh, ...keep];
+  // cards you skipped stay skipped: a new analysis doesn't bring them back or forget them (they stay in the Declined list)
+  const declined = d.suggestions.filter(isUserDecline); const dk = new Set(declined.map(x=>norm(x.card)));
+  d.suggestions = [...fresh.filter(x=>!(x.kind==='add' && dk.has(norm(x.card)))), ...keep, ...declined];
   applyPrefs(d); dedupeSuggestions(d); ensurePairs(d); reviewSync(d);
   S.f.dir='all';
   saveDeck(d); return dropped;
@@ -5145,7 +5162,7 @@ document.addEventListener('click', e => {
     case 'pb-reason': { const st=S.pb[b.dataset.id]; if (st){ st.reason=b.dataset.v; const t=document.getElementById('pbt-'+b.dataset.id); if (t) st.text=t.value; render(); } break; }
     case 'pb-ask': { const s=sg(); const t=document.getElementById('pbt-'+b.dataset.id); if (s && S.pb[s.id]){ if (t) S.pb[s.id].text=t.value; pushBack(d,s); } break; }
     case 'pb-keep': { const s=sg(); if (s){ s.defended = S.pb[s.id]?.reply?.text || ''; s.reason = s.defended || s.reason; delete S.pb[s.id]; saveDeck(d); render(); toast('Kept. The explanation is now the reason on that swap.'); } break; }
-    case 'pb-skip': { const s=sg(); if (s){ const t=document.getElementById('pbt-'+b.dataset.id); if (t && S.pb[s.id]) S.pb[s.id].text=t.value; pbRemember(d,s); s.status='dismissed'; s.dropNote='You pushed back: '+(((S.pb[s.id]||{}).text||'').trim() || PB_REASONS[(S.pb[s.id]||{}).reason] || ''); delete S.pb[s.id]; applyPrefs(d); dedupeSuggestions(d); ensurePairs(d); saveDeck(d); render(); toast('Skipped. Future suggestions for this deck will respect it.'); } break; }
+    case 'pb-skip': { const s=sg(); if (s){ const t=document.getElementById('pbt-'+b.dataset.id); if (t && S.pb[s.id]) S.pb[s.id].text=t.value; pbRemember(d,s); s.status='dismissed'; if (s.kind==='add') s.declined=true; s.dropNote='You pushed back: '+(((S.pb[s.id]||{}).text||'').trim() || PB_REASONS[(S.pb[s.id]||{}).reason] || ''); delete S.pb[s.id]; applyPrefs(d); dedupeSuggestions(d); ensurePairs(d); saveDeck(d); render(); toast('Skipped. Future suggestions for this deck will respect it.'); } break; }
     case 'pb-alt': { const s=sg(); const st=S.pb[s&&s.id]; if (s && st && st.reply && st.reply.alt){ const a=st.reply.alt; pbRemember(d,s);
         if (s.kind==='cut'){ s.card=a.card; } else { if (norm(a.card)!==norm(s.card)){ s.origCard=s.card; s.card=a.card; } if (a.replaces){ s.replaces=a.replaces; s.repSrc='claude'; s.swapWhyFor=a.replaces; s.swapWhy=st.reply.text; } }
         s.reason = st.reply.text; s.deep=''; delete S.pb[s.id]; applyPrefs(d); dedupeSuggestions(d); ensurePairs(d); saveDeck(d); render(); toast('Swap updated'); } break; }
@@ -5179,7 +5196,7 @@ document.addEventListener('click', e => {
       let n=0; for (const r of rows) if (r.rp && doSwap(d,r.s,r.rp.name)) n++;
       saveDeck(d); render(); toast(`Made ${n} swap${n===1?'':'s'}. The deck is still at 100.`); break; }
     case 'maybe': { const s=sg(); if(s && applySugg(d,s,true)){ saveDeck(d); render(); toast(`${s.card} added to the maybeboard`); } break; }
-    case 'dismiss': { const s=sg(); if(s){ s.status='dismissed'; saveDeck(d); render(); } break; }
+    case 'dismiss': { const s=sg(); if(s){ s.status='dismissed'; if (s.kind==='add') s.declined=true; saveDeck(d); render(); } break; }
     case 'reopen': { const s=sg(); if(s){ if (s.status==='applied'){ if (s.kind==='add'){ removeFrom(d.cards.main,s.card,s.qty); if (s.swapped){ putBack(d.cards.main,s.swapped,1,s.swapIdx); delete s.swapIdx; const cs=d.suggestions.find(x=>x.id===(s.swapCut&&s.swapCut.id)); if (cs){ if (s.swapCut.mode==='dec') cs.qty++; else cs.status='open'; } delete s.swapped; delete s.swapCut; } } else { putBack(d.cards.main,s.card,s.qty,s.cutIdx); delete s.cutIdx; } } else if (s.maybe) removeFrom(d.cards.maybe,s.card,s.qty); s.status='open'; delete s.maybe; saveDeck(d); render(); } break; }
     case 'apply-all': { let n=0; for (const s of filterSugg(d).filter(x=>x.status==='open')) if (applySugg(d,s,false)) n++; saveDeck(d); render(); toast(`Applied ${n} change${n===1?'':'s'}`); break; }
     case 'fdir': S.f.dir=b.dataset.v; render(); break;
@@ -5230,7 +5247,7 @@ document.addEventListener('click', e => {
       if (!sg){ const f=gfIndex(d).get(norm(n)); sg = {id:uid6(), kind:'add', card:n, qty:1, category:(i&&i.tags.find(t=>CATS.includes(t)&&t!=='land'))||(i&&i.ptype==='land'?'mana':'synergy'), direction:'core', reason:cap((f?f.why:[]).slice(0,2).join('; ')||'great fit')+'.', source:'fit', status:'open', replaces:r, repSrc:'auto'}; d.suggestions.unshift(sg); }
       if (!doSwap(d, sg, r)){ toast('Couldn’t make that swap'); return; } saveDeck(d); render(); toast(`Swapped in ${n} for ${r}`); break; }
     case 'gf-next': { const m = S.gfSkip[d.id] = S.gfSkip[d.id]||{}; const k = norm(b.dataset.n); (m[k] = m[k]||[]).push(b.dataset.r); render(); break; }
-    case 'gf-dismiss': { const n=b.dataset.n; d.suggestions.push({id:uid6(), kind:'add', card:n, qty:1, category:'synergy', direction:'core', reason:'Marked “not for me” in great fits', source:'fit', status:'dismissed'}); saveDeck(d); render(); toast(`${n} won’t be suggested for this deck again`); break; }
+    case 'gf-dismiss': { const n=b.dataset.n; d.suggestions.push({id:uid6(), kind:'add', card:n, qty:1, category:'synergy', direction:'core', reason:'Marked “not for me” in great fits', source:'fit', status:'dismissed', declined:true}); saveDeck(d); render(); toast(`${n} won’t be suggested for this deck again`); break; }
     case 'cons-show': considerCard(d, b.dataset.n); break;
     case 'cons-clear': delete S.cons[d.id]; render(); break;
     case 'cons-swap': case 'cons-plan': case 'cons-add': { const n=b.dataset.n, r=b.dataset.r||null; const i=card(n); if (!i) return;
@@ -5368,9 +5385,9 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, cardImages, deckContext, planRows, declinedVerdicts, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
-Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d); if (r0||a||b||p0) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
+Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date
 });
 })();
