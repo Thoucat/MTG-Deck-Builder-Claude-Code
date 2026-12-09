@@ -241,6 +241,7 @@ details.coll-import summary{cursor:pointer}
 .pathcard{border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;background:var(--bg)}
 .pathcard.cur{border-color:var(--accent);background:var(--accent-soft)}
 .pathcard p{margin:0;font-size:13px;color:var(--muted);flex:1}
+.pathcard.rec{box-shadow:inset 0 0 0 1px var(--accent)}.pproj{border-top:1px solid var(--line);padding-top:6px;display:grid;gap:2px}.pproj .pbig{font-size:20px;font-weight:700}.pproj .up{color:var(--good,#2a7);font-weight:600}.pproj .down{color:var(--bad,#c33);font-weight:600}.pathnote{margin:12px 0 0;max-width:80ch}
 .group{display:flex;flex-direction:column;gap:8px}
 .group-head{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)}
 .group-head h3{font-size:19px}
@@ -907,7 +908,7 @@ const S = {
   collection:new Map(), collectionAt:0, prefs:{decksOwned:true},
   decks:[], view:'home', tab:'status',
   busy:{}, chatBusy:false, chatDraft:'', chatErr:null, sampleState:'unknown', limits:null,
-  collFilter:'', confirmDelete:false, sim:{}, revBusy:{}, retarget:{}, targetOpen:false, simEx:{}, simRunning:{}, simTimer:{}, popBusy:{}, swapBusy:{}, tagBusy:null, pb:{}, pt:{}, lastLegal:{}, maybeSkip:{}, whyOpen:new Set(), deepBusy:{},
+  collFilter:'', confirmDelete:false, sim:{}, revBusy:{}, retarget:{}, targetOpen:false, simEx:{}, simRunning:{}, simTimer:{}, pathBusy:{}, pathTimer:{}, popBusy:{}, swapBusy:{}, tagBusy:null, pb:{}, pt:{}, lastLegal:{}, maybeSkip:{}, whyOpen:new Set(), deepBusy:{},
   f:{dir:'all',cat:'all',type:'all',own:'all',price:'all',show:'open'},
   fit:{tag:'all',type:'all',src:'all',sort:'fit',limit:8}, fitBusy:{}, gfSkip:{}, bench:{}, smart:{}, odds:{cat:'ramp', k:1, turn:3, draw:false, card:''}, cmpWith:{}, cmpText:{}, listView:'visual', groupBy:'type', editOpen:false, build:null, bf:{colors:new Set(), own:false, limit:12, mine:false, sparesOnly:false, minCov:0, minPow:0, sort:'fit'}, bEst:{}, bEstKey:'', bEstBusy:null, qaddLog:[], cons:{}, chatOpen:(()=>{ try{ return localStorage.getItem('lab.chatOpen')==='1'; }catch(e){ return false; } })()
 };
@@ -934,7 +935,7 @@ function fixDeck(d){
 /* ---------- storage ---------- */
 const LS_KEY = 'spellbook-deck-lab:v2';
 const writeQ = {};
-function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,declRec:d.declRec||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).filter((x,i,a)=>i>=a.length-120 || isUserDecline(x)),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
+function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,declRec:d.declRec||null,pathProj:d.pathProj||null,pathBest:d.pathBest||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).filter((x,i,a)=>i>=a.length-120 || isUserDecline(x)),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
 function serialColl(){ return {undo:S.collUndo||null, diff:S.collDiff||null, items:[...S.collection.values()].map(c=>[c.name,c.q]), at:S.collectionAt, baseline: S.baseline ? [...S.baseline].filter(([,q])=>q>0) : null}; }
 let lsTimer=null;
 function saveLocal(){ clearTimeout(lsTimer); lsTimer=setTimeout(()=>{ try{ localStorage.setItem(LS_KEY, JSON.stringify({coll:serialColl(), prefs:S.prefs, decks:S.decks.map(d=>({id:d.id,...serialDeck(d)}))})); }catch(e){ toast('Could not save in this browser'); } },400); }
@@ -1255,9 +1256,9 @@ function manaStats(cards){
   const avg = n ? mvSum/n : 0;
   return {curve, lands, nonland:n, avg, cheap, rec: Math.max(30, Math.min(42, Math.round(31.42 + 3.13*avg - 0.28*cheap)))};
 }
-function cardsAfterPlan(d, ownOnly){
+function cardsAfterPlan(d, ownOnly, rows){
   const main = d.cards.main.map(c=>({name:c.name,q:c.q}));
-  for (const r of planRows(d).rows){ if (!IN_PLAN(r) || (ownOnly && !r.own)) continue; addTo(main, r.s.card, r.s.qty||1); if (r.rp) removeFrom(main, r.rp.name, 1); }
+  for (const r of (rows || planRows(d).rows)){ if (!IN_PLAN(r) || (ownOnly && !r.own)) continue; addTo(main, r.s.card, r.s.qty||1); if (r.rp) removeFrom(main, r.rp.name, 1); }
   return [...d.cards.cmd, ...main];
 }
 // Colored sources each color needs, after Frank Karsten's numbers for 99-card decks (90% to cast on curve), trimmed a little for Commander ramp.
@@ -3186,7 +3187,7 @@ function tabStatus(d, st){
       ${a.identity?`<p style="margin:0;max-width:75ch"><b>Focus:</b> ${esc(a.identity)}</p>`:''}
       ${r?ratingsHtml(d):''}
       ${a.bracket&&a.bracket.estimate?`<p class="small" style="margin:0"><b>Bracket read: ${a.bracket.estimate} (${esc(BRACKETS[a.bracket.estimate]||'')}).</b> ${esc(a.bracket.reason)}</p>`:''}
-      ${(a.directions||[]).length?`<div class="row small"><span class="muted">Playstyles:</span>${a.directions.map(x=>`<button class="dir" data-act="goto-dir" data-v="${esc(x.id)}">${esc(x.name)}</button>`).join('')}</div>`:''}
+      ${(a.directions||[]).length?`<div class="row small"><span class="muted">Playstyles:</span>${a.directions.map(x=>`<button class="dir" data-act="goto-dir" data-v="${esc(x.id)}">${x.id===recPath(d)?'★ ':''}${esc(x.name)}${d.pathProj&&d.pathProj.rows&&d.pathProj.rows[x.id]?` <span class="muted">${d.pathProj.rows[x.id].win[4]}%</span>`:''}</button>`).join('')}</div>`:''}
     </div>`:`<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div><div class="eyebrow">Quick read</div><h2>Ratings</h2></div>${ratingsHtml(d)}</div><div class="panel empty"><h2>No analysis yet</h2><p class="muted" style="margin:0;max-width:62ch">The numbers below come from the card database. An analysis adds a rating, the deck’s weak spots, three to five playstyles it could lean into, and adds and cuts for each, using your collection first.</p><button class="btn primary" data-act="analyze" ${claudeOff()||dbStatus!=='ok'?'disabled':''}>Analyze with Claude</button></div>`}
     <div class="grid4">
       <div class="panel stat"><span class="v num">${st.total}</span><span class="l">cards of 100</span></div>
@@ -3584,9 +3585,15 @@ function pathOf(d){
   const dirs = d.analysis?.directions||[];
   if (d.path==='none') return 'none';
   if (d.path && dirs.some(x=>x.id===d.path)) return d.path;
-  const rec = d.analysis?.recommended; return rec && dirs.some(x=>x.id===rec) ? rec : (dirs[0]?dirs[0].id:'none');
+  const rec = recPath(d); return rec || (dirs[0]?dirs[0].id:'none');
 }
-function planIds(d){ const p=pathOf(d); return ['core', ...(p!=='none'?[p]:[]), 'chat']; }
+// the recommended playstyle: the one whose plan wins most in the playtest, once each has been played; until then Claude's pick
+function recPath(d){
+  const dirs = d.analysis?.directions||[]; const b = d.pathBest;
+  if (b && b.at===(d.analysis&&d.analysis.at) && (b.id==='none' || dirs.some(x=>x.id===b.id))) return b.id;
+  const rec = d.analysis?.recommended; return rec && dirs.some(x=>x.id===rec) ? rec : (dirs[0]?dirs[0].id:null);
+}
+function planIds(d, p){ p = p || pathOf(d); return ['core', ...(p!=='none'?[p]:[]), 'chat']; }
 const PLAN_CACHE = new Map();
 const PLAN_WAIT = Object.freeze({rows:Object.freeze([]), loose:Object.freeze([]), pending:true});
 function planRows(d, filtered){
@@ -3598,18 +3605,75 @@ function planRows(d, filtered){
   const hit = PLAN_CACHE.get(d.id); if (hit && hit.key===key) return hit.val;
   const val = planRowsRaw(d, false); PLAN_CACHE.set(d.id, {key, val}); return val;
 }
-function planRowsRaw(d, filtered){
-  const ids = planIds(d); const list = (filtered ? filterSugg(d) : d.suggestions).filter(x=>x.status==='open');
+function planRowsRaw(d, filtered, path){
+  const ids = planIds(d, path); const list = (filtered ? filterSugg(d) : d.suggestions).filter(x=>x.status==='open');
   const order = id => ids.indexOf(id);
   const inDeck = new Set([...d.cards.cmd,...d.cards.main].map(c=>norm(c.name))), inMain = new Set(d.cards.main.map(c=>norm(c.name)));
   const adds = list.filter(x=>x.kind==='add' && ids.includes(x.direction) && (isBasic(x.card) || !inDeck.has(norm(x.card)))).sort((a,b)=>((a.source==='review')?-1:0)-((b.source==='review')?-1:0) || order(a.direction)-order(b.direction));
   const cuts = list.filter(x=>x.kind==='cut' && dirsOf(x).some(z=>ids.includes(z)) && inMain.has(norm(x.card)));
   return buildRows(d, adds, cuts);
 }
-function pathCard(d, x, cur, rec){
-  const n = d.suggestions.filter(s=>s.status==='open' && s.kind==='add' && s.direction===x.id).length;
-  return `<div class="pathcard ${cur?'cur':''}"><div class="row" style="gap:6px"><b>${esc(x.name)}</b>${rec?'<span class="pill acc">Recommended</span>':''}${cur?'<span class="pill good">Current</span>':''}</div>
-    <p>${esc(x.summary||'')}</p><div class="row"><span class="muted small">${n} swap${n===1?'':'s'}</span><span class="spacer"></span>${cur?'':`<button class="btn sm" data-act="setpath" data-v="${esc(x.id)}">Use this path</button>`}</div></div>`;
+function pathCard(d, x, cur, rec, pj){
+  const pr = pj && pj.rows[x.id]; const n = pr ? pr.n : d.suggestions.filter(s=>s.status==='open' && s.kind==='add' && s.direction===x.id).length;
+  return `<div class="pathcard ${cur?'cur':''} ${rec?'rec':''}"><div class="row" style="gap:6px"><b>${esc(x.name)}</b>${rec?'<span class="pill acc">Recommended</span>':''}${cur?'<span class="pill good">Current</span>':''}</div>
+    <p>${esc(x.summary||'')}</p>${pathProjHtml(d, pr, pj)}<div class="row"><span class="muted small">${n} swap${n===1?'':'s'}${pr?' in its plan':''}${pr&&pr.same&&!pj.allSame?` · same plan as ${esc(pathName(d, pr.same))}`:''}</span><span class="spacer"></span>${cur?'':`<button class="btn sm" data-act="setpath" data-v="${esc(x.id)}">Use this path</button>`}</div></div>`;
+}
+const pathName = (d, id) => id==='none' ? 'Core fixes only' : ((d.analysis?.directions||[]).find(x=>x.id===id)||{}).name || id;
+// what a playstyle does to the deck: its plan's playtested win rates and power grade, next to the list as it is now
+function pathProjHtml(d, pr, pj){
+  const busy = S.pathBusy[d.id];
+  if (!pr) return `<div class="pproj small muted">${busy?'<span class="spin" style="width:10px;height:10px"></span> Playtesting this playstyle…':'Win rate not playtested yet'}</div>`;
+  const b = pj.base; const stale = !pathProjFresh(d);
+  const dl = (v, w, dg) => v==null||w==null||Math.abs(v-w) < (dg?0.05:0.5) ? '<span class="muted">±0</span>' : `<span class="${v>w?'up':'down'}">${v>w?'+':'−'}${Math.abs(v-w).toFixed(dg)}</span>`;
+  return `<div class="pproj"><div><span class="pbig num">${stale?'≈':''}${pr.win[4]}%</span> ${dl(pr.win[4], b.win[4], 0)} <span class="small muted">4-player wins</span></div>
+    <div class="small">1-on-1 <b class="num">${pr.win[2]}%</b> ${dl(pr.win[2], b.win[2], 0)} · Power ${pgHtml(pr.p, {num:true})} ${dl(pr.p, b.p, 1)}</div></div>`;
+}
+/* Each playstyle, played: the deck after the plan that playstyle leads to (core fixes, its swaps and the planner's own picks),
+   on the same shuffles as the list now, so the differences come from the cards. The one that wins most is recommended. */
+const PATH_N = 400;
+const strHash = t => { let h = 2166136261; for (let i=0;i<t.length;i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h>>>0).toString(36); };
+const pathKey = d => strHash([deckSig(d), d.analysis&&d.analysis.at, (d.analysis?.directions||[]).map(x=>x.id).join(','), d.suggestions.filter(x=>x.status==='open').map(x=>x.id).join(','), S.collection.size, S.collectionAt, calibration().k, mixSig(), powerGoal(d), d.simReport&&(d.simReport.reject||[]).length, d.simReport&&d.simReport.swaps&&Object.keys(d.simReport.swaps.rows||{}).length].join('|'));
+const pathProjFresh = d => d.pathProj && d.pathProj.key===pathKey(d) ? d.pathProj : null;
+async function projectPaths(d){
+  const dirs = d.analysis?.directions||[];
+  if (S.pathBusy[d.id] || !dirs.length || dbStatus!=='ok' || !d.cards.cmd.length || deckStatus(d).total<90) return null;
+  const key = pathKey(d); const ids = [...dirs.map(x=>x.id), 'none'];
+  S.pathBusy[d.id] = {i:0, n:ids.length+1}; softRender();
+  try{
+    await edhReady(d); await loadTexts(); await new Promise(r=>setTimeout(r,20));
+    if (!S.decks.includes(d) || pathKey(d)!==key) return null;
+    const cmdN = new Set(d.cards.cmd.map(c=>norm(c.name)));
+    const lists = ids.map(id=>{ const rows = planRowsRaw(d, false, id).rows; const cards = cardsAfterPlan(d, false, rows); const names = [];
+      for (const c of cards) if (!cmdN.has(norm(c.name))) for (let i=0;i<c.q;i++) names.push(c.name);
+      return {id, cards, names, sig:names.slice().sort().join('|'), n:rows.filter(r=>IN_PLAN(r) && (r.rp || r.s.addOnly)).length}; });
+    const cmd = d.cards.cmd[0].name, partner = d.cards.cmd[1] ? d.cards.cmd[1].name : undefined;
+    const sc = (0.55 + 0.065*powerGoal(d)) * calibration().k; const seed = (Math.random()*1e9)|0;
+    const play = async names => { const P = await podSim(names, cmd, sc, PATH_N, null, {seed, noExamples:true, partner}); return {2:P.sizes[2].win, 3:P.sizes[3].win, 4:P.sizes[4].win}; };
+    const tick = () => { if (S.pathBusy[d.id]) S.pathBusy[d.id].i++; softRender(); };
+    const nowCards = [...d.cards.cmd, ...d.cards.main]; const raw = {base: await play(libraryOf(d))}; tick();
+    const bySig = new Map();
+    for (const L of lists){ if (!S.decks.includes(d) || pathKey(d)!==key) return null;
+      let w = bySig.get(L.sig); if (!w){ w = await play(L.names); bySig.set(L.sig, w); } raw[L.id] = w; tick(); }
+    const R = w => ({2:Math.round(w[2]), 3:Math.round(w[3]), 4:Math.round(w[4])});
+    const rows = {}; for (const L of lists){ const first = lists.find(y=>y.sig===L.sig); rows[L.id] = {win:R(raw[L.id]), p:liveRatings(d, L.cards, Math.round(raw[L.id][4])).power, n:L.n, same: first.id!==L.id ? first.id : null}; }
+    // strongest: most 4-player wins, then 1-on-1 and 3-player, then power. A previous pick stays unless another beats it clearly (the playtest's noise is about ±2 points).
+    const score = id => raw[id][4] + 0.25*(raw[id][2] + raw[id][3])/2 + rows[id].p*0.1;
+    // options that lead to the very same list tie exactly: then Claude's pick among them
+    const cl = d.analysis.recommended; const tieW = id => id===cl ? 1e-6 : 0;
+    let best = ids.slice().sort((a,b)=>(score(b)+tieW(b))-(score(a)+tieW(a)))[0]; const prev = d.pathBest && d.pathBest.at===d.analysis.at ? d.pathBest.id : null;
+    if (prev && prev!==best && raw[prev] && score(best) - score(prev) < 2) best = prev;
+    d.pathProj = {key, at:Date.now(), n:PATH_N, allSame: new Set(lists.map(L=>L.sig)).size===1, base:{win:R(raw.base), p:liveRatings(d, nowCards, Math.round(raw.base[4])).power}, rows, best};
+    const was = pathOf(d); d.pathBest = {id:best, at:d.analysis.at};
+    persist('deck_'+d.id, ()=>serialDeck(d));
+    if (pathOf(d)!==was) setTimeout(()=>scheduleSim(d), 500);   // the default plan follows the strongest playstyle
+    return d.pathProj;
+  } finally { delete S.pathBusy[d.id]; softRender(); }
+}
+// play the playstyles when the plan is on screen and nothing else is playtesting (right away when the picker is open)
+function schedulePaths(d){
+  if (pathProjFresh(d) || S.pathBusy[d.id] || S.pathTimer[d.id] || !(d.analysis?.directions||[]).length) return;
+  if (simPending(d) && !S.pathPicker) return;
+  S.pathTimer[d.id] = setTimeout(()=>{ S.pathTimer[d.id] = null; if (S.decks.includes(d) && S.view==='deck:'+d.id && (!simPending(d) || S.pathPicker)) projectPaths(d); }, S.pathPicker ? 300 : 2500);
 }
 function splurgePicks(d){
   if (dbStatus!=='ok' || !d.cards.cmd.length) return [];
@@ -3728,8 +3792,18 @@ function benchStrip(d){
   return `<details class="mbench" ${S.mbenchOpen!==false?'open':''}><summary><b>Deck grades</b> <span class="muted small">${orig?'as imported → ':''}now${after?' → with the plan':''} · power ${orig?`${PGR(pwO)} → `:''}${PGR(pwN)}${after?` → ${PGR(pwA)}`:''}${after?` · the plan changes ${changed.length} grade${changed.length===1?'':'s'}`:''}</span></summary>
     <div class="mtiles">${tiles}</div><p class="muted small" style="margin:6px 0 0">Pick one for why it got its grade and how to raise it.</p></details>`;
 }
+function pathPicker(d, dirs, p, rec){
+  if (dirs.length) setTimeout(()=>schedulePaths(d), 0);
+  const pj = d.pathProj && d.pathProj.rows && d.pathProj.base ? d.pathProj : null; const busy = S.pathBusy[d.id];
+  const opts = [...dirs, {id:'none', name:'Core fixes only', summary:'Only the changes every version of this deck needs.'}];
+  if (pj) opts.sort((a,b)=>((pj.rows[b.id]||{win:{4:-1}}).win[4] - (pj.rows[a.id]||{win:{4:-1}}).win[4]));
+  const cl0 = d.analysis?.recommended; const clN = cl0 && cl0!==rec && dirs.find(x=>x.id===cl0);
+  const note = pj ? `Each option is this deck after the plan it leads to: the core fixes, that playstyle’s swaps and the planner’s own picks, played ${pj.n} games per table size on the same shuffles as your list now (<b>${pj.base.win[4]}%</b> of 4-player games, power ${pgHtml(pj.base.p, {num:true})}). ${pj.allSame?' <b>Right now every option leads to the same plan:</b> the planner’s strongest picks outrank each playstyle’s own cards, so the choice doesn’t change the deck yet.':` The one that wins most is marked Recommended${d.path?'':' and is the plan you see'}.`}${clN?` Claude’s analysis leaned toward ${esc(clN.name)}; the playtest favors ${esc((opts.find(x=>x.id===rec)||{}).name||'')}.`:''}${busy?` <span class="spin" style="width:10px;height:10px"></span> Updating (${busy.i} of ${busy.n})…`:''}`
+    : busy ? `<span class="spin" style="width:10px;height:10px"></span> Playtesting each playstyle against the same tables (${busy.i} of ${busy.n})…` : 'Each playstyle will be playtested to show its win rate and power.';
+  return `<p class="small muted pathnote">${note}</p><div class="paths">${opts.map(x=>pathCard(d, x, x.id===p, x.id===rec, pj)).join('')}</div>`;
+}
 function tabSugg(d){
-  const dirs = d.analysis?.directions||[]; const p = pathOf(d); const rec = d.analysis?.recommended || (dirs[0]&&dirs[0].id);
+  const dirs = d.analysis?.directions||[]; const p = pathOf(d); const rec = recPath(d);
   if (dbStatus!=='ok' || !d.cards.cmd.length) return `<div class="panel"><p class="muted">${d.cards.cmd.length?'Loading the card database…':'Add a commander to the decklist to get a plan.'}</p></div>`;
   if (planRows(d).pending) return `<div class="panel"><p class="working"><span class="spin"></span>Working out the plan…</p></div>`;
   const {rows} = planRows(d); const I = planImpact(d);
@@ -3737,6 +3811,7 @@ function tabSugg(d){
   const hist = S.f.show==='all' ? d.suggestions.filter(x=>x.status!=='open').slice(-30).reverse() : [];
   const busy = S.simRunning[d.id] || S.swapBusy[d.id];
   const fresh = newCards(); const freshIn = rows.filter(x=>x.fresh && IN_PLAN(x)).length;
+  if (dirs.length && !S.pathPicker) setTimeout(()=>schedulePaths(d), 0);
   return `${trimPanel(d)}
     <div class="panel plan2">
       <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:240px"><div class="eyebrow">The plan · built to win</div>
@@ -3752,8 +3827,7 @@ function tabSugg(d){
         return `<p class="small planwarn"><b>Played together, these swaps win ${r.after.win[4]}% of 4-player playtest games, against ${r.win[4]}% for your list now.</b> Swaps from your collection that the playtest doesn’t back up drop out of the plan on their own; skip any other swap you aren’t sure about.</p>`; })()}
       ${fresh.size?`<p class="small planfresh">${freshIn?`<b>${freshIn} of your new card${freshIn===1?'':'s'}</b> made this plan (marked <span class="chip new">New card</span>).`:`Your ${fresh.size} new card${fresh.size===1?' was':'s were'} checked: none beats what’s in this deck right now.`}</p>`:''}
       <details class="howplan"><summary class="small">How the plan is chosen</summary><p class="small muted">Every card you own that fits the colors is scored for this deck, together with Claude’s ideas, what ${esc(edhOf(d)?edhOf(d).name.split(',')[0]:'this commander')}’s players run on EDHREC, combos and the playtest’s weak spots. First the planner makes the deck as strong as it can with your cards; then it adds the purchases that help most on top of that. Each add replaces the card that does least for the deck. No card is cut twice; locked cards and combo pieces stay; a job the deck is short on never shrinks; the land count stays right. The numbers above come from the live ratings and a 1,000-game playtest of each version.</p></details>
-      ${S.pathPicker?`<div class="paths">${dirs.map(x=>pathCard(d,x,x.id===p,x.id===rec)).join('')}
-        <div class="pathcard ${p==='none'?'cur':''}"><div class="row" style="gap:6px"><b>Core fixes only</b>${p==='none'?'<span class="pill good">Current</span>':''}</div><p>Only the changes every version of this deck needs.</p><div class="row"><span class="spacer"></span>${p==='none'?'':'<button class="btn sm" data-act="setpath" data-v="none">Use this path</button>'}</div></div></div>`:''}
+      ${S.pathPicker?pathPicker(d, dirs, p, rec):''}
     </div>
     ${planSection(d, 'own', I.ownR, rows.filter(r=>r.own && r.conf==='more'))}
     ${planSection(d, 'buy', I.buyR, rows.filter(r=>!r.own && r.conf==='more'))}
@@ -5504,7 +5578,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date
