@@ -13,6 +13,7 @@ The weekly update takes the first item under **Next** (see `MAINTENANCE.md`). Re
 - Guide: short animated tour for first-time users.
 
 ## Done
+- 2026-12-09: Skips survive Re-analyze (they were wiped before), recent lost skips recovered from undo history, Declined button always shown.
 - 2026-12-09: Declined list rechecked by today's planner: each card says whether it makes the plan now, with "Bring back the ones worth it"; revived cards get a fresh cut and stay revived after reload.
 - 2026-12-08: Playtest variety: 15 opponent archetypes (added Tribal, Reanimator, Artifacts, Enchantress, Landfall), random seats with play/draw, London mulligans, opponents that stumble or draw well and vary their lists, no repeat opponents in a pod, table mix from logged games; fixed opponents getting full-speed boards on turns 1–3; recalibrated.
 - 2026-12-07: Declined list to bring skipped cards back; v54 fixes (deleted decks during Re-analyze, review keeps as locks, combo halves, other decks' commanders).
