@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-12-09",
+  "title": "Give declined cards a second look",
+  "items": [
+   "The Declined list on the Plan tab now rechecks every card you skipped or pushed back on with today's planner. Each card says whether it makes the plan now, is next in line, or still isn't an upgrade, and the best ones come first.",
+   "The button shows how many are worth a second look, and “Bring back the ones worth it” brings back just those (Undo works). The list stays open while you go through it.",
+   "A card brought back gets a fresh pick for what it replaces, and cards first suggested under the old power target no longer get dismissed again the next time the app loads."
+  ]
+ },
+ {
   "date": "2026-12-08",
   "title": "New decks are analyzed on their own",
   "items": [

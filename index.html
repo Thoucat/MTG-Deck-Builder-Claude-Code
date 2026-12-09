@@ -515,7 +515,7 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .editbox[open] summary::before{content:'▾ '}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .lchip .iconbtn{background:none;border:0;padding:0 4px;color:var(--muted)}
-.optimized{margin:0;padding:12px 14px;border-radius:var(--r);background:var(--good-soft);color:var(--fg)}.declined>summary{list-style:none}.declined>summary::-webkit-details-marker{display:none}.declined[open]{flex-basis:100%}.declined[open] .declbox{margin-top:8px;max-height:50vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.optimized{margin:0;padding:12px 14px;border-radius:var(--r);background:var(--good-soft);color:var(--fg)}.declined>summary{list-style:none}.declined>summary::-webkit-details-marker{display:none}.declined[open]{flex-basis:100%}.decllist{display:flex;flex-direction:column;gap:6px}.declrow{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}.declrow:first-child{border-top:0}.declname{min-width:0;flex:1}.declwhy{margin-top:2px;overflow-wrap:anywhere}.declrow .btn{flex:none}.declined[open] .declbox{margin-top:8px;max-height:50vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
 .lchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;background:var(--bg);font-size:13px}
 .deck-card{position:relative;isolation:isolate;overflow:hidden}
 .deck-card .hero-bg{position:absolute;inset:-30px;z-index:-1;background-size:cover;background-position:center 25%;filter:blur(30px) saturate(1.2);opacity:0;transition:opacity .4s}
@@ -1567,12 +1567,41 @@ function declinedCards(d){
   for (const x of ((d.likes&&d.likes.avoid)||[])) if (!inDeck(x.name)) m.set(norm(x.name), {name:x.name, why:x.why ? 'You pushed back: '+x.why : 'You asked not to see it'});
   return [...m.values()];
 }
+// what the planner thinks of each declined card today: plan it as if it were back, without changing the deck
+const DECL_CACHE = new Map();
+function declinedVerdicts(d){
+  const dc = declinedCards(d); if (!dc.length || dbStatus!=='ok' || !d.cards.cmd.length) return dc.map(x=>({...x, verdict:'call', gain:0}));
+  const base = planRows(d); if (base.pending) return dc.map(x=>({...x, verdict:'call', gain:0}));
+  const key = ((PLAN_CACHE.get(d.id)||{}).key||'') + '|' + dc.map(x=>norm(x.name)).join(',');
+  const hit = DECL_CACHE.get(d.id); if (hit && hit.key===key) return hit.val;
+  // bring them all back on a copy of the deck, exactly as the buttons would, and let the planner build the plan
+  const tmp = {...d, suggestions: JSON.parse(JSON.stringify(d.suggestions)), likes: d.likes ? JSON.parse(JSON.stringify(d.likes)) : d.likes};
+  reviveData(tmp, dc.map(x=>x.name)); dedupeSuggestions(tmp); ensurePairs(tmp);
+  let rows = []; try{ rows = planRowsRaw(tmp, false).rows; }catch(e){ console.warn('declined check', e); }
+  const by = new Map(rows.map(r=>[norm(r.s.card), r]));
+  const rank = {strong:0, good:1, more:2, call:3};
+  const val = dc.map(x=>{ const r = by.get(norm(x.name)); const verdict = !r ? 'call' : r.conf; return {...x, verdict, gain: r ? r.gain||0 : 0, cut: r && r.rp ? r.rp.name : null, own: !!(r && r.own)}; })
+    .sort((a,b)=>rank[a.verdict]-rank[b.verdict] || b.gain-a.gain);
+  DECL_CACHE.set(d.id, {key, val}); return val;
+}
+const DECL_V = {strong:['good','Makes the plan now'], good:['good','Makes the plan now'], more:['acc','Next in line'], call:['','Still not an upgrade']};
+function declinedPanel(d){
+  const dv = declinedVerdicts(d); if (!dv.length) return '';
+  const now = dv.filter(x=>x.verdict!=='call');   // in the plan, or next in line for it
+  return `<details class="declined"${S.declOpen===d.id?' open':''}><summary class="btn ghost" data-act="decl-tog">Declined (${dv.length})${now.length?` <span class="pill good">${now.length} worth a second look</span>`:''}</summary><div class="declbox">
+    <p class="small muted" style="margin:0 0 8px">Cards you skipped or pushed back on, checked again by today’s planner. Bring one back and it competes for a spot in the plan again.</p>
+    <div class="decllist">${dv.map(x=>{ const [cls, lab] = DECL_V[x.verdict]||DECL_V.call; return `<div class="declrow"><div class="declname">${cl(x.name)} <span class="pill ${cls}">${lab}</span>${x.cut&&cls==='good'?`<span class="small muted"> · replaces ${esc(x.cut)}</span>`:''}${x.why?`<div class="small muted declwhy">${esc(x.why)}</div>`:''}</div><button class="btn sm ghost" data-act="revive" data-n="${esc(x.name)}" aria-label="Bring ${esc(x.name)} back" title="Bring back">↺ Bring back</button></div>`; }).join('')}</div>
+    <div class="row" style="margin-top:8px">${now.length?`<button class="btn sm primary" data-act="revive-now">Bring back the ${now.length} worth it</button>`:''}<button class="btn sm" data-act="revive-all">Bring all ${dv.length} back</button></div></div></details>`;
+}
 function reviveCards(d, names){
+  const n = reviveData(d, names); dedupeSuggestions(d); ensurePairs(d); PLAN_CACHE.clear(); GF_CACHE.clear(); PCTX.clear(); DECL_CACHE.clear(); return n;
+}
+function reviveData(d, names){
   const want = new Set(names.map(norm)); let n = 0;
   if (d.likes && d.likes.avoid) d.likes.avoid = d.likes.avoid.filter(x=>!want.has(norm(x.name)));
   d.suggestions = d.suggestions.filter(x=>!(x.kind==='add' && x.status==='dismissed' && x.source==='fit' && want.has(norm(x.card))));   // "not for me" markers
-  for (const x of d.suggestions) if (x.kind==='add' && x.status==='dismissed' && want.has(norm(x.card))){ x.status='open'; delete x.dropNote; n++; }
-  dedupeSuggestions(d); ensurePairs(d); PLAN_CACHE.clear(); GF_CACHE.clear(); PCTX.clear(); return want.size;
+  for (const x of d.suggestions) if (x.kind==='add' && x.status==='dismissed' && want.has(norm(x.card))){ x.status='open'; delete x.dropNote; delete x.maybe; if (x.source==='target') x.source='analysis'; if (x.repSrc==='auto' || x.repSrc==='pair'){ x.replaces=null; x.repSrc=null; } n++; }   // an open 'target' suggestion is dismissed again on load; an old automatic cut is picked again with today's data
+  return want.size;
 }
 function applyPrefs(d){
   const keep = keepSet(d), avoid = avoidSet(d); let changed=false;
@@ -2215,7 +2244,7 @@ function queueRetarget(d){
 }
 
 /* ---------- undo: every change to a deck can be taken back, newest first; the history is saved with the deck ---------- */
-const UNDO_ACTS = new Set(['revive','revive-all','lock','cons-swap','cons-plan','cons-add','trim-cut','trim-maybe','trim-all','gf-swap','gf-dismiss','gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','land-plan','land-plan-all','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext']);
+const UNDO_ACTS = new Set(['revive','revive-now','revive-all','lock','cons-swap','cons-plan','cons-add','trim-cut','trim-maybe','trim-all','gf-swap','gf-dismiss','gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','land-plan','land-plan-all','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext']);
 function undoSnap(d){ return {cards:JSON.stringify(d.cards), sugg:new Map(d.suggestions.map(x=>[x.id, JSON.stringify(x)])), ids:d.suggestions.map(x=>x.id), likes:JSON.stringify(d.likes||null), maybeRep:JSON.stringify(d.maybeRep||{}), review:JSON.stringify(d.review||null), path:d.path||null, curveProfile:d.curveProfile||null, recFrom:d.recFrom||null, games:JSON.stringify(d.games||[]), bracket:d.bracket, powerGoal:d.powerGoal||null, sig:d.analysis?d.analysis.sig:null}; }
 function undoRecord(d, b, label){
   const e = {at:Date.now(), label:String(label||'Last change').slice(0,160)}; let any=false;
@@ -3694,7 +3723,7 @@ function tabSugg(d){
       <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:240px"><div class="eyebrow">The plan · built to win</div>
         <h2>${I.ownR.length||I.buyR.length ? `Make ${esc(d.name)} as strong as it can be` : 'No clear upgrades right now'}</h2>
         <p class="muted small" style="margin:2px 0 0">No power limit. Every swap is chosen to raise the win rate.${busy?' <span class="spin" style="width:10px;height:10px" title="Playtesting your changes"></span>':''}</p></div>
-        <div class="row"><button class="btn ghost" data-act="plan-refresh" title="Check your collection and the latest data again">↻ Refresh</button>${dirs.length?`<button class="btn ghost" data-act="pathpick" aria-expanded="${!!S.pathPicker}">Playstyle</button>`:''}${!d.analysis?`<button class="btn" data-act="analyze" ${claudeOff()?'disabled':''}>Ask Claude for ideas too</button>`:''}${(()=>{ const dc = declinedCards(d); return dc.length ? `<details class="declined"><summary class="btn ghost">Declined (${dc.length})</summary><div class="declbox"><p class="small muted" style="margin:0 0 6px">Cards you skipped or pushed back on. Bring one back and the planner considers it again.</p><div class="chips">${dc.map(x=>`<span class="lchip" title="${esc(x.why)}">${cl(x.name)}<button class="iconbtn" data-act="revive" data-n="${esc(x.name)}" aria-label="Bring ${esc(x.name)} back" title="Bring back">↺</button></span>`).join('')}</div><button class="btn sm" data-act="revive-all" style="margin-top:8px">Bring all ${dc.length} back</button></div></details>` : ''; })()}</div></div>
+        <div class="row"><button class="btn ghost" data-act="plan-refresh" title="Check your collection and the latest data again">↻ Refresh</button>${dirs.length?`<button class="btn ghost" data-act="pathpick" aria-expanded="${!!S.pathPicker}">Playstyle</button>`:''}${!d.analysis?`<button class="btn" data-act="analyze" ${claudeOff()?'disabled':''}>Ask Claude for ideas too</button>`:''}${declinedPanel(d)}</div></div>
       ${benchStrip(d)}
       <div class="impact3">${impactCol(I,'now','Now')}${I.ownR.length?impactCol(I,'own',`With your cards (${I.ownR.length} swap${I.ownR.length===1?'':'s'})`):''}${I.buyR.length?impactCol(I,'all',`${I.ownR.length?'Plus':'With'} ${I.buyR.length} card${I.buyR.length===1?'':'s'} to buy`, '', I.ownR.length?'own':'now'):''}</div>
       ${(()=>{ const done = d.suggestions.filter(x=>x.kind==='add' && x.status==='applied' && !x.maybe).length; const left = rows.filter(r=>IN_PLAN(r) && (r.rp || r.s.addOnly)).length;
@@ -5138,6 +5167,8 @@ document.addEventListener('click', e => {
     case 'plan-refresh': { S.planNonce = (S.planNonce||0)+1; PLAN_CACHE.clear(); GF_CACHE.clear(); PCTX.clear(); render();
       const made = planHits([...newCards()]).filter(x=>x.deck===d.name); toast('Plan refreshed', false, made.length ? `New cards in it: ${made.map(x=>x.card).join(', ')}` : 'It checked your whole collection, the latest data and the playtest.'); break; }
     case 'revive': { const n=b.dataset.n; reviveCards(d, [n]); saveDeck(d); render(); toast(`${n} is back in consideration for the plan`); break; }
+    case 'decl-tog': S.declOpen = S.declOpen===d.id ? null : d.id; break;   // the <details> opens itself; this keeps it open across renders
+    case 'revive-now': { const dn=declinedVerdicts(d).filter(x=>x.verdict!=='call'); reviveCards(d, dn.map(x=>x.name)); saveDeck(d); render(); toast(`${dn.length} card${dn.length===1?' is':'s are'} back in consideration: ${dn.map(x=>x.name).join(', ')}`); break; }
     case 'revive-all': { const dc=declinedCards(d); reviveCards(d, dc.map(x=>x.name)); saveDeck(d); render(); toast(`${dc.length} declined card${dc.length===1?' is':'s are'} back in consideration`); break; }
     case 'plansort': S.planSort = S.planSort==='playtest' ? 'plan' : 'playtest'; render(); break;
     case 'pathpick': S.pathPicker=!S.pathPicker; render(); break;
@@ -5337,7 +5368,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, cardImages, deckContext, planRows, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, cardImages, deckContext, planRows, declinedVerdicts, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d); if (r0||a||b||p0) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date
