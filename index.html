@@ -427,6 +427,14 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .pgrade.g-good{background:color-mix(in srgb, var(--accent) 22%, transparent);color:var(--accent)}.pgrade.g-mid{background:color-mix(in srgb, var(--warn) 22%, transparent);color:var(--warn)}.pgrade.g-bad{background:color-mix(in srgb, var(--bad) 22%, transparent);color:var(--bad)}
 .pgrade.big{font-size:1.25em;height:1.4em}
 .power b.pg-in{font:700 30px var(--f-display)}
+.roast h2{font-size:1.25rem;margin:2px 0 0}.graces{margin:10px 0 0}
+.burn{border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg);margin-top:10px;display:flex;flex-direction:column;gap:6px}
+.burn.heat3{border-left-color:var(--bad)}.burn.heat2{border-left-color:var(--warn)}.burn.heat1{border-left-color:color-mix(in srgb,var(--warn) 40%,var(--line))}
+.burnhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.burnhead h3{margin:0;flex:1;min-width:0}.burn .heat{font-size:.9rem;letter-spacing:-2px}
+.burn .said{margin:0;font-weight:500}.burn .facts{margin:0}
+.rfixes{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:8px 10px;border-radius:10px;background:var(--sunk)}.rfixes.none{display:block}.rfixes .eyebrow{flex-basis:100%}
+.rfix{display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;min-width:0}
+.s-roast{margin:4px 0 0;color:var(--bad)}.s-roast .linkbtn{color:inherit;font-weight:600}
 .bfixbox{margin-top:10px;padding:10px 12px;border-radius:10px;background:var(--sunk)}.bcands{display:grid;gap:6px;margin-top:6px}.bcand{display:flex;gap:10px;align-items:center}.bcand .sthumb{width:34px;height:47px}.bfix{margin:4px 0 8px;padding-left:18px}
 .mbench{margin:10px 0;border:1px solid var(--line);border-radius:10px;padding:8px 12px}.mbench summary{cursor:pointer}.mtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:6px;margin-top:8px}
 .tapnote{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--line);padding-top:10px}
@@ -1392,6 +1400,7 @@ function deckContext(d, withText){
   if (d.cards.maybe.length) t += `\nMAYBEBOARD (not in deck):\n${d.cards.maybe.map(c=>c.name).join('; ')}\n`;
   t += manaLine(d);
   t += playtestLine(d);
+  t += roastLine(d);
   t += gamesLine(d);
   t += `\nSTATS: ${st.lands} lands, avg mana value ${st.avgMv.toFixed(2)}. Tag counts: ${Object.entries(st.roles).map(([k,v])=>`${k} ${v}`).join(', ')}. Themes: ${Object.entries(st.themes).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`${k} ${v}`).join(', ')}.\n`;
   return t;
@@ -3037,7 +3046,7 @@ function renderDeck(d){
   { const legal = st.total===100 && !legalBad(st); const was = S.lastLegal[d.id]; S.lastLegal[d.id]=legal; if (was===false && legal) setTimeout(()=>{ const tt=$('#toast'); if (tt && !tt.hidden && tt.querySelector('[data-act=undo]')) tt.insertAdjacentHTML('beforeend', '<span class="toast-sub">✨ 100 cards and legal. Shuffle up!</span>'); else toast('✨ 100 cards and legal. Shuffle up!'); const h=document.querySelector('.deck-head'); if (h && !matchMedia('(prefers-reduced-motion: reduce)').matches){ h.classList.remove('cheer'); void h.offsetWidth; h.classList.add('cheer'); } }, 50); } const open=d.suggestions.filter(s=>s.status==='open');
   const busy = S.busy[d.id];
   if (S.tab==='fits') S.tab='sugg';
-  const tabs = [['status','Overview'],['sugg',(()=>{ const n=d.suggestions.length||EDH?planRows(d).rows.filter(IN_PLAN).length:0; return `Plan${n?` (${n})`:''}`; })()],['curve','Curve'],['maybe',`Maybeboard${d.cards.maybe.length?` (${sum(d.cards.maybe.map(c=>c.q))})`:''}`],['play','Playtest'],['list','Decklist'],['settings','Settings']];
+  const tabs = [['status','Overview'],['sugg',(()=>{ const n=d.suggestions.length||EDH?planRows(d).rows.filter(IN_PLAN).length:0; return `Plan${n?` (${n})`:''}`; })()],['roast',(()=>{ let n=0; try { const R=roastOf(d); n=R?R.burns.filter(b=>b.heat>=2).length:0; } catch(e){} return `Roast${n?` (${n})`:''}`; })()],['curve','Curve'],['maybe',`Maybeboard${d.cards.maybe.length?` (${sum(d.cards.maybe.map(c=>c.q))})`:''}`],['play','Playtest'],['list','Decklist'],['settings','Settings']];
   setTimeout(()=>fillTileImages(),0);
   $('#view').innerHTML = `${dbBanner()}
   <div class="deck-head hero">
@@ -3063,7 +3072,7 @@ function renderDeck(d){
   <div class="deck-layout ${S.chatOpen?'chat-on':''}">
     <section style="min-width:0">
       <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="tab" data-t="${k}" aria-selected="${S.tab===k}">${esc(l)}</button>`).join('')}</div>
-      <div class="tabpanel">${S.tab==='status'?tabStatus(d,st):S.tab==='sugg'?tabSugg(d):S.tab==='maybe'?tabMaybe(d):S.tab==='play'?tabPlay(d):S.tab==='curve'?tabCurve(d):S.tab==='list'?tabList(d,st):tabSettings(d)}</div>
+      <div class="tabpanel">${S.tab==='status'?tabStatus(d,st):S.tab==='sugg'?tabSugg(d):S.tab==='roast'?tabRoast(d):S.tab==='maybe'?tabMaybe(d):S.tab==='play'?tabPlay(d):S.tab==='curve'?tabCurve(d):S.tab==='list'?tabList(d,st):tabSettings(d)}</div>
       ${dbStatus==='ok' && S.tab!=='sugg' ? `<div class="dock">${(S.dockMin || S.tab==='list') && !S.dockOpen ? `<button class="nextpill" data-act="dock-open" aria-expanded="false"><span class="eyebrow">Next step</span> ▸</button>` : nextMoveBar(d)}</div>` : ''}
     </section>
     <aside class="panel chat" id="chat" aria-label="Ask Claude about this deck" ${S.chatOpen?'':'hidden'}>${chatInner(d)}</aside>
@@ -3198,6 +3207,154 @@ function scorePanel(d, st){
       ${benchFix(d, item)}
       ${item.cards.length?`<div class="ledger"><div class="eyebrow">Card ledger · ${item.cards.length} card${item.cards.length===1?'':'s'}</div><p style="margin:4px 0 0">${item.cards.slice(0,40).map(n=>cl(n.replace(/ ×\d+$/,''), n)).join('<span class="dotsep"> · </span>')}</p></div>`:''}</div>`:''}
   </div>`;
+}
+// ---- Roast my deck: the deck's glaring weak spots, said bluntly, each tied to the plan swaps that fix it ----
+// Every burn comes from a number the app already measures (benchmarks, mana, playtest), so the joke always has a receipt.
+// Matchup notes per playtest opponent; an archetype added later without an entry falls back to its blurb.
+const ROAST_OPP = {
+  aggro:{why:'fast creatures are hitting you before your engine starts', fix:'cheap removal, blockers and a board wipe', tags:['sweeper','removal']},
+  midrange:{why:'a deck with solid creatures and some removal simply out-values you', fix:'card draw and cheaper answers', tags:['draw','removal']},
+  control:{why:'their wipes and counters leave you empty-handed', fix:'card draw, recursion and protection to rebuild after wipes', tags:['draw','recursion','protection']},
+  ramp:{why:'their huge threats land and you have no answer', fix:'hard removal, and counters for the biggest ones', tags:['removal','interaction']},
+  combo:{why:'they go off and nothing in your hand can stop it', fix:'instant-speed counters, discard or removal', tags:['interaction','removal']},
+  stax:{why:'taxes and lock pieces leave your hand stuck', fix:'cheap ramp and artifact or enchantment removal', tags:['ramp','removal']},
+  voltron:{why:'one suited-up commander kills you with commander damage', fix:'instant-speed spot removal and chump blockers', tags:['removal','interaction']},
+  aristo:{why:'their drain loops kill the table before you close', fix:'a faster finisher and ways to break their loop', tags:['finisher','interaction','removal']},
+  spells:{why:'their removal and counters pick your key cards apart', fix:'protection and more card draw', tags:['protection','draw']},
+  tokens:{why:'a wide token board overruns you', fix:'board wipes', tags:['sweeper']},
+  tribal:{why:'tribal lords snowball past you', fix:'board wipes and removal for the lords', tags:['sweeper','removal']},
+  reanimator:{why:'they cheat huge creatures back faster than you can answer', fix:'instant removal and graveyard hate', tags:['removal','interaction']},
+  artifacts:{why:'fast mana and artifact combos race you', fix:'counters and artifact removal', tags:['interaction','removal']},
+  enchant:{why:'attack taxes stall your board while they draw cards', fix:'finishers that win without attacking, and enchantment removal', tags:['finisher','removal']},
+  lands:{why:'their landfall token army outgrows you', fix:'board wipes', tags:['sweeper','removal']},
+  theft:{why:'they steal your best threats and beat you with them', fix:'removal you can aim at your own stolen cards, and cheaper threats', tags:['removal','protection']},
+  mill:{why:'they empty your library before you close', fix:'recursion and a faster finisher', tags:['recursion','finisher']},
+  walkers:{why:'their planeswalkers tick up while nobody attacks them', fix:'removal that hits planeswalkers and evasive pressure', tags:['removal','finisher']},
+  slug:{why:'their pings and burn wear you down before you set up', fix:'cheap blockers, lifegain and a faster finisher', tags:['finisher','removal']},
+};
+const ROAST_ROLE = {
+  ramp:(v,lo)=>`${v} ramp card${v===1?'':'s'} for a deck that wants ${lo}. Enjoy holding six-drops on turn five while everyone else plays Magic.`,
+  draw:(v,lo)=>`${v} card-draw spell${v===1?'':'s'} (it wants ${lo}). By turn seven this deck is top-decking and praying.`,
+  removal:(v,lo)=>`${v} way${v===1?'':'s'} to answer a threat (it wants ${lo}). When someone lands a bomb, the plan is to ask nicely.`,
+  sweeper:(v,lo)=>`${v} board wipe${v===1?'':'s'} (it wants ${lo}). If the table goes wide, the only reset button is the concede button.`,
+  interaction:(v,lo)=>`${v} counter or discard spell${v===1?'':'s'} (it wants ${lo}). A combo player can go off and you get a front-row seat.`,
+  protection:(v,lo)=>`${v} way${v===1?'':'s'} to protect your key pieces (it wants ${lo}). One removal spell and the whole plan folds.`,
+  recursion:(v,lo)=>`${v} way${v===1?'':'s'} to get cards back (it wants ${lo}). Whatever dies stays dead.`,
+  finisher:(v,lo)=>`${v} real finisher${v===1?'':'s'} (it wants ${lo}). It builds a lovely board, then keeps admiring it.`,
+  tutor:(v,lo)=>`${v} tutor${v===1?'':'s'} (it wants ${lo}). The key cards show up when the deck feels like it.`,
+};
+const ROAST_SHORT = {ramp:'short on ramp', draw:'runs out of cards', removal:'can’t answer threats', sweeper:'no reset button', interaction:'can’t stop combos', protection:'key pieces die easily', recursion:'no way back from the graveyard', finisher:'can’t close games', tutor:'inconsistent'};
+const ROAST_CACHE = new Map();
+function roastOf(d){
+  if (dbStatus!=='ok' || !d.cards.cmd.length) return null;
+  const P = planRows(d); if (P.pending) return null;
+  const rows = P.rows.filter(IN_PLAN);
+  const r = simFresh(d) ? d.simReport : null;
+  const key = [deckSig(d), r?r.at:0, rows.map(x=>x.s.card+'>'+(x.rp?x.rp.name:'')).join(','), !!TEXTS, !!EDH, S.collection.size, d.analysis?.at||0, JSON.stringify(d.likes||{})].join('|');
+  const hit = ROAST_CACHE.get(d.id); if (hit && hit.key===key) return hit.val;
+  const st = deckStatus(d), tg = targetsFor(d); const all = [...d.cards.cmd, ...d.cards.main]; const ms = manaStats(all);
+  const B = benchmarks(d).flatMap(g=>g.items); const bench = Object.fromEntries(B.map(x=>[x.id, x]));
+  const HEAT = {F:3, D:2, C:1};
+  const burns = [];
+  const hasTag = (n, tags) => { const i = card(n); return !!i && tags.some(t=>i.tags.includes(t)); };
+  // a swap adds the job and the card it cuts doesn't take the same job away
+  const addsJob = tags => x => hasTag(x.s.card, tags) && !(x.rp && hasTag(x.rp.name, tags));
+  // job shortages, worst first
+  for (const tag of ['ramp','draw','removal','sweeper','interaction','protection','recursion','finisher']){
+    const t = tg[tag]; if (!t) continue; const v = st.roles[tag]||0; const g = gradeRole(v, t); if (!HEAT[g]) continue;
+    burns.push({id:'role-'+tag, heat:HEAT[g], short:ROAST_SHORT[tag], title:`${LABEL[tag]}: ${g}`, said:ROAST_ROLE[tag](v, t[0]),
+      facts:`${v} in the deck, target ${t[0]}–${t[1]} for this deck.`, need:`${t[0]-v} more ${roleWord(tag)}`, bench:bench[tag==='removal'?'removal':tag]||null,
+      match:addsJob([tag]), pred:c=>c.ptype!=='land' && c.tags.includes(tag)}); }
+  // mana
+  { const diff = ms.lands - ms.rec; const g = bench.lands && bench.lands.grade;
+    if (diff <= -3) burns.push({id:'lands', heat:diff<=-5?3:2, short:'too few lands', title:`Lands: ${g}`, said:`${ms.lands} lands where the curve wants about ${ms.rec}. Bold strategy: skip land drops and hope.`, facts:bench.lands.why, need:`${-diff} more lands`,
+      match:x=>{ const a = card(x.s.card), c = x.rp && card(x.rp.name); return !!a && a.ptype==='land' && !(c && c.ptype==='land'); }, pred:c=>c.ptype==='land'});
+    else if (diff >= 3) burns.push({id:'lands', heat:diff>=5?2:1, short:'flooding on lands', title:`Lands: ${g}`, said:`${ms.lands} lands for a curve that wants about ${ms.rec}. Half your draws are a sixth Forest.`, facts:bench.lands.why, need:`${diff} fewer lands`,
+      match:x=>{ const a = card(x.s.card), c = x.rp && card(x.rp.name); return !!c && c.ptype==='land' && !!a && a.ptype!=='land'; }, pred:null}); }
+  { const it = bench.colors; if (it && HEAT[it.grade]){ const cn = colorNeeds(d, all); const short = cn ? cn.ci.filter(c=>cn.gap[c]<0).sort((a,b)=>cn.gap[a]-cn.gap[b]) : [];
+    if (short.length){ const c0 = short[0];
+      burns.push({id:'colors', heat:HEAT[it.grade], short:`short on ${COLOR_NAME[c0]} mana`, title:`Color sources: ${it.grade}`, said:`${cn.src[c0]} ${COLOR_NAME[c0]} source${cn.src[c0]===1?'':'s'} for spells that want about ${cn.need[c0]}. ${cn.drivers[c0][0]?cn.drivers[c0][0].name+' will sit in your hand admiring the view.':'Those spells will sit in hand.'}`, facts:it.why, need:`${cn.need[c0]-cn.src[c0]} more ${COLOR_NAME[c0]} sources`,
+        match:x=>{ const a = card(x.s.card); return !!a && short.some(ch=>(a.produced||'').includes(ch)) && (a.ptype==='land' || a.tags.includes('ramp')); }, pred:c=>short.some(ch=>(c.produced||'').includes(ch)) && (c.ptype==='land' || c.tags.includes('ramp')) && [...c.ci].every(ch=>cn.ci.includes(ch))}); } } }
+  { const it = bench.curve; if (it && HEAT[it.grade]){ const heavy = all.map(c=>card(c.name)).filter(i=>i && i.ptype!=='land' && i.cmc>=6 && !d.cards.cmd.some(c=>norm(c.name)===norm(i.name))).sort((a,b)=>b.cmc-a.cmc);
+    const hs = new Set(heavy.map(i=>norm(i.name)));
+    burns.push({id:'curve', heat:HEAT[it.grade], short:'too top-heavy', title:`Mana curve: ${it.grade}`, said:`Average mana value ${(st.avgMv||0).toFixed(2)}${heavy.length?`, with ${heavy.length} card${heavy.length===1?'':'s'} at 6 or more`:''}. The first few turns are a spectator sport.`, facts:it.why, culprits:heavy.slice(0,6).map(i=>i.name), need:'cheaper cards in place of the heaviest ones',
+      match:x=>{ const a = card(x.s.card), c = x.rp && card(x.rp.name); return !!a && !!c && hs.has(norm(c.name)) && a.cmc <= c.cmc-2; }, pred:c=>c.ptype!=='land' && c.cmc<=2}); } }
+  { const tl = tappedLands(d); const n = sum(tl.map(c=>c.q)); const tn = new Set(tl.map(c=>norm(c.name)));
+    if (n >= 8) burns.push({id:'tapped', heat:n>=12?2:1, short:'too many tapped lands', title:'Tapped lands', said:`${n} lands enter tapped. That’s a free turn handed to the table, ${n>=12?'over and over':'more than once a game'}.`, facts:`${tl.slice(0,8).map(c=>c.name).join(', ')}${tl.length>8?'…':''}.`, culprits:tl.map(c=>c.name), need:'lands that enter untapped',
+      match:x=>{ const a = card(x.s.card); return !!x.rp && tn.has(norm(x.rp.name)) && !!a && a.ptype==='land' && !a.flags.includes('E'); }, pred:c=>c.ptype==='land' && !c.flags.includes('E') && !/Basic/.test(c.type)}); }
+  // the playtest
+  if (r){
+    const T = k => OPP_TYPES[k] ? OPP_TYPES[k].name : k;
+    const weak = OPP_KEYS.map(k=>[k, r.types && r.types[k] ? r.types[k][4] : null, r.types && r.types[k] ? r.types[k][2] : null]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1]);
+    const cutoff = Math.min(FAIR[4]*0.72, r.win[4]*0.75);
+    for (const [k, w4, w2] of weak.filter(x=>x[1] <= cutoff).slice(0,2)){ const o = ROAST_OPP[k] || {why:`${OPP_TYPES[k]?OPP_TYPES[k].blurb:'that deck'} beats you`, fix:'more interaction', tags:['removal','interaction']};
+      burns.push({id:'opp-'+k, heat:w4 <= FAIR[4]*0.5 ? 3 : 2, short:`loses to ${T(k)}`, title:`Folds to ${T(k)}`, said:`Wins ${w4}% of 4-player games with ${T(k)} at the table${w2!=null?` and ${w2}% of 1-on-1s`:''}: ${o.why}.`, facts:`Fair share is 25%; your average across every opponent is ${r.win[4]}%. What helps: ${o.fix}.`, need:o.fix,
+        match:addsJob(o.tags), pred:c=>c.ptype!=='land' && o.tags.some(t=>c.tags.includes(t))}); }
+    const lc = r.lossBy4 ? (r.lossBy4.combo||0) : 0;
+    if (lc >= 25 && !burns.some(b=>b.id==='opp-combo')) burns.push({id:'loss-combo', heat:lc>=40?3:2, short:'can’t stop combos', title:'Combo bait', said:`${lc}% of your losses are someone comboing off while you hold nothing that stops it.`, facts:'Counters, discard and instant-speed removal stop a combo turn.', need:'instant-speed interaction',
+      match:addsJob(['interaction']), pred:c=>c.ptype!=='land' && c.tags.includes('interaction')});
+    if ((r.stall4||0) >= 12) burns.push({id:'stall', heat:r.stall4>=25?3:2, short:'can’t close games', title:'Never finishes', said:`${r.stall4}% of 4-player games reach turn 16 with no winner. This deck doesn’t win games, it attends them.`, facts:'A finisher that ends the game in a turn or two turns stalls into wins.', need:'a real finisher',
+      match:addsJob(['finisher']), pred:c=>c.ptype!=='land' && c.tags.includes('finisher')});
+    if (r.wipe && r.wipe.pct >= 10 && (r.wipe.never >= 30 || r.wipe.empty >= 35)) burns.push({id:'wipe', heat:r.wipe.never>=45?3:2, short:'dies to one board wipe', title:'Made of glass', said:`After a board wipe it never rebuilds in ${r.wipe.never}% of games, and ${r.wipe.empty}% of the time it’s left with 0–1 cards in hand. One Wrath and it’s over.`, facts:`It rebuilds half its board in about ${r.wipe.rebuild} turns when it does recover.`, need:'card draw, recursion or protection',
+      match:addsJob(['draw','recursion','protection']), pred:c=>c.ptype!=='land' && ['recursion','protection'].some(t=>c.tags.includes(t))});
+    if (r.mull && r.mull.pct >= 25) burns.push({id:'mull', heat:r.mull.pct>=35?2:1, short:'mulligans too often', title:'Mulligan machine', said:`Mulligans ${r.mull.pct}% of games, and wins ${r.mull.after}% after one (against ${r.mull.keep7}% on a 7-card keep).`, facts:'Usually too few lands, too few cheap plays, or too many cards that need a specific partner.', need:'more cheap ramp and lands',
+      match:x=>{ const a = card(x.s.card), c = x.rp && card(x.rp.name); return !!a && (a.ptype==='land' || (a.tags.includes('ramp') && a.cmc<=2)) && !(c && c.ptype==='land'); }, pred:c=>c.ptype!=='land' && c.tags.includes('ramp') && c.cmc<=2});
+    if ((r.cmdRemoved||0) >= 60 && !burns.some(b=>b.id==='role-protection')) burns.push({id:'cmdrem', heat:1, short:'commander dies a lot', title:'Commander tax collector', said:`Your commander gets removed in ${r.cmdRemoved}% of games. You’re paying the tax more than you’re playing the deck.`, facts:'Protection (hexproof, indestructible, phasing) keeps it on the board.', need:'protection for the commander',
+      match:addsJob(['protection']), pred:c=>c.ptype!=='land' && c.tags.includes('protection')});
+    const wi = bench.wins; if (wi && (wi.grade==='F' || wi.grade==='D')) burns.push({id:'wins', heat:wi.grade==='F'?3:2, short:'loses most games', title:`Win rate: ${wi.grade}`, said:`Wins ${r.win[4]}% of 4-player games, where a fair share is 25%. The table is happy to see this deck, for the wrong reasons.`, facts:wi.why, need:'the swaps the plan ranks highest',
+      match:()=>false, pred:null, summary:true});
+  }
+  // identity: no theme with real support
+  { const th = Object.entries(st.themes).sort((a,b)=>b[1]-a[1]); if (!th.length || th[0][1] < 6) burns.push({id:'theme', heat:1, short:'no clear plan', title:'Identity crisis', said:`No theme has more than ${th.length?th[0][1]:0} cards behind it. It’s a pile of good cards that never heard of each other.`, facts:'Decks with one or two themes of 8+ cards win more consistently.', need:'cards that work with your commander', match:x=>{ const a = card(x.s.card); return !!a && /works with|synerg/i.test(x.addWhy||''); }, pred:null}); }
+  // the cards doing least: the ones the plan cuts
+  { const dead = rows.filter(x=>x.rp).slice(0,4); if (dead.length) burns.push({id:'dead', heat:1, short:'carries dead weight', title:'Freeloaders', said:`${dead.map(x=>x.rp.name).join(', ')} ${dead.length===1?'is':'are'} along for the ride. ${dead.length===1?'It does':'They do'} the least of anything in the deck.`, facts:dead.map(x=>`${x.rp.name}: ${x.cutWhy||''}`).join(' '), culprits:dead.map(x=>x.rp.name), need:'better cards in those slots',
+    match:x=>!!x.rp && dead.some(y=>y===x), pred:null}); }
+  // tie each burn to the plan swaps that answer it
+  for (const b of burns){ b.fixes = b.summary ? rows.filter(x=>x.rp||x.s.addOnly).slice(0,3) : rows.filter(x=>{ try { return b.match(x); } catch(e){ return false; } });
+    if (b.culprits && !b.summary){ const cs = new Set(b.culprits.map(norm)); for (const x of rows) if (x.rp && cs.has(norm(x.rp.name)) && !b.fixes.includes(x) && b.id!=='curve' && b.id!=='tapped') b.fixes.push(x); } }
+  burns.sort((a,b)=>b.heat-a.heat || (a.fixes.length?1:0)-(b.fixes.length?1:0));
+  const graces = B.filter(x=>x.grade==='S+'||x.grade==='S'||x.grade==='A').map(x=>x.name);
+  const val = {burns, graces, sim:!!r, rows};
+  ROAST_CACHE.set(d.id, {key, val}); return val;
+}
+// the burns one plan swap answers (worst first), for the swap's reasoning
+function roastFor(d, row){ const R = roastOf(d); if (!R) return []; return R.burns.filter(b=>!b.summary && b.id!=='dead' && b.fixes.some(x=>x.s.id===row.s.id)); }
+function roastLine(d){
+  let R = null; try { R = roastOf(d); } catch(e){ return ''; } if (!R || !R.burns.length) return '';
+  return `ROAST (the deck's glaring weak spots, worst first; aim your suggestions at these and say which one each swap fixes):\n${R.burns.slice(0,8).map((b,i)=>`  ${i+1}. ${b.title} [${['','mild','bad','glaring'][b.heat]}]: ${b.said} ${b.facts}`).join('\n')}\n`;
+}
+const HEAT_TXT = ['','Mild','Bad','Glaring'];
+function roastVerdict(d, R){
+  const hot = R.burns.filter(b=>b.heat===3).length, bad = R.burns.filter(b=>b.heat===2).length;
+  if (!R.burns.length) return `Honestly? Hard to roast. ${esc(d.name)} hits every benchmark the app measures${R.sim?' and holds its own in the playtest':''}.`;
+  const top = R.burns[0];
+  if (hot >= 3) return `Where to start. ${hot} glaring problems, led by this one: it ${esc(top.short)}.`;
+  if (hot) return `${hot===1?'One glaring problem':`${hot} glaring problems`}${bad?` and ${bad} more that hurt`:''}. The big one: it ${esc(top.short)}.`;
+  if (bad) return `No disasters, but ${bad} weak spot${bad===1?'':'s'} a good table will find. Worst: it ${esc(top.short)}.`;
+  return `Mostly nitpicks. The deck is solid; the worst you can say is it ${esc(top.short)}.`;
+}
+function tabRoast(d){
+  if (dbStatus!=='ok' || !d.cards.cmd.length) return `<div class="panel"><p class="muted">${d.cards.cmd.length?'Loading the card database…':'Add a commander to the decklist first. Even a roast needs a target.'}</p></div>`;
+  const R = roastOf(d); if (!R) return `<div class="panel"><p class="working"><span class="spin"></span>Sharpening the jokes (working out the plan)…</p></div>`;
+  const fixed = R.burns.filter(b=>b.fixes.length).length;
+  const swapChip = x => `<span class="rfix">${x.rp?`<span class="pl add">+ ${cl(x.s.card)}</span> <span class="muted">for</span> <span class="pl cut">− ${cl(x.rp.name)}</span>`:`<span class="pl add">+ ${cl(x.s.card)}</span>`}</span>`;
+  const burnHtml = b => { const rowCards = new Set(R.rows.map(x=>norm(x.s.card)));
+    const cands = !b.fixes.length && b.pred ? greatFits(d).filter(f=>{ try { return b.pred(f.c) && !f.planned && !rowCards.has(norm(f.c.name)); } catch(e){ return false; } }).slice(0,3) : [];
+    return `<div class="burn heat${b.heat}"><div class="burnhead"><span class="heat" title="${HEAT_TXT[b.heat]}" aria-label="${HEAT_TXT[b.heat]}">${'🔥'.repeat(b.heat)}</span><h3>${esc(b.title)}</h3><span class="pill ${b.heat===3?'bad':b.heat===2?'warn':''}">${HEAT_TXT[b.heat]}</span></div>
+      <p class="said">${esc(b.said)}</p><p class="muted small facts">${esc(b.facts)}</p>
+      ${b.culprits&&b.culprits.length&&b.id!=='dead'?`<p class="small" style="margin:0"><b>Culprits:</b> ${b.culprits.slice(0,6).map(n=>cl(n)).join(', ')}</p>`:''}
+      ${b.fixes.length?`<div class="rfixes"><span class="eyebrow">${b.summary?'The plan’s best swaps':'The plan answers it with'}</span>${b.fixes.slice(0,4).map(swapChip).join('')}${b.fixes.length>4?`<span class="muted small">and ${b.fixes.length-4} more</span>`:''}<button class="linkbtn small" data-act="tab" data-t="sugg">See them in the plan</button></div>`
+        : `<div class="rfixes none"><span class="small"><b>Nothing in the plan fixes this yet.</b> It needs ${esc(b.need)}.</span>${cands.length?`<div class="bcands">${cands.map(f=>`<div class="bcand">${thumb(f.c.name)}<div style="min-width:0;flex:1"><div>${cl(f.c.name)} ${priceTag(f.c.price)}</div><div class="muted small">${esc(f.own)}${f.why[0]?` · ${esc(f.why[0])}`:''}</div></div><button class="btn sm" data-act="gf-plan" data-n="${esc(f.c.name)}">Add to plan</button></div>`).join('')}</div>`:''}</div>`}
+    </div>`; };
+  const ask = `Roast my deck ${d.name}. Be funny and brutally honest, but specific: name the cards that are letting it down and the weak spots below, then tell me the three changes that would fix the worst of it.`;
+  return `<div class="panel roast">
+    <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:240px"><div class="eyebrow">Roast my deck</div><h2>${roastVerdict(d, R)}</h2>
+      <p class="muted small" style="margin:4px 0 0">Every burn comes from something the app measured: the benchmarks, the mana, ${R.sim?'and the playtest':'and (once it finishes) the playtest'}. ${R.burns.length?`The plan already answers ${fixed} of ${R.burns.length}; each swap there says which one it fixes.`:''}</p></div>
+      <button class="btn" data-act="chip" data-q="${esc(ask)}" ${claudeOff()?'disabled':''}>🔥 Have Claude roast it</button></div>
+    ${R.graces.length?`<p class="small graces"><b>Saving graces:</b> ${esc(R.graces.join(', '))}.</p>`:''}
+    ${!R.sim?`<p class="muted small" style="margin:0"><span class="spin" style="width:10px;height:10px"></span> The playtest hasn’t finished for this version of the deck; matchup burns appear once it does.</p>`:''}
+  </div>
+  ${R.burns.map(burnHtml).join('')}`;
 }
 function tabStatus(d, st){
   const a = d.analysis;
@@ -3568,7 +3725,7 @@ function swapRow2(d, r){
   return `<div class="swap2 conf-${conf}${open?' open':''}">
     <div class="s-side s-in">${thumb(s.card)}<div class="s-txt"><div class="s-nm"><span class="s-sign">+</span>${cl(s.card)}${i&&i.flags.includes('G')?' <span class="chip warn" title="Counts toward the Game Changer limit for your bracket">Game Changer</span>':''}</div>
       <div class="s-badges"><span class="conf c-${conf}" title="${esc(CONF[conf][1])}">${CONF[conf][0]}</span>${r.unproven && r.conf!=='call' && S.prefs.provenOwn!==false?'<span class="chip" title="The playtest hasn’t tried this swap on its own yet. It leaves the plan if it doesn’t raise the win rate.">Being playtested</span>':''}${ownChip(d, s, i)}${r.fresh?'<span class="chip new" title="You added it to your collection recently">New card</span>':''}</div>
-      <p class="s-why">${esc(r.addWhy||'')}</p></div></div>
+      <p class="s-why">${esc(r.addWhy||'')}</p>${(()=>{ let bs=[]; try { bs=roastFor(d, r); } catch(e){} return bs.length?`<p class="s-roast small"><button class="linkbtn small" data-act="tab" data-t="roast" title="Open the roast">🔥 Fixes</button> ${bs.slice(0,2).map(b=>esc(b.short)).join(' · ')}</p>`:''; })()}</div></div>
     <div class="s-side s-out">${r.rp?thumb(r.rp.name):'<span class="sthumb empty" aria-hidden="true">＋</span>'}<div class="s-txt">${r.rp?`<div class="s-nm"><span class="s-sign out">−</span>${cl(r.rp.name)} ${lockBtn(d, r.rp.name)}</div><p class="s-why">${esc(r.cutWhy||'')}</p>`:`<div class="s-nm muted">Nothing to cut</div><p class="s-why">${r.s.addOnly?`It fills an open slot (the deck has ${deckStatus(d).total} cards).`:esc(r.note||'')}</p>`}</div></div>
     ${imp?`<p class="s-imp small">${imp}</p>`:''}${r.just?`<p class="s-just small">${esc(r.just)}</p>`:''}
     <div class="s-foot">
@@ -5655,7 +5812,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date

@@ -20,7 +20,7 @@ const docs = {}; for (const f of fs.readdirSync(dir)){ const r = JSON.parse(fs.r
     const over = [];
     for (const d of (w===1300 ? decks : decks.slice(0,1))){
       await ev(id=>document.querySelector(`[data-act=go][data-v="deck:${id}"]`).click(), d.id); await p.waitForTimeout(400);
-      for (const t of ['status','sugg','curve','maybe','play','list','settings']){
+      for (const t of ['status','sugg','roast','curve','maybe','play','list','settings']){
         await ev(t=>document.querySelector(`[data-act=tab][data-t="${t}"]`).click(), t); await p.waitForTimeout(t==='sugg'?900:300);
         if (await ev(()=>document.documentElement.scrollWidth > innerWidth+1)) over.push(`${d.name}/${t}`);
       }
