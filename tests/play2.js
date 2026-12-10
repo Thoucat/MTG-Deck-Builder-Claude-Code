@@ -1,4 +1,4 @@
-// Playtest variety: every real deck's Playtest tab at desktop and phone width, all 15 opponent types, seat finding, no errors or overflow.
+// Playtest variety: every real deck's Playtest tab at desktop and phone width, all 19 opponent types, seat finding, no errors or overflow.
 // node -r ./tests/serve-hook.js tests/play2.js <folder of deck JSON>
 const {chromium}=require('playwright'); const fs=require('fs');
 const dir=process.argv[2]; const docs={}; for (const f of fs.readdirSync(dir)){ const r=JSON.parse(fs.readFileSync(dir+'/'+f,'utf8')); docs[f.replace('.json','')]=r.data||r; }
@@ -15,8 +15,9 @@ for (const [w,h,scheme] of [[1366,900,'dark'],[390,844,'light']]){
     for (let k=0;k<90;k++){ await p.waitForTimeout(1000); if (await p.evaluate(()=>!!document.querySelector('.findings') && !document.querySelector('#sim-prog'))) break; }
     const r = await p.evaluate(()=>{ const rows=[...document.querySelectorAll('.tbl-wrap table tbody tr')].map(t=>t.querySelector('td b')?.innerText).filter(Boolean);
       return {rows, findings:document.querySelector('.findings')?.innerText||'', head:document.querySelector('.panel p.muted')?.innerText||'', over: document.documentElement.scrollWidth>innerWidth+1}; });
-    const want=['Tribal','Reanimator','Artifacts','Enchantress','Landfall'];
-    ok(`${n} @${w}: table lists all 15 opponents`, want.every(x=>r.rows.includes(x)) && r.rows.length>=16, r.rows.length+' rows');
+    const want=['Tribal','Reanimator','Artifacts','Enchantress','Landfall','Theft','Mill','Superfriends','Group slug'];
+    ok(`${n} @${w}: table lists all 19 opponents`, want.every(x=>r.rows.includes(x)) && r.rows.length>=20, r.rows.length+' rows');
+    ok(`${n} @${w}: findings explain the hardest matchups`, /Hardest matchups and what helps:.*What helps:/.test(r.findings));
     ok(`${n} @${w}: no sideways scroll`, !r.over);
     if (w===1366) console.log(`--- ${n}\n${r.findings.slice(0,900)}\n`);
     if (n===names[names.length-1]) await p.screenshot({path:`/home/claude/shots/play_${w}.png`, fullPage:true});

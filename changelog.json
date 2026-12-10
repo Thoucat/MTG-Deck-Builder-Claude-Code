@@ -10,6 +10,17 @@
   ]
  },
  {
+  "date": "2026-12-09",
+  "title": "Smarter playtest opponents, and the matchups behind each swap",
+  "items": [
+   "Four new opponents: Theft (steals your best creatures), Mill (empties your library), Superfriends (planeswalkers that ultimate unless you pressure them) and Group slug (wheels and burn that hit everyone). 19 in all.",
+   "Opponents play more like real decks: Control hunts your commander, Stax can lock you to two spells a turn until you destroy its lock pieces, some decks exile your graveyard, Reanimator is stopped by graveyard hate, and your counterspells are held up to stop combos and board wipes.",
+   "The Playtest report names your three hardest matchups, how each one beats you, and how many answers to it your deck runs. Every opponent row shows your answer count.",
+   "Each playtested swap now says which matchups it improves most, for example “Playtest wins +3% (most against Theft +7%)”, and Claude sees the same reasoning when it reviews your plan."
+  ]
+ },
+ {
+  "date": "2026-12-09",
   "title": "See what each playstyle does to your win rate",
   "items": [
    "In the Plan tab's Playstyle picker, every option now shows the 4-player and 1-on-1 win rates and the power grade its plan would give the deck, next to your list as it is now.",

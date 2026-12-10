@@ -1344,9 +1344,11 @@ function playtestLine(d){
   const tw = OPP_KEYS.map(k=>[k, r.types[k] ? r.types[k][4] : null]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1]);
   const lb = Object.entries(r.lossBy4).filter(x=>x[1]>=15).sort((a,b)=>b[1]-a[1]);
   const hw = Object.entries(r.how4).filter(x=>x[1]>=10).sort((a,b)=>b[1]-a[1]);
-  let t = `PLAYTEST: ${(3000).toLocaleString()} simulated games against Aggro, Midrange, Control, Big ramp and Combo decks at the player's target, ${ago(r.at)}${stale}:\n`;
+  let t = `PLAYTEST: ${(3000).toLocaleString()} simulated games against ${OPP_KEYS.length} opponent archetypes (${OPP_KEYS.map(T).join(', ')}) at the player's target, ${ago(r.at)}${stale}:\n`;
   t += `  Win rate: 1-on-1 ${r.win[2]}% (fair share 50%), 3-player ${r.win[3]}% (fair 33%), 4-player ${r.win[4]}% (fair 25%). No winner by turn 16 in ${r.stall4}% of 4-player games.\n`;
   if (tw.length) t += `  4-player matchups, worst first: ${tw.map(([k,v])=>`${T(k)} ${v}%`).join(', ')}. 1-on-1 hardest: ${OPP_KEYS.map(k=>[k, r.types[k] ? r.types[k][2] : null]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1]).slice(0,2).map(([k,v])=>`${T(k)} ${v}%`).join(', ')}.\n`;
+  const hard = tw.slice(0,3).filter(([k])=>OPP_ANSWERS[k]);
+  if (hard.length) t += `  Hardest matchups and why: ${hard.map(([k,v])=>`${T(k)} ${v}% (${OPP_ANSWERS[k].how}${r.types[k].how && LOSS_HOW[r.types[k].how] ? `, wins by ${LOSS_HOW[r.types[k].how]}` : ''}; answers: ${OPP_ANSWERS[k].say}; the deck runs ${r.types[k].ans??'?'})`).join('; ')}. Favor swaps that improve these matchups and say which matchup a swap is for.\n`;
   if (hw.length) t += `  Wins by: ${hw.map(([k,v])=>`${k} ${v}%`).join(', ')}, usually around turn ${r.medWin4}.\n`;
   if (lb.length) t += `  Losses mostly to: ${lb.map(([k,v])=>`${k==='combo'?'a combo player going off':T(k)+' damage'} ${v}%`).join(', ')}.\n`;
   if (r.wipe.pct>=10) t += `  Board wipes hit it in ${r.wipe.pct}% of games; it rebuilds half its board in ~${r.wipe.rebuild} turns, never in ${r.wipe.never}% of those games, and has 0-1 cards in hand after ${r.wipe.empty}%.\n`;
@@ -2577,7 +2579,7 @@ async function primeCheck(d, onProg){ await edhReady(d);
   const txt = n => { const c=card(n); const t=TEXTS&&TEXTS.get(norm(c?c.name:n)); return c ? `${c.name} ${c.cost||''} — ${c.main}: ${(t||'').replace(/\n+/g,' ').slice(0,260)}` : n; };
   const claims = otherClaims(d);
   const ownNote = n => { const o=ownInfo(n,d); const c=card(n); const cl2=claims.get(norm(n)); return `${ownLabel(o)}${cl2&&o.binder&&cl2.length>=o.binder?` (spare already planned for ${cl2.join('/')})`:''}, ${PRICE_TXT[c?.price||0]}`; };
-  const lines = rows.map((r,i)=>`R${i+1}${r.s.source==='review'?' | ★ HALL OF FAME PICK (fixed: answer keep)':''}${swapTest(d,r.s.id)?` | PLAYTESTED ALONE: ${swapScore(swapTest(d,r.s.id))>=0?'+':''}${swapScore(swapTest(d,r.s.id)).toFixed(1)} win points (4-player ${swapTest(d,r.s.id).d4>=0?'+':''}${swapTest(d,r.s.id).d4})`:''} | ADD ${txt(r.s.card)}\n    ownership: ${ownNote(r.s.card)}\n    REPLACES ${r.rp?txt(r.rp.name):'(nothing chosen)'}\n    current reason: ${r.s.reason}`).join('\n');
+  const lines = rows.map((r,i)=>`R${i+1}${r.s.source==='review'?' | ★ HALL OF FAME PICK (fixed: answer keep)':''}${swapTest(d,r.s.id)?` | PLAYTESTED ALONE: ${swapScore(swapTest(d,r.s.id))>=0?'+':''}${swapScore(swapTest(d,r.s.id)).toFixed(1)} win points (4-player ${swapTest(d,r.s.id).d4>=0?'+':''}${swapTest(d,r.s.id).d4})${swapMatchups(swapTest(d,r.s.id))?`, matchups it moves most: ${swapMatchups(swapTest(d,r.s.id))}`:''}`:''} | ADD ${txt(r.s.card)}\n    ownership: ${ownNote(r.s.card)}\n    REPLACES ${r.rp?txt(r.rp.name):'(nothing chosen)'}\n    current reason: ${r.s.reason}`).join('\n');
   const cands = candidates(d).filter(e=>e.binder).sort((a,b)=>(a.c.rank||99999)-(b.c.rank||99999)).slice(0,120).map(e=>`${e.c.name} | ${e.c.main} | ${e.c.tags.join(',')}${claims.get(norm(e.c.name))?' | planned for '+claims.get(norm(e.c.name)).join('/'):''}`);
   const prompt = `You are a Hall of Fame Commander deck builder doing the final quality check on a player's upgrade plan. Every swap must be a clear, meaningful upgrade that makes THIS deck win more; there is no bracket, power or price limit. Prefer spare cards the player owns; avoid taking cards out of their other decks.
 
@@ -3075,7 +3077,7 @@ function simStrip(d){
   return `<div class="planimpact"><span><b>Playtest:</b> wins <b class="num ${col(r.win[4])}">${r.win[4]}%</b> of 4-player games now${r.after?` → <b class="num ${col(r.after.win[4])}">${r.after.win[4]}%</b> with this plan`:''} <span class="muted">(fair share 25%; 1-on-1 ${r.win[2]}%${r.after?` → ${r.after.win[2]}%`:''})</span></span>
     <span class="muted">Weakest against ${OPP_TYPES[worst[0]].name} (${worst[1]}%${r.after&&r.after.types[worst[0]]?` → ${r.after.types[worst[0]][4]}%`:''})</span>
     ${swapsFresh(d)?(()=>{ const rows = Object.entries(r.swaps.rows).map(([id,x])=>({id,...x,sc:swapScore(x)})).sort((a,b)=>b.sc-a.sc); const bad = rows.filter(x=>x.sc<=-1.5);
-      return `<span>Each swap playtested alone: best is <b>${esc(rows[0].add)}</b> (+${rows[0].sc.toFixed(1)})${bad.length?`; <b class="gap-low">${bad.length} swap${bad.length===1?' looks':'s look'} harmful</b> (${esc(bad.slice(0,3).map(x=>x.add).join(', '))})`:''}. <button class="linkbtn" data-act="plansort">${S.planSort==='playtest'?'Show in plan order':'Sort by playtest'}</button></span>`; })():S.swapBusy[d.id]?`<span class="muted">Playtesting each swap (${S.swapBusy[d.id].i} of ${S.swapBusy[d.id].n})…</span>`:''}
+      return `<span>Each swap playtested alone: best is <b>${esc(rows[0].add)}</b> (+${rows[0].sc.toFixed(1)}${swapMatchups(rows[0])?`, most against ${esc(swapMatchups(rows[0]))}`:''})${bad.length?`; <b class="gap-low">${bad.length} swap${bad.length===1?' looks':'s look'} harmful</b> (${esc(bad.slice(0,3).map(x=>x.add).join(', '))})`:''}. <button class="linkbtn" data-act="plansort">${S.planSort==='playtest'?'Show in plan order':'Sort by playtest'}</button></span>`; })():S.swapBusy[d.id]?`<span class="muted">Playtesting each swap (${S.swapBusy[d.id].i} of ${S.swapBusy[d.id].n})…</span>`:''}
     <span class="muted">${busy||!fresh?'<span class="spin" style="width:10px;height:10px"></span> re-testing after your changes…':`tested ${esc(ago(r.at))}`} · <button class="linkbtn" data-act="tab" data-t="play">Playtest report</button></span></div>`;
 }
 function ratingsHtml(d){
@@ -3654,7 +3656,7 @@ function swapImpact(d, r){
   const key = deckSig(d)+'|'+r.s.card+'>'+(r.rp?r.rp.name:'')+'|'+(d.simReport&&d.simReport.swaps?d.simReport.swaps.at:0); const hit = SWIMP.get(key); if (hit!=null) return hit;
   const before = [...d.cards.cmd, ...d.cards.main]; const main = d.cards.main.map(c=>({name:c.name, q:c.q})); addTo(main, r.s.card, 1); if (r.rp) removeFrom(main, r.rp.name, 1);
   const x = impactOf(d, before, [...d.cards.cmd, ...main]); const parts = x.parts.filter(t=>!/^avg mana|^Power/.test(t));   // the power rating is too coarse for one card; the jobs and the playtest say more
-  const t = swapTest(d, r.s.id); if (t && t.cut===(r.rp?r.rp.name:null) && Math.abs(t.d4) >= 1) parts.push(`Playtest wins ${t.d4>0?'+':'−'}${Math.abs(t.d4)}%`);
+  const t = swapTest(d, r.s.id); if (t && t.cut===(r.rp?r.rp.name:null) && Math.abs(t.d4) >= 1){ const m = swapMatchups(t); parts.push(`Playtest wins ${t.d4>0?'+':'−'}${Math.abs(t.d4)}%${m?` (${t.d4>0?'most against':'worst against'} ${m})`:''}`); }
   const out = parts.length ? `<b>Effect:</b> ${parts.map(p=>`<span class="${/[+]/.test(p)&&!/Lands|−/.test(p)||/^Power \+|wins \+/.test(p)?'up':/−/.test(p)&&/^Power|wins/.test(p)?'down':''}">${esc(p)}</span>`).join(' · ')}` : '';
   if (SWIMP.size > 400) SWIMP.clear(); SWIMP.set(key, out); return out;
 }
@@ -4221,20 +4223,46 @@ function simDeck(names, cmdName, n){
    counterspells, a combo turn), combat is approximated, and your cards are read for what they mostly do. */
 const OPP_TYPES = {
   aggro:   {name:'Aggro',    blurb:'fast creatures and tokens',            grow:[0,1.25,2,2.5,2.5,2.5,2.5,2,2,2],     evasive:.3,  removalEvery:5, wipes:[],                          counters:0,   combo:false},
-  midrange:{name:'Midrange', blurb:'solid creatures and some removal',     grow:[0,0,1,2,2.5,2.5,2.5,2,2,2],     evasive:.25, removalEvery:3, wipes:[{t:8,p:.3}],                counters:0,   combo:false},
-  control: {name:'Control',  blurb:'removal, counterspells and board wipes',grow:[0,0,0.5,1,1.5,2,2,2.5,2.5,2.5],    evasive:.5,  removalEvery:2, wipes:[{t:6,p:.55},{t:10,p:.5}],   counters:.25, combo:false},
+  midrange:{name:'Midrange', blurb:'solid creatures and some removal',     grow:[0,0,1,2,2.5,2.5,2.5,2,2,2],     evasive:.25, removalEvery:3, wipes:[{t:8,p:.3}],                counters:0,   combo:false, gy:.15},
+  control: {name:'Control',  blurb:'removal, counterspells and board wipes',grow:[0,0,0.5,1,1.5,2,2,2.5,2.5,2.5],    evasive:.5,  removalEvery:2, wipes:[{t:6,p:.55},{t:10,p:.5}],   counters:.25, combo:false, hate:'cmd', gy:.3},
   ramp:    {name:'Big ramp', blurb:'slow start, then huge threats',        grow:[0,0,0.5,1,2,3,3.5,3.5,3.5,3.5],   evasive:.25, removalEvery:5, wipes:[],                          counters:0,   combo:false},
-  combo:   {name:'Combo',    blurb:'sets up quietly, then tries to win on the spot', grow:[0,0,0,1,1,1,1,1,1,1], evasive:.2, removalEvery:4, wipes:[{t:7,p:.25}],     counters:.1,  combo:true},
-  stax:    {name:'Stax',     blurb:'taxes and lock pieces that slow everyone down', grow:[0,0.5,1,1.5,1.5,2,2,2,2.5,2.5], evasive:.3, removalEvery:3, wipes:[{t:9,p:.3}],     counters:.1,  combo:false, tax:1, taxFrom:3},
+  combo:   {name:'Combo',    blurb:'sets up quietly, then tries to win on the spot', grow:[0,0,0,1,1,1,1,1,1,1], evasive:.2, removalEvery:4, wipes:[{t:7,p:.25}],     counters:.1,  combo:true, hate:'engine'},
+  stax:    {name:'Stax',     blurb:'taxes and lock pieces that slow everyone down', grow:[0,0.5,1,1.5,1.5,2,2,2,2.5,2.5], evasive:.3, removalEvery:3, wipes:[{t:9,p:.3}],     counters:.1,  combo:false, tax:1, taxFrom:3, lock:.35, hate:'engine', gy:.25},
   voltron: {name:'Voltron',  blurb:'one huge, protected commander going for commander damage', grow:[0,0,0.5,1.5,2,2.5,2.5,2.5,2.5,2.5], evasive:.45, removalEvery:6, wipes:[], counters:0, combo:false, cmdKill:true, resist:0.6},
   aristo:  {name:'Aristocrats', blurb:'sacrifice loops that drain the whole table every turn', grow:[0,0.5,1,1.5,1.5,1.5,1.5,1.5,1.5,1.5], evasive:.2, removalEvery:4, wipes:[], counters:0, combo:false, drain:[0,0,0,0.5,0.5,1,1,1.5,1.5,2], wipeKeep:0.6},
-  spells:  {name:'Spellslinger', blurb:'counterspells, removal and big spell turns', grow:[0,0,0.5,1,1,1.5,2,2,2.5,2.5], evasive:.6, removalEvery:2, wipes:[{t:7,p:.3}], counters:.35, combo:false},
+  spells:  {name:'Spellslinger', blurb:'counterspells, removal and big spell turns', grow:[0,0,0.5,1,1,1.5,2,2,2.5,2.5], evasive:.6, removalEvery:2, wipes:[{t:7,p:.3}], counters:.35, combo:false, hate:'cmd', gy:.15},
   tokens:  {name:'Go-wide',  blurb:'wide token boards and overrun turns', grow:[0,1,1.5,2,2.5,2.5,2.5,2.5,2.5,2.5], evasive:.15, removalEvery:6, wipes:[], counters:0, combo:false, wipeKeep:0.05, overrun:0.3},
   tribal:  {name:'Tribal',   blurb:'one creature type with lords that snowball', grow:[0,0.75,1.25,2,2.5,2.5,2.5,2.5,2.5,2.5], evasive:.3, removalEvery:5, wipes:[], counters:0, combo:false, wipeKeep:0.1, overrun:0.15},
   reanimator:{name:'Reanimator', blurb:'fills its graveyard, then cheats huge creatures back', grow:[0,0,0.5,0.5,1,1,1.5,1.5,2,2], evasive:.35, removalEvery:4, wipes:[{t:8,p:.2}], counters:0, combo:false, cheat:{from:3, to:6, pow:8}, recur:0.6},
-  artifacts:{name:'Artifacts', blurb:'fast mana rocks, constructs and artifact combos', grow:[0.5,1,1.5,2,2,2,2,2,2,2], evasive:.3, removalEvery:4, wipes:[], counters:0, combo:true, comboLate:3},
-  enchant: {name:'Enchantress', blurb:'enchantments that draw cards and tax anyone attacking them', grow:[0,0,0.5,1,1.5,2,2.5,2.5,3,3], evasive:.4, removalEvery:5, wipes:[{t:9,p:.25}], counters:0, combo:false, fort:0.25, resist:0.7, wipeKeep:0.6},
+  artifacts:{name:'Artifacts', blurb:'fast mana rocks, constructs and artifact combos', grow:[0.5,1,1.5,2,2,2,2,2,2,2], evasive:.3, removalEvery:4, wipes:[], counters:0, combo:true, comboLate:3, hate:'engine'},
+  enchant: {name:'Enchantress', blurb:'enchantments that draw cards and tax anyone attacking them', grow:[0,0,0.5,1,1.5,2,2.5,2.5,3,3], evasive:.4, removalEvery:5, wipes:[{t:9,p:.25}], counters:0, combo:false, fort:0.25, resist:0.7, wipeKeep:0.6, hate:'engine'},
   lands:   {name:'Landfall', blurb:'extra land drops turned into tokens and damage', grow:[0,0.5,1.5,2,2.5,2.5,2.5,2.5,2.5,2.5], evasive:.25, removalEvery:5, wipes:[{t:8,p:.2}], counters:0, combo:false, drain:[0,0,0,0,0.5,0.5,1,1,1,1], wipeKeep:0.35},
+  theft:   {name:'Theft',    blurb:'steals and copies your best creatures, then turns them on you', grow:[0,0,0.5,1,1.5,1.5,2,2,2,2], evasive:.3, removalEvery:5, wipes:[{t:9,p:.2}], counters:.1, combo:false, steal:{from:4, every:3}},
+  mill:    {name:'Mill',     blurb:'mills the whole table and wins when your library runs out', grow:[0,0,0.5,1,1,1,1.5,1.5,1.5,1.5], evasive:.2, removalEvery:3, wipes:[{t:7,p:.35}], counters:.15, combo:false, mill:[0,1,2,3,4,6,7,8,10,10]},
+  walkers: {name:'Superfriends', blurb:'planeswalkers that pile up value, then ultimate', grow:[0,0.25,0.75,1.25,1.5,2,2,2,2,2], evasive:.3, removalEvery:3, wipes:[{t:6,p:.4},{t:10,p:.3}], counters:0, combo:false, wipeKeep:0.7, ult:{from:8, to:11, need:14}, hate:'engine'},
+  slug:    {name:'Group slug', blurb:'wheels and punisher effects that burn the whole table', grow:[0,0.5,0.5,1,1,1.5,1.5,1.5,1.5,1.5], evasive:.2, removalEvery:5, wipes:[], counters:0, combo:false, drain:[0,0.5,0.5,1,1.5,1.5,2,2,2.5,2.5], wheel:[5,9]},
+};
+// what each archetype punishes and what answers it: read from your cards, shown with the matchup and used to steer the plan
+const OPP_ANSWERS = {
+  aggro:{how:'swarms you early', say:'board wipes and lifegain', has:c=>c.sweeper || c.lifeEngine},
+  midrange:{how:'trades removal for your threats', say:'card draw and removal', has:c=>c.draw || c.drawEngine || c.removal},
+  control:{how:'wipes the board and counters your best spells', say:'card draw, recursion and protection', has:c=>c.draw || c.drawEngine || c.recursion || c.protInstant || c.protPerm},
+  ramp:{how:'lands threats bigger than yours', say:'spot removal, especially exile', has:c=>c.removal},
+  combo:{how:'goes off out of nowhere', say:'instant-speed interaction and counterspells', has:c=>c.interaction && c.instant},
+  stax:{how:'taxes and locks your spells', say:'artifact and enchantment removal, and cheap spells', has:c=>c.artEnch},
+  voltron:{how:'kills with one huge commander', say:'instant removal, board wipes and chump blockers', has:c=>(c.removal && c.instant) || c.sweeper},
+  aristo:{how:'drains the table every turn', say:'graveyard hate, lifegain and a faster clock', has:c=>c.gyHate || c.lifeEngine || c.finisher},
+  spells:{how:'picks apart your key cards', say:'protection and cheap, redundant threats', has:c=>c.protInstant || c.protPerm},
+  tokens:{how:'overruns you with a wide board', say:'board wipes', has:c=>c.sweeper},
+  tribal:{how:'snowballs with lords', say:'board wipes', has:c=>c.sweeper},
+  reanimator:{how:'cheats out huge creatures early', say:'graveyard hate and instant exile removal', has:c=>c.gyHate || (c.removal && c.instant)},
+  artifacts:{how:'races or combos off with artifacts', say:'artifact removal and counterspells', has:c=>c.artEnch || (c.interaction && c.instant)},
+  enchant:{how:'taxes your attacks and outdraws you', say:'enchantment removal and finishers that don’t need to attack', has:c=>c.artEnch || c.drainEngine || c.drain},
+  lands:{how:'grows a token army off land drops', say:'board wipes', has:c=>c.sweeper},
+  theft:{how:'steals your best creatures', say:'sacrifice outlets, protection and tokens', has:c=>c.sacOutlet || c.protInstant || c.protPerm || c.tokenEngine},
+  mill:{how:'empties your library', say:'a faster clock and graveyard recursion', has:c=>c.recursion || c.finisher},
+  walkers:{how:'piles up planeswalker value, then ultimates', say:'pressure: evasive or hasty attackers, and removal that hits any permanent', has:c=>c.evasive || c.haste || c.anyPerm},
+  slug:{how:'burns everyone out with wheels and punishers', say:'lifegain and a faster clock', has:c=>c.lifeEngine || c.finisher},
 };
 // each game deals every opponent its own draw and its own version of its list: some stumble on mana, some draw their best cards,
 // some run more removal or wipes at different times. Strength averages out to the archetype's.
@@ -4245,7 +4273,12 @@ function oppSetup(k, i, s, rnd){ const T = OPP_TYPES[k]; const r = rnd();
     ev: Math.max(0, Math.min(0.9, T.evasive + (rnd()-0.5)*0.15)), ctr: T.counters ? Math.max(0, T.counters + (rnd()-0.5)*0.12) : 0,
     wipes: T.wipes.map(w=>({t: w.t + Math.round(rnd()*2-1), p: Math.min(0.9, w.p*(0.7 + rnd()*0.6))})),
     comboT: T.combo ? Math.round(9 - (s-1)*6 + (T.comboLate||0) + (rnd()*4-2)) + Math.max(0, lag) : 99,
-    cheatT: T.cheat ? T.cheat.from + Math.floor(rnd()*(T.cheat.to - T.cheat.from + 1)) + Math.max(0, lag) : 99, lost:0}; }
+    cheatT: T.cheat ? T.cheat.from + Math.floor(rnd()*(T.cheat.to - T.cheat.from + 1)) + Math.max(0, lag) : 99, lost:0,
+    gyT: T.gy && rnd() < T.gy ? 4 + Math.floor(rnd()*5) : 99,   // graveyard hate: exiles your graveyard once, some time mid-game
+    lock: !!(T.lock && rnd() < T.lock), broken:false,   // stax: a lock piece that lets each player cast only two spells a turn
+    stealT: T.steal ? T.steal.from + Math.floor(rnd()*2) + Math.max(0, lag) : 99,
+    ultT: T.ult ? T.ult.from + Math.floor(rnd()*(T.ult.to - T.ult.from + 1)) + Math.max(0, lag) : 99,
+    wheels: T.wheel ? T.wheel.map(w=>w + Math.round(rnd()*2-1) + Math.max(0, lag)) : [], took:0, lib:92}; }
 // which opponents sit at the table: weighted toward the decks you've logged facing (half your table, half the full range), no repeats in one pod
 function oppPick(n, rnd, mix){ const keys = OPP_KEYS.slice(); const out = [];
   for (let j=0;j<n && keys.length;j++){ const w = keys.map(k=>mix ? 0.5/OPP_KEYS.length + 0.5*(mix[k]||0) : 1); let r = rnd()*sum(w), x = 0; while (x < keys.length-1 && r > w[x]) r -= w[x++]; out.push(keys.splice(x,1)[0]); }
@@ -4255,15 +4288,16 @@ function tableMix(){ const cnt = {}; let n = 0; for (const d of S.decks) for (co
   if (n < 5) return null; return {n, w: Object.fromEntries(OPP_KEYS.map(k=>[k, (cnt[k]||0)/n]))}; }
 const mixSig = () => { const m = tableMix(); return m ? OPP_KEYS.map(k=>Math.round(m.w[k]*20)).join('') : ''; };
 const OPP_KEYS = Object.keys(OPP_TYPES);
-const OPP_SCALE = 1.4;   // calibrated so a deck at the table's power wins about its fair share
-const DUEL_SCALE = 1.2;   // 1-on-1, the one opponent's whole deck is aimed at you: calibrated so 1-on-1 lines up with the pod results
+const OPP_SCALE = 1.45;   // calibrated so a deck at the table's power wins about its fair share
+const DUEL_SCALE = 1.22;  // 1-on-1, the one opponent's whole deck is aimed at you: calibrated so 1-on-1 lines up with the pod results
 const NUMW = {a:1, an:1, one:1, two:2, three:3, four:4, five:5, six:6, x:3};
 const PODCARD = new Map();
 function podCard(name){
   if (PODCARD.has(name)) return PODCARD.get(name);
   const b = simCard(name); const c = card(name);
   const o = {...b, creature:false, p:0, evasive:false, haste:false, perm:true, removal:false, sweeper:false, draw:0, drawEngine:0, recursion:false, protInstant:false, protPerm:false,
-    pump:0, anthem:0, tokens:0, tokenEngine:0, drain:0, drainEngine:0, lifeEngine:0, landSacOutlet:false, fetchSac:false, comboA:false, comboB:false, interaction:false, types:''};
+    pump:0, anthem:0, tokens:0, tokenEngine:0, drain:0, drainEngine:0, lifeEngine:0, landSacOutlet:false, fetchSac:false, comboA:false, comboB:false, interaction:false, types:'',
+    instant:false, artEnch:false, anyPerm:false, gyHate:false, sacOutlet:false, finisher:false};
   if (c){
     const t = ((TEXTS && TEXTS.get(norm(c.name))) || '').toLowerCase(); const tags = c.tags;
     o.types = c.main; o.perm = !/^(instant|sorcery)$/.test(c.ptype);
@@ -4292,6 +4326,15 @@ function podCard(name){
     o.fetchSac = o.land && /sacrifice (this land|it|~)?.{0,20}search your library/.test(t);
     o.comboA = /whenever an opponent loses life.{0,30}you gain that much life/.test(t);
     o.comboB = /whenever you gain life.{0,40}(target|each) opponents? loses/.test(t);
+    // what it does against particular opponents
+    o.instant = c.ptype==='instant' || /\bflash\b/.test(kw);
+    const permAny = /(destroy|exile) target (nonland )?permanent|target nonland permanent|(destroy|exile) (all|each) nonland permanents/.test(t);
+    o.anyPerm = o.removal && (permAny || /planeswalker/.test(t));   // can hit a planeswalker
+    o.artEnch = (o.removal || o.sweeper) && permAny || /(destroy|exile) (target|all|each) (artifacts?|enchantments?|noncreature)|artifact or enchantment|artifacts and enchantments/.test(t);
+    o.gyHate = /exile (all cards from )?(target player's|each opponent's|all|all opponents'|target) graveyards?|exile all graveyards|cards in graveyards can't|if a card would be put into an opponent's graveyard/.test(t);
+    o.sacOutlet = o.perm && /sacrifice (a|another) (creature|artifact or creature|nonland permanent|permanent)( or [a-z]+)?:/.test(t);
+    o.finisher = tags.includes('finisher');
+    o.lifegain = tags.includes('lifegain');
   }
   if (TEXTS) PODCARD.set(name, o); return o;
 }
@@ -4319,17 +4362,23 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   if (log) for (const o of opps) if (o.lag) L(1, o.lag>0 ? `${o.T.name} keeps a slow hand and stumbles on mana` : `${o.T.name} has a fast start`);
   let life = 40, lands = 0, rocks = 0, rocksNext = 0, tax = 0, cmdOnBoard = false, cmdPow = 0, shield = false, cmdTurn = 0, cmdRemoved = 0;
   const board = []; const gy = []; const perms = []; let wipes = 0, wipeTurn = 0, preWipePow = 0, rebuilt = 0, emptyAfterWipe = false;
-  let dmg = {combat:0, cmd:0, drain:0}, combo = false, result = null, endT = 0, lossBy = '';
+  let dmg = {combat:0, cmd:0, drain:0}, combo = false, result = null, endT = 0, lossBy = '', lossHow = '', lossOpp = '', millBy = '';
+  const lose = (o, how, t, msg) => { result='loss'; lossBy = o ? o.k : how; lossOpp = o ? o.k : ''; lossHow = how; endT = t; if (msg) L(t, msg); };
+  // a held answer: counterspells and other instant-speed interaction you keep up on the opponents' turns
+  const takeAnswer = (pred) => { const i = hand.findIndex(pred); if (i<0) return null; return hand.splice(i,1)[0]; };
+  const isCounter = c => c.interaction && !c.removal && c.instant;
+  const hatePerm = () => perms.some(p=>p.gyHate);
+  const toGy = cs => { for (const c of cs) if (c.creature) gy.push({name:c.name, p:c.p, evasive:c.evasive, sick:true}); };
   const boardPow = () => sum(board.map(x=>x.p)) + (cmdOnBoard ? cmdPow : 0) + board.length*sum(perms.map(x=>x.anthem));
   // how threatening we look: board power plus engines that win without combat (drain, land sacrifice, combo pieces)
   const threat = () => boardPow() + (hooks.landDrain && cmdOnBoard ? 8 : 0) + 3*sum(perms.map(p=>p.drainEngine)) + (perms.some(p=>p.comboA||p.comboB) ? 6 : 0);
   const tribeN = () => hooks.tribe ? board.filter(x=>x.tribe).length + (cmdOnBoard ? 1 : 0) : 0;
   const alive = () => opps.filter(o=>o.alive);
   const blockers = o => Math.floor(o.pow/(3*s)*0.6);   // their untapped creatures each chump the biggest ground attacker left
-  const hitOpp = (o, n, src, t) => { if (!o.alive || n<=0) return; o.life -= n; dmg[src] += n; if (o.life<=0 || o.cmdDmg>=21){ o.alive=false; L(t, `${o.T.name} is out${o.cmdDmg>=21?' to commander damage':''}`); } };
+  const hitOpp = (o, n, src, t) => { if (!o.alive || n<=0) return; o.life -= n; o.took += n; dmg[src] += n; if (o.life<=0 || o.cmdDmg>=21){ o.alive=false; L(t, `${o.T.name} is out${o.cmdDmg>=21?' to commander damage':''}`); } };
   const enter = (c, t) => { castSet.add(norm(c.name)); if (t<=6 && !c.land) early.add(c.name); if (log && (c.creature && c.p>=4 || c.drawEngine || c.drainEngine || c.anthem || c.comboA || c.comboB || c.tokenEngine || c.landSacOutlet || c.lifeEngine && t<=4)) L(t, `casts ${c.name}`);
     if (c.creature){ const x = {name:c.name, p:c.p + (hooks.tribe && c.types.includes(hooks.tribe[0].toUpperCase()+hooks.tribe.slice(1)) ? tribeN() : 0), evasive:c.evasive, sick:!c.haste, tribe: hooks.tribe && c.types.toLowerCase().includes(hooks.tribe)}; board.push(x); }
-    if (c.perm && (c.anthem || c.drawEngine || c.tokenEngine || c.drainEngine || c.lifeEngine || c.landSacOutlet || c.comboA || c.comboB || c.protPerm)) perms.push(c);
+    if (c.perm && (c.anthem || c.drawEngine || c.tokenEngine || c.drainEngine || c.lifeEngine || c.landSacOutlet || c.comboA || c.comboB || c.protPerm || c.gyHate || c.sacOutlet)) perms.push(c);
     if (c.tokens) board.push({name:'tokens', p:c.tokens, evasive:false, sick:true, token:true});
     if (c.draw) for (let k=0;k<c.draw && deck.length;k++) hand.push(deck.shift());
     if (c.drain) for (const o of alive()) hitOpp(o, c.drain, 'drain', t);
@@ -4339,33 +4388,47 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     for (const o of opps){ if (o.seat < mySeat && o.alive && !result) oppTurn(o, t); }   // the players before you in turn order
     if (result) break;
     // ---- our turn ----
-    if ((t>1 || mySeat>0) && deck.length) hand.push(deck.shift());
+    if (t>1 || mySeat>0){ if (deck.length) hand.push(deck.shift()); else { const m = opps.find(o=>o.k===millBy); lose(m, 'mill', t, m ? `${m.T.name} mills you out: no cards left to draw` : 'you have no cards left to draw'); break; } }
+    { const lg = Math.min(1.5, 0.5*perms.filter(p=>p.lifeEngine).length); if (lg) life += lg; }   // lifegain engines buy time against drain and burn
     for (const p of perms) for (let k=0;k<p.drawEngine && deck.length;k++) hand.push(deck.shift());
     rocks += rocksNext; rocksNext = 0; for (const x of board) x.sick = false;
     let landSacs = 0;
     const lp = hand.filter(c=>c.land).sort((a,b)=>a.tapped-b.tapped)[0];
     if (lp){ hand.splice(hand.indexOf(lp),1); lands++; if (lp.fetchSac) landSacs++; }
     let mana = lands - (lp && lp.tapped ? 1 : 0) + rocks;
-    mana -= Math.min(2, alive().filter(o=>o.T.tax && t>=o.T.taxFrom).length);   // stax: taxes and lock pieces
-    for (const c of hand.filter(x=>!x.land && (x.ramp||x.fetch)).sort((a,b)=>a.cmc-b.cmc)) if (c.cmc<=mana){ mana-=c.cmc; hand.splice(hand.indexOf(c),1); rocksNext+=c.ramp; lands+=c.fetch; enter(c,t); }
+    const staxOn = alive().filter(o=>o.T.tax && t>=o.T.taxFrom && !o.broken);
+    mana -= Math.min(2, staxOn.length);   // stax: taxes and lock pieces
+    let castLeft = staxOn.some(o=>o.lock) ? 2 : 99;   // a lock piece: two spells a turn
+    // artifact and enchantment removal breaks the stax player's lock before anything else
+    if (staxOn.length){ const br = hand.filter(c=>c.artEnch && c.cmc<=mana).sort((a,b)=>a.cmc-b.cmc)[0];
+      if (br && castLeft > 0){ mana -= br.cmc; castLeft--; hand.splice(hand.indexOf(br),1); const o = staxOn.find(x=>x.lock) || staxOn[0]; o.broken = true; castSet.add(norm(br.name)); if (t<=6) early.add(br.name); mana += 1; L(t, `breaks the ${o.T.name} player’s lock pieces with ${br.name}`); } }
+    for (const c of hand.filter(x=>!x.land && (x.ramp||x.fetch)).sort((a,b)=>a.cmc-b.cmc)) if (c.cmc<=mana && castLeft>0){ mana-=c.cmc; castLeft--; hand.splice(hand.indexOf(c),1); rocksNext+=c.ramp; lands+=c.fetch; enter(c,t); }
     const ccost = (cmd.reduce ? Math.max(2, cmd.cmc - boardPow()) : cmd.cmc) + 2*tax;
-    if (!cmdOnBoard && ccost<=mana){ mana-=ccost; if (counter(cmd)){ L(t, `${cmd.name} is countered`); tax++; } else { cmdOnBoard=true; cmdPow=cmd.p; if (!cmdTurn){ cmdTurn=t; } L(t, `casts ${cmd.name}${ccost<cmd.cmc?` for ${ccost}`:''}`); } }
+    if (!cmdOnBoard && ccost<=mana && castLeft>0){ mana-=ccost; castLeft--; if (counter(cmd)){ L(t, `${cmd.name} is countered`); tax++; } else { cmdOnBoard=true; cmdPow=cmd.p; if (!cmdTurn){ cmdTurn=t; } L(t, `casts ${cmd.name}${ccost<cmd.cmc?` for ${ccost}`:''}`); } }
     const oppPow = sum(alive().map(o=>o.pow)); const myPow = boardPow();
     const comboSoon = alive().some(o=>o.T.combo && o.comboT - t <= 2);
     const spells = hand.filter(x=>!x.land).sort((a,b)=>{ const pr = x => x.comboA||x.comboB ? 0 : x.creature||x.perm ? 1 : x.draw ? 2 : 3; return pr(a)-pr(b) || b.cmc-a.cmc; });
     let heldInteraction = false;
+    const reanOn = alive().some(o=>o.T.cheat);
+    const ultSoon = alive().find(o=>o.T.ult && o.ultT - t <= 3 && o.ultT >= t);
     for (const c of spells){
-      if (c.cmc>mana) continue;
+      if (c.cmc>mana || castLeft<=0) continue;
       if (c.sweeper){ if (!(oppPow >= Math.max(10, 2*myPow+4) || oppPow*0.7 >= life)) continue; }
-      else if (c.removal && !c.creature){ if (comboSoon && !heldInteraction){ heldInteraction = true; continue; } const tg = alive().sort((a,b)=>b.pow-a.pow)[0]; if (!tg || tg.pow < 3*s) continue; }
+      else if (isCounter(c)) continue;   // counterspells are held for the opponents' turns
+      else if (c.gyHate && !c.perm && reanOn) continue;   // held for the reanimation
+      else if (c.removal && !c.creature){ if (comboSoon && c.instant && !heldInteraction){ heldInteraction = true; continue; }
+        const tg = alive().sort((a,b)=>b.pow-a.pow)[0]; if (!comboSoon && !(ultSoon && c.anyPerm) && (!tg || tg.pow < 3*s)) continue; }
       else if (c.pump && !c.creature){ if (board.filter(x=>!x.sick).length < 3) continue; }
       else if (c.recursion && !c.creature && !gy.length) continue;
       else if (c.protInstant) continue;   // held for a board wipe
-      mana -= c.cmc; hand.splice(hand.indexOf(c),1);
+      mana -= c.cmc; castLeft--; hand.splice(hand.indexOf(c),1);
       if (counter(c)){ L(t, `${c.name} is countered`); continue; }
       enter(c, t);
       if (c.sweeper){ for (const o of opps) o.pow *= (o.T.wipeKeep ?? 0.2); gy.push(...board.splice(0).filter(x=>!x.token)); if (cmdOnBoard){ cmdOnBoard=false; tax++; } L(t, `wipes the board with ${c.name}`); }
-      if (c.removal){ const tg = alive().sort((a,b)=>b.pow-a.pow)[0]; if (tg){ tg.pow = Math.max(0, tg.pow - 4.5*s*(tg.T.resist ?? 1)); if (tg.T.combo) tg.comboT += 2; } }
+      if (c.removal){ const cb = comboSoon && alive().filter(o=>o.T.combo).sort((a,b)=>a.comboT-b.comboT)[0];
+        if (cb){ cb.comboT += 2; L(t, `${c.name} takes out a piece of the ${cb.T.name} player’s combo`); }   // a combo about to go off: hit its pieces
+        else if (ultSoon && c.anyPerm){ ultSoon.ultT += 3; L(t, `${c.name} removes a planeswalker before ${ultSoon.T.name} can ultimate`); }
+        else { const tg = alive().sort((a,b)=>b.pow-a.pow)[0]; if (tg){ tg.pow = Math.max(0, tg.pow - 4.5*s*(tg.T.resist ?? 1)); if (tg.T.combo) tg.comboT += 2; } } }
       if (c.recursion && gy.length){ gy.sort((a,b)=>b.p-a.p); const back = gy.splice(0, 2); for (const x of back){ x.sick=true; board.push(x); } }
       if (c.pump) for (const x of board) x.p += c.pump, x.pumped = (x.pumped||0)+c.pump;
     }
@@ -4405,28 +4468,61 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     if (!result && !alive().length){ result='win'; endT=t; }
   }
   function oppTurn(o, t){
+      o.lib--;
       const gi = t - o.lag; if (gi >= 1) o.pow += (o.T.grow[Math.min(gi, o.T.grow.length)-1] ?? o.T.grow[o.T.grow.length-1]) * s * OPP_SCALE * o.q * (0.75 + rnd()*0.5);
-      if (o.lost){ o.pow += o.lost * o.T.recur; o.lost = 0; }   // reanimator: the wiped board comes back from the graveyard
-      if (t===o.cheatT){ o.pow += o.T.cheat.pow * s * OPP_SCALE * o.q; L(t, `${o.T.name} cheats a huge creature into play`); }
-      if (o.T.drain && gi >= 1){ const dr = (o.T.drain[Math.min(gi, o.T.drain.length)-1] ?? o.T.drain[o.T.drain.length-1]) * s * OPP_SCALE * o.q; if (dr > 0){ life -= dr; for (const x of opps) if (x!==o && x.alive){ x.life -= dr; if (x.life<=0){ x.alive=false; L(t, `${o.T.name} drains out ${x.T.name}`); } } if (life<=0){ result='loss'; lossBy=o.k; endT=t; L(t, `${o.T.name} drains you out`); return; } } }
+      if (o.lost){ o.pow += hatePerm() ? 0 : o.lost * o.T.recur; o.lost = 0; }   // reanimator: the wiped board comes back from the graveyard, unless you hold graveyard hate
+      if (t===o.cheatT){ const h = hatePerm() ? {name:perms.find(p=>p.gyHate).name, perm:true} : takeAnswer(c=>c.gyHate && c.instant);
+        if (h){ L(t, `${o.T.name} tries to reanimate a huge creature; ${h.name} exiles it first`); } else { o.pow += o.T.cheat.pow * s * OPP_SCALE * o.q; L(t, `${o.T.name} cheats a huge creature into play`); } }
+      // drain and burn: hits everyone, you included
+      if (o.T.drain && gi >= 1){ let dr = (o.T.drain[Math.min(gi, o.T.drain.length)-1] ?? o.T.drain[o.T.drain.length-1]) * s * OPP_SCALE * o.q; if (o.k==='aristo' && hatePerm()) dr *= 0.6;
+        if (dr > 0){ life -= dr; for (const x of opps) if (x!==o && x.alive){ x.life -= dr; if (x.life<=0){ x.alive=false; L(t, `${o.T.name} drains out ${x.T.name}`); } } if (life<=0){ lose(o, o.T.wheel ? 'burn' : 'drain', t, `${o.T.name} ${o.T.wheel ? 'burns' : 'drains'} you out`); return; } } }
+      // wheels: every hand is discarded and everyone draws seven, taking punisher damage
+      if (o.wheels.includes(t)){ const held = hand.filter(c=>!c.land).length; toGy(hand.splice(0)); for (let k=0;k<7 && deck.length;k++) hand.push(deck.shift());
+        const dmgW = 4*s*o.q; life -= dmgW; for (const x of opps) if (x!==o && x.alive){ x.life -= dmgW; if (x.life<=0){ x.alive=false; L(t, `${o.T.name} burns out ${x.T.name}`); } }
+        L(t, `${o.T.name} wheels: everyone discards their hand and draws seven${held>=2?` (you lose ${held} held spells)`:''}, and takes ${Math.round(dmgW)} damage`);
+        if (life<=0){ lose(o, 'burn', t, `${o.T.name} burns you out`); return; } }
+      // mill: the whole table loses cards off the top of its library
+      if (o.T.mill && gi >= 1){ const m = Math.round((o.T.mill[Math.min(gi, o.T.mill.length)-1] ?? o.T.mill[o.T.mill.length-1]) * s * o.q);
+        if (m > 0){ for (const x of opps) if (x!==o && x.alive){ x.lib -= m; if (x.lib<=0){ x.alive=false; L(t, `${o.T.name} mills out ${x.T.name}`); } }
+          toGy(deck.splice(0, m)); millBy = o.k; if (deck.length<=12 && deck.length+m>12) L(t, `${o.T.name} has milled you down to ${deck.length} cards`); } }
+      // superfriends: a planeswalker ultimate, unless you kept the pressure on
+      if (t===o.ultT){ if (o.took >= o.T.ult.need*s){ L(t, `your attacks kept the ${o.T.name} player’s planeswalkers from ultimating`); }
+        else { o.pow += 8*s*OPP_SCALE*o.q; const eng = perms.slice().sort((a,b)=>(b.drainEngine+b.drawEngine+b.tokenEngine+(b.comboA||b.comboB?3:0))-(a.drainEngine+a.drawEngine+a.tokenEngine+(a.comboA||a.comboB?3:0)))[0];
+          if (eng){ perms.splice(perms.indexOf(eng),1); } else if (board.length){ board.sort((a,b)=>b.p-a.p); const x = board.shift(); if (!x.token) gy.push(x); }
+          L(t, `${o.T.name} ultimates a planeswalker${eng?` and exiles your ${eng.name}`:''}`); } }
+      // theft: takes your best creature and turns it on you
+      if (o.T.steal && t>=o.stealT && (t-o.stealT)%o.T.steal.every===0){ const best = board.filter(x=>!x.token && x.p>=2).sort((a,b)=>b.p-a.p)[0];
+        if (best){ const sac = perms.find(p=>p.sacOutlet); let saved = '';
+          if (sac){ board.splice(board.indexOf(best),1); gy.push(best); saved = `you sacrifice it to ${sac.name} first`; }
+          else { const a = takeAnswer(c=>c.protInstant) || (rnd()<0.5 ? takeAnswer(isCounter) : null); if (a) saved = `${a.name} stops it`; else if (shield && rnd()<0.5) saved = 'your protection stops it'; }
+          if (saved) L(t, `${o.T.name} goes after ${best.name}; ${saved}`);
+          else { board.splice(board.indexOf(best),1); o.pow += best.p; L(t, `${o.T.name} steals ${best.name}`); } } }
       if (o.T.combo && t>=o.comboT){
-        const stop = hand.findIndex(c=>c.interaction);
-        if (stop>=0 && rnd()<0.55){ const nm = hand[stop].name; hand.splice(stop,1); o.comboT = t+3; L(t, `stops the ${o.T.name} player’s combo with ${nm}`); }
-        else { result='loss'; lossBy='combo'; endT=t; L(t, `${o.T.name} combos off`); return; } }
+        const cut = Math.max(0, 1 - 1.5*(o.ctr||0));   // a combo backed by its own counterspells is harder to stop
+        const a = rnd() < 0.75*cut ? takeAnswer(isCounter) : null;
+        const b = a ? null : rnd() < 0.55*cut ? takeAnswer(c=>c.interaction && c.instant) : null;
+        if (a || b){ o.comboT = t+3; L(t, `stops the ${o.T.name} player’s combo with ${(a||b).name}`); }
+        else { lose(o, 'combo', t, `${o.T.name} combos off`); lossBy = 'combo'; return; } }
+      if (t===o.gyT && gy.length>=2){ L(t, `${o.T.name} exiles your graveyard (${gy.length} creature${gy.length===1?'':'s'})`); gy.length = 0; }
       if (--o.rcd <= 0 && t>=3){ o.rcd = o.re;
         const meThreat = threat() >= Math.max(...opps.filter(x=>x!==o && x.alive).map(x=>x.pow), 0);
         if (rnd() < (meThreat ? 0.65 : 0.3)){
           const best = board.slice().sort((a,b)=>b.p-a.p)[0];
-          const engine = perms.filter(p=>p.drainEngine || p.comboA || p.comboB || p.landSacOutlet).sort(()=>rnd()-0.5)[0];
-          if (engine && !(cmdOnBoard && cmdPow >= (best ? best.p : 0)) && rnd()<0.5){ perms.splice(perms.indexOf(engine),1); L(t, `${o.T.name} removes ${engine.name}`); }
-          else if (cmdOnBoard && (cmdPow >= (best ? best.p : 0) || (hooks.landDrain && rnd()<0.6))){ const save = hand.findIndex(c=>c.protInstant); if (shield) {} else if (save>=0){ hand.splice(save,1); } else { cmdOnBoard=false; tax++; cmdRemoved++; L(t, `${o.T.name} removes ${cmd.name}`); } }
+          const save = () => { if (shield) return true; const i = hand.findIndex(c=>c.protInstant); if (i>=0){ hand.splice(i,1); return true; } return false; };
+          const killCmd = () => { if (!save()){ cmdOnBoard=false; tax++; cmdRemoved++; L(t, `${o.T.name} removes ${cmd.name}`); } };
+          const engines = perms.filter(p=>o.T.hate==='engine' ? true : (p.drainEngine || p.comboA || p.comboB || p.landSacOutlet));
+          const engine = engines.sort(()=>rnd()-0.5)[0];
+          if (o.T.hate==='cmd' && cmdOnBoard && rnd()<0.7) killCmd();   // control decks aim at the commander
+          else if (engine && (o.T.hate==='engine' ? rnd()<0.7 : !(cmdOnBoard && cmdPow >= (best ? best.p : 0)) && rnd()<0.5)){ perms.splice(perms.indexOf(engine),1); L(t, `${o.T.name} removes ${engine.name}`); }
+          else if (cmdOnBoard && (cmdPow >= (best ? best.p : 0) || (hooks.landDrain && rnd()<0.6))) killCmd();
           else if (best){ board.splice(board.indexOf(best),1); if (!best.token) gy.push(best); }
         } else { const other = opps.filter(x=>x!==o && x.alive).sort((a,b)=>b.pow-a.pow)[0]; if (other) other.pow = Math.max(0, other.pow - 4*s); } }
       for (const w of o.wipes) if (t===w.t && rnd()<w.p && (boardPow() + sum(opps.filter(x=>x!==o).map(x=>x.pow))) > o.pow*1.5 + 6){
-        const save = hand.findIndex(c=>c.protInstant);
+        const save = hand.findIndex(c=>c.protInstant); const ctr = save<0 && boardPow() >= 8 && rnd()<0.6 ? hand.findIndex(isCounter) : -1;
         if (save>=0){ hand.splice(save,1); L(t, `${o.T.name} wipes the board; protection saves yours`); }
+        else if (ctr>=0){ const c = hand.splice(ctr,1)[0]; L(t, `${o.T.name} casts a board wipe; you counter it with ${c.name}`); continue; }
         else { preWipePow = Math.max(preWipePow, boardPow()); wipes++; wipeTurn = t; rebuilt = 0; gy.push(...board.splice(0).filter(x=>!x.token)); if (cmdOnBoard){ cmdOnBoard=false; tax++; } if (hand.length<=1) emptyAfterWipe = true; L(t, `${o.T.name} wipes the board (you had ${Math.round(preWipePow)} power out; ${hand.length} card${hand.length===1?'':'s'} left in hand)`); }
-        for (const x of opps) if (x!==o){ const before = x.pow; x.pow *= (x.T.wipeKeep ?? 0.2); if (x.T.recur) x.lost += before - x.pow; } o.pow *= 0.5; }
+        for (const x of opps) if (x!==o){ const before = x.pow; x.pow *= (x.T.wipeKeep ?? 0.2); if (x.T.recur) x.lost += before - x.pow; } o.pow *= (o.T.wipeKeep ?? 0.5) > 0.5 ? o.T.wipeKeep : 0.5; }
       // attack someone: the biggest threat draws more aggression, the weakest attracts finishing blows
       const others = [{me:true, pow:threat(), life}, ...opps.filter(x=>x!==o && x.alive).map(x=>({o:x, pow:x.pow, life:x.life}))];
       const maxP = Math.max(...others.map(x=>x.pow)); const minL = Math.min(...others.map(x=>x.life));
@@ -4434,13 +4530,13 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
       const tgt = others[Math.min(k, others.length-1)]; const swing = o.pow*0.75*(o.T.overrun && t>=7 && rnd()<o.T.overrun ? 1.8 : 1); const ev = swing*o.ev, gr = swing-ev;
       if (tgt.me){ const blk = Math.min(gr, board.length*0.6*3*s);
         const chumps = Math.min(board.length, Math.ceil(blk/(3*s))); for (let q=0;q<chumps;q++) if (rnd()<0.45){ board.sort((a,b)=>a.p-b.p); const dead = board.shift(); if (dead && !dead.token) gy.push(dead); }   // blocking costs creatures
-        const thru = ev + Math.max(0, gr - blk); life -= thru; if (thru>=10) L(t, `${o.T.name} hits you for ${Math.round(thru)}`); if (life<=0){ result='loss'; lossBy = o.k; endT=t; L(t, `you’re out (${o.T.name})`); return; }
-        if (o.T.cmdKill){ o.cmdDmg += thru*0.5; if (o.cmdDmg >= 21){ result='loss'; lossBy = o.k; endT=t; L(t, `${o.T.name}’s commander deals 21 commander damage`); return; } } }
+        const thru = ev + Math.max(0, gr - blk); life -= thru; if (thru>=10) L(t, `${o.T.name} hits you for ${Math.round(thru)}`); if (life<=0){ lose(o, 'combat', t, `you’re out (${o.T.name})`); return; }
+        if (o.T.cmdKill){ o.cmdDmg += thru*0.5; if (o.cmdDmg >= 21){ lose(o, 'commander', t, `${o.T.name}’s commander deals 21 commander damage`); return; } } }
       else { const thru = (ev + Math.max(0, gr - Math.min(gr, blockers(tgt.o)*3*s)))*(1 - (tgt.o.T.fort||0)); tgt.o.life -= thru; if (tgt.o.life<=0){ tgt.o.alive=false; L(t, `${o.T.name} knocks out ${tgt.o.T.name}`); } }
   }
   if (!result){ result='stall'; endT=16; }
   const how = result!=='win' ? '' : combo ? 'combo' : dmg.cmd >= Math.max(dmg.combat, dmg.drain) ? 'commander' : dmg.drain > dmg.combat ? 'drain' : 'combat';
-  return {result, endT, how, lossBy, mull, seat:mySeat, cmdTurn, cmdRemoved, wipes, rebuilt, emptyAfterWipe, oppTypes, nOpp, log, early:[...early]};
+  return {result, endT, how, lossBy, lossHow, lossOpp, mull, seat:mySeat, cmdTurn, cmdRemoved, wipes, rebuilt, emptyAfterWipe, oppTypes, nOpp, log, early:[...early]};
 }
 async function podSim(names, cmdName, s, perSize, onProgress, opts){
   opts = opts || {};
@@ -4461,7 +4557,8 @@ async function podSim(names, cmdName, s, perSize, onProgress, opts){
       if (++done % 250 === 0){ if (onProgress) onProgress(done/(3*perSize)); await new Promise(r=>setTimeout(r,0)); }
     }
   }
-  if (opts.noExamples) return summarizePods(games, []);
+  const answers = Object.fromEntries(OPP_KEYS.map(k=>[k, lib.filter(c=>!c.land && OPP_ANSWERS[k].has(c)).length]));
+  if (opts.noExamples) return summarizePods(games, [], answers);
   // one logged game: a typical 4-player game (the most common result, close to its median length)
   const four = games.filter(g=>g.nOpp===3); const res = ['win','loss','stall'].sort((a,b)=>four.filter(g=>g.result===b).length - four.filter(g=>g.result===a).length)[0];
   const pool = four.filter(g=>g.result===res).map(g=>g.endT).sort((a,b)=>a-b); const med = pool[Math.floor(pool.length/2)] || 10;
@@ -4471,10 +4568,11 @@ async function podSim(names, cmdName, s, perSize, onProgress, opts){
     const kind = g.result===res && Math.abs(g.endT-med)<=1 ? 'typical' : g.result;
     const slot = want.find(w=>w[0]===kind && w[1]>0); if (slot){ slot[1]--; examples.push({...g, kind}); } }
   examples.sort((a,b)=>['typical','win','loss','stall'].indexOf(a.kind)-['typical','win','loss','stall'].indexOf(b.kind));
-  return summarizePods(games, examples);
+  return summarizePods(games, examples, answers);
 }
-function summarizePods(games, examples){
-  const out = {sizes:{}, types:{}, examples, example:examples[0]||null, n:games.length};
+const LOSS_HOW = {combat:'combat damage', commander:'commander damage', drain:'draining you out', combo:'comboing off', mill:'milling you out', burn:'burn and punisher damage'};
+function summarizePods(games, examples, answers){
+  const out = {sizes:{}, types:{}, examples, example:examples[0]||null, n:games.length, answers:answers||{}};
   // cards that swing games: win rate when the card was cast by turn 6 against games where it wasn't
   const won = games.map(g=>g.result==='win'); const tot = sum(won.map(Number)); const cnt = new Map();
   games.forEach((g,i)=>{ for (const nm of g.early){ const e = cnt.get(nm) || {n:0, w:0}; e.n++; if (won[i]) e.w++; cnt.set(nm, e); } });
@@ -4490,7 +4588,11 @@ function summarizePods(games, examples){
       how: Object.fromEntries(['combat','commander','drain','combo'].map(h=>[h, w.length ? 100*w.filter(x=>x.how===h).length/w.length : 0])),
       lossBy: Object.fromEntries(['combo',...OPP_KEYS].map(k=>[k, 100*g.filter(x=>x.result==='loss' && x.lossBy===k).length/Math.max(1,g.filter(x=>x.result==='loss').length)]))}; }
   for (const k of OPP_KEYS){ out.types[k] = {};
-    for (const n of [1,2,3]){ const g = games.filter(x=>x.nOpp===n && x.oppTypes.includes(k)); out.types[k][n+1] = g.length ? 100*g.filter(x=>x.result==='win').length/g.length : null; } }
+    for (const n of [1,2,3]){ const g = games.filter(x=>x.nOpp===n && x.oppTypes.includes(k)); out.types[k][n+1] = g.length ? 100*g.filter(x=>x.result==='win').length/g.length : null; }
+    // every game with this opponent at the table, any size: what a swap changes against it, and how it beats you
+    const g = games.filter(x=>x.oppTypes.includes(k)); out.types[k].all = g.length ? 100*g.filter(x=>x.result==='win').length/g.length : null;
+    const lost = g.filter(x=>x.result==='loss' && x.lossOpp===k); const hw = {}; for (const x of lost) hw[x.lossHow] = (hw[x.lossHow]||0) + 1;
+    const top = Object.entries(hw).sort((a,b)=>b[1]-a[1])[0]; out.types[k].how = top ? top[0] : ''; out.types[k].lost = g.length ? 100*lost.length/g.length : 0; }
   const all = games; const wiped = all.filter(x=>x.wipes>0);
   out.wipedPct = 100*wiped.length/all.length; out.rebuild = wiped.filter(x=>x.rebuilt).length ? sum(wiped.filter(x=>x.rebuilt).map(x=>x.rebuilt))/wiped.filter(x=>x.rebuilt).length : 0;
   out.neverRebuilt = wiped.length ? 100*wiped.filter(x=>!x.rebuilt).length/wiped.length : 0; out.emptyAfterWipe = wiped.length ? 100*wiped.filter(x=>x.emptyAfterWipe).length/wiped.length : 0;
@@ -4510,6 +4612,10 @@ function podFindings(d, P, A){
   if (tw.length){ const best = tw[0], worst = tw[tw.length-1]; const wv = OPP_KEYS.map(k=>({k, v:P.types[k][2]})).sort((a,b)=>a.v-b.v)[0];
     const an = w => /^[AEIOU]/.test(w) ? 'an' : 'a';
     f.push(`<b>Best and worst matchups:</b> with ${an(OPP_TYPES[best.k].name)} ${OPP_TYPES[best.k].name} deck at a 4-player table it wins ${pc(best.v)}; with ${OPP_TYPES[worst.k].name} it drops to ${pc(worst.v)}. One-on-one, ${OPP_TYPES[wv.k].name} (${OPP_TYPES[wv.k].blurb}) is the hardest opponent: ${pc(wv.v)}.`); }
+  // the three hardest matchups, what each opponent does to this deck, and what in the list answers it
+  const hard = OPP_KEYS.map(k=>({k, v:P.types[k][4]})).filter(x=>x.v!=null).sort((a,b)=>a.v-b.v).slice(0,3);
+  if (hard.length) f.push(`<b>Hardest matchups and what helps:</b> ${hard.map(({k,v})=>{ const A = OPP_ANSWERS[k], n = (P.answers||{})[k]||0, hw = P.types[k].how;
+    return `${OPP_TYPES[k].name} (${pc(v)} at 4 players) ${A.how}${hw && LOSS_HOW[hw] ? `, usually beating you by ${LOSS_HOW[hw]}` : ''}. What helps: ${A.say}; the deck runs ${n===0?'none':n}${n>0&&n<=2?', so few that you rarely draw one in time':''}.`; }).join(' ')}`);
   const lb = P.sizes[4].lossBy; const lossTop = Object.entries(lb).sort((a,b)=>b[1]-a[1]).filter(x=>x[1]>=15).slice(0,2);
   if (lossTop.length) f.push(`<b>How it loses:</b> ${lossTop.map(([k,v])=>k==='combo'?`a combo player going off (${pc(v)} of losses)`:`damage from ${OPP_TYPES[k].name} decks (${pc(v)})`).join(', then ')}.${lb.combo>=25?' Holding an answer for the combo player matters; more instant-speed interaction would help.':''}`);
   if (P.wipedPct>=15) f.push(`<b>After a board wipe</b> (hits you in ${pc(P.wipedPct)} of games), it takes about ${P.rebuild?P.rebuild.toFixed(1):'–'} turns to get half its board back${P.neverRebuilt>=25?`, and in ${pc(P.neverRebuilt)} of those games it never does`:''}.${P.emptyAfterWipe>=30?` ${pc(P.emptyAfterWipe)} of the time it has one card or none left in hand: more card draw or recursion would fix that.`:P.neverRebuilt>=25?' Recursion or protection for the key creatures would help.':''}`);
@@ -4586,7 +4692,9 @@ async function rankSwaps(d){
   for (let k=0;k<use.length;k++){ const r = use[k]; if (!S.decks.includes(d)) return null;
     const names = base.slice(); if (r.rp){ const i = names.findIndex(n=>norm(n)===norm(r.rp.name)); if (i<0) continue; names[i] = r.s.card; } else names.push(r.s.card);
     const V = await podSim(names, cmd, s, N, null, {seed, noExamples:true, partner});
-    out[r.s.id] = {add:r.s.card, cut:r.rp?r.rp.name:null, d2:Math.round(V.sizes[2].win-B.sizes[2].win), d4:Math.round(V.sizes[4].win-B.sizes[4].win), d3:Math.round(V.sizes[3].win-B.sizes[3].win)};
+    // which matchups the swap moves most: win rate in every game with that opponent at the table (about 150 games each, same shuffles)
+    const mt = OPP_KEYS.map(k=>[k, Math.round((V.types[k].all??0)-(B.types[k].all??0))]).filter(x=>Math.abs(x[1])>=7).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1])).slice(0,3);
+    out[r.s.id] = {add:r.s.card, cut:r.rp?r.rp.name:null, d2:Math.round(V.sizes[2].win-B.sizes[2].win), d4:Math.round(V.sizes[4].win-B.sizes[4].win), d3:Math.round(V.sizes[3].win-B.sizes[3].win), mt};
     S.swapBusy[d.id] = {i:k+1, n:use.length}; }
   delete S.swapBusy[d.id];
   if (d.simReport){ d.simReport.swaps = {planSig:planSigOf(d), sig:deckSig(d), cal:calibration().k, mix:mixSig(), rows:out, at:Date.now()}; persist('deck_'+d.id, ()=>serialDeck(d)); }
@@ -4597,12 +4705,16 @@ const swapsFresh = d => !!(d.simReport && d.simReport.swaps && d.simReport.swaps
 // every swap in the plan has been playtested on its own
 const swapsDone = d => swapsFresh(d) && planRows(d).rows.filter(r=>IN_PLAN(r) && (r.rp || r.s.addOnly)).every(r=>{ const t = d.simReport.swaps.rows[r.s.id]; return t && t.cut===(r.rp?r.rp.name:null); });
 function swapTest(d, sid){ return swapsFresh(d) ? d.simReport.swaps.rows[sid] : null; }
+// the matchups a playtested swap moves most, in the direction of its overall result: "Combo +9%, Aggro +7%"
+function swapMatchups(t){ if (!t || !t.mt || !t.mt.length) return ''; const up = swapScore(t) >= 0;
+  const xs = t.mt.filter(([k,v])=>OPP_TYPES[k] && (up ? v>0 : v<0)).slice(0,2);
+  return xs.map(([k,v])=>`${OPP_TYPES[k].name} ${v>0?'+':'−'}${Math.abs(v)}%`).join(', '); }
 function compactSim(d, P, A, mana){
   const r1n = x => Math.round(x);
   return {at:Date.now(), sig:deckSig(d), planSig:planSigOf(d), goal:powerGoal(d), cal:calibration().k, bracket:d.bracket,
     win:{2:r1n(P.sizes[2].win), 3:r1n(P.sizes[3].win), 4:r1n(P.sizes[4].win)}, stall4:r1n(P.sizes[4].stall), medWin4:P.sizes[4].medWin,
     how4:Object.fromEntries(Object.entries(P.sizes[4].how).map(([k,v])=>[k,r1n(v)])), lossBy4:Object.fromEntries(Object.entries(P.sizes[4].lossBy).map(([k,v])=>[k,r1n(v)])),
-    types:Object.fromEntries(OPP_KEYS.map(k=>[k, {2:r1n(P.types[k][2]), 4:r1n(P.types[k][4])}])),
+    types:Object.fromEntries(OPP_KEYS.map(k=>[k, {2:r1n(P.types[k][2]), 4:r1n(P.types[k][4]), how:P.types[k].how||'', ans:(P.answers||{})[k]||0}])),
     wipe:{pct:r1n(P.wipedPct), rebuild:Math.round(P.rebuild*10)/10, never:r1n(P.neverRebuilt), empty:r1n(P.emptyAfterWipe)}, cmdTurn:P.cmdTurn, cmdRemoved:r1n(P.cmdRemoved),
     swing:(P.swing||[]).filter(x=>x.lift>=8).slice(0,3).map(x=>({name:x.name, with:r1n(x.with), without:r1n(x.without)})), mull:P.mull?{pct:r1n(P.mull.pct), keep7:r1n(P.mull.keep7), after:r1n(P.mull.after)}:null,
     mana: mana ? {cmdMed:mana.cmdMed, four4:r1n(mana.four4), tapped:Math.round(mana.tapped*100)/100} : null,
@@ -4689,7 +4801,7 @@ function simPanel(d){
     ${P?`<div class="findings"><h3>What the games showed</h3><ul class="list-plain">${findings.map(x=>`<li>${x}</li>`).join('')}</ul></div>
     <div><h3>Win rate by table</h3><p class="muted small" style="margin:2px 0 8px">1-on-1 is against that deck alone; 3- and 4-player is every game with that deck at the table (the other seats are other kinds of decks). Green beats a fair share (50%, 33%, 25%), amber falls short.${A?' The small number is with your plan.':''}</p>
       <div class="tbl-wrap"><table><thead><tr><th>Opponent</th><th class="r">1-on-1</th><th class="r">3 players</th><th class="r">4 players</th></tr></thead><tbody>
-        ${OPP_KEYS.map(k=>`<tr><td><b>${esc(OPP_TYPES[k].name)}</b><div class="muted small">${esc(OPP_TYPES[k].blurb)}</div></td>${[2,3,4].map(n=>cell(P.types[k][n], n, A?A.types[k][n]:null)).join('')}</tr>`).join('')}
+        ${OPP_KEYS.map(k=>`<tr><td><b>${esc(OPP_TYPES[k].name)}</b><div class="muted small">${esc(OPP_TYPES[k].blurb)}</div><div class="small">Answers in your deck: <b class="num">${(P.answers||{})[k]||0}</b> <span class="muted">(${esc(OPP_ANSWERS[k].say)})</span></div></td>${[2,3,4].map(n=>cell(P.types[k][n], n, A?A.types[k][n]:null)).join('')}</tr>`).join('')}
         <tr><td><b>All tables</b><div class="muted small">no winner by turn 16: ${[2,3,4].map(n=>`${Math.round(P.sizes[n].stall)}%`).join(' / ')}</div></td>${[2,3,4].map(n=>cell(P.sizes[n].win, n, A?A.sizes[n].win:null)).join('')}</tr>
       </tbody></table></div></div>
     ${(P.examples||[]).length?(()=>{ const ex = P.examples; const i = (S.simEx[d.id]||0) % ex.length; const g = ex[i]; const lbl = {typical:'A typical 4-player game', win:'A 4-player win', loss:'A 4-player loss', stall:'A game nobody won'}[g.kind];
@@ -4813,6 +4925,13 @@ function simNeeds(d){
   if (weak('artifacts') && !out.interaction) out.interaction = {w:1, instant:true, why:`playtest: Artifact decks race you or combo off (${T('artifacts')}% at 4 players)`, say:'In playtests, artifact engines and combos beat you, and this can stop them'};
   if (weak('enchant') && !out.finisher) out.finisher = {w:0.8, why:`playtest: Enchantress taxes stall your attacks (${T('enchant')}% at 4 players)`, say:'In playtests, attack taxes from enchantment decks stall you, and this wins without attacking into them'};
   if (weak('lands') && !out.sweeper) out.sweeper = {w:0.8, why:`playtest: Landfall token armies outgrow you (${T('lands')}% at 4 players)`, say:'In playtests, landfall token armies outgrow you, and this clears them'};
+  if (weak('stax') && !out.removal) out.removal = {w:0.6, why:`playtest: Stax lock pieces hold you back (${T('stax')}% at 4 players)`, say:'In playtests, stax lock pieces hold you back, and this can break them'};
+  if (weak('theft') && !out.protection) out.protection = {w:0.8, why:`playtest: Theft decks steal your best creatures (${T('theft')}% at 4 players)`, say:'In playtests, theft decks take your best creatures, and this keeps them yours'};
+  if (weak('mill') && !out.finisher) out.finisher = {w:0.8, why:`playtest: Mill empties your library before you win (${T('mill')}% at 4 players)`, say:'In playtests, mill decks run you out of cards, and this wins sooner'};
+  if (weak('walkers') && !out.finisher) out.finisher = {w:0.8, why:`playtest: Superfriends planeswalkers ultimate before you pressure them (${T('walkers')}% at 4 players)`, say:'In playtests, planeswalker decks ultimate unless you pressure them, and this does'};
+  if (weak('slug') && !out.lifegain) out.lifegain = {w:0.7, why:`playtest: Group slug burns you out (${T('slug')}% at 4 players)`, say:'In playtests, group slug burns the table down, and this keeps your life up'};
+  // fewer than three answers to the matchup that hurts most: the need is more urgent
+  if (worst && r.types[worst[0]] && (r.types[worst[0]].ans ?? 3) <= 2) for (const x of Object.values(out)) if (x.why.includes(OPP_TYPES[worst[0]].name)) x.w += 0.3;
   return out;
 }
 function greatFits(d){
@@ -5616,7 +5735,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date
