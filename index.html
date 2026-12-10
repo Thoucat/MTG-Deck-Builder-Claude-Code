@@ -210,7 +210,7 @@ a.btn{color:inherit;text-decoration:none}
 .chip-d{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);border-radius:999px;padding:1px 8px 1px 3px;font-size:12px;margin:2px 2px 2px 0;background:var(--panel)}
 .chip-d:hover{border-color:var(--accent)} .chip-d:focus-visible{outline:2px solid var(--accent)}
 .chip-d .pip{width:15px;height:15px;font-size:9px}
-.pl{display:inline-block;border-radius:4px;padding:0 6px;font-size:12px;margin:2px 3px 2px 0;background:var(--sunk);color:var(--muted);white-space:nowrap}
+.pl{display:inline-block;border-radius:4px;padding:0 6px;font-size:12px;margin:2px 3px 2px 0;background:var(--sunk);color:var(--muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
 .pl.add{background:var(--good-soft);color:var(--good)} .pl.cut{background:var(--bad-soft);color:var(--bad)}
 table.trk td{vertical-align:middle}
 details.coll-import summary{cursor:pointer}
@@ -581,6 +581,7 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .chip{display:inline-flex;align-items:center;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:500;background:var(--sunk);color:var(--muted);white-space:nowrap}
 .chip.own{color:var(--good);background:var(--good-soft)} .chip.buy{color:var(--fg)} .chip.warn{background:var(--warn-soft);color:var(--warn)}
 .chip.new{background:color-mix(in srgb,var(--accent-2) 22%,transparent);color:var(--accent-2);font-weight:600}
+.chip.long{white-space:normal;max-width:100%;text-align:left}
 .planfacts{margin:6px 0 0;font-size:13.5px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 0}
 .planfacts .dot{color:var(--muted);margin:0 8px}
 .planfresh{margin:0;padding:7px 10px;border-radius:8px;background:var(--sunk)}
@@ -1845,7 +1846,7 @@ function cardWorth(ctx, i, mode, roles){
     if (mode==='cut'){ v += n <= lo ? 2.2 : n <= hi ? 0.9 : 0.25; }
     else { v += n < lo ? 2.4 : n < hi ? 0.7 : 0.1; } }
   const txt = TEXTS ? (TEXTS.get(k)||'').toLowerCase() : '';
-  const hook = ctx.hooks.find(([,re])=>re.test(txt)); if (hook){ v += 1.3; notes.push(`works with ${ctx.cmdN}: ${hook[0]}`); }
+  const hook = ctx.hooks.find(([h,re])=>re.test(hookText(h, txt))); if (hook){ v += 1.3; notes.push(`works with ${ctx.cmdN}: ${hook[0]}`); }
   const th = i.tags.filter(t=>ctx.themes.includes(t)); v += 0.5*Math.min(2, th.length);
   const tribe = ctx.tribe.find(t=>new RegExp('\\b'+t+'\\b').test(i.type)); if (tribe) v += 1;
   if (mode==='cut' && ctx.comboPieces.has(k)){ v += 3; notes.push('part of a combo in the deck'); }
@@ -1885,6 +1886,8 @@ function cutBlock(ctx, add, cut, state){
   return null;
 }
 const HOOK_SAY = {'sacrifice a land':'it sacrifices lands, which CMD rewards', 'lands entering':'it puts extra lands into play, which CMD rewards', 'gaining life':'it gains life, which CMD rewards', '+1/+1 counters':'it works with CMD’s +1/+1 counters', 'tokens':'it makes tokens, which CMD rewards', 'creatures dying':'it turns creatures dying into value, which CMD rewards', 'casting big creatures':'it’s a big creature, which CMD rewards', 'equipment':'it works with CMD’s equipment plan', 'the graveyard':'it uses the graveyard the way CMD does'};
+// a card that only pays off lifegain ("whenever you gain life") doesn't gain life itself, so it doesn't feed a lifegain commander
+const hookText = (h, txt) => h==='gaining life' ? txt.replace(/whenever (you gain life|you gain or lose life)[^.\n]*/g, '') : txt;
 const hookSay = (ctx, h) => (HOOK_SAY[h] || `it works with ${ctx.cmdN}: ${h}`).replace(/CMD/g, ctx.cmdN);
 const roleWord = r => LABEL[r].toLowerCase();
 // Why the cut is the right card to give up, in one or two plain sentences.
@@ -3125,7 +3128,7 @@ function ratingsHtml(d){
 }
 const GRADES = ['S+','S','A','B','C','D','F'];
 // power as a letter, the way the benchmarks grade: the 0-10 number stays in the details
-const PGR = p => p>=9?'S+':p>=8?'S':p>=7?'A':p>=6?'B':p>=5?'C':p>=4?'D':'F';
+const PGR = x => { const p = r1(x); return p>=9?'S+':p>=8?'S':p>=7?'A':p>=6?'B':p>=5?'C':p>=4?'D':'F'; };   // graded on the shown (rounded) number, so 7.0 never reads B next to a 7.0 that reads A
 const gradeCls = g => { const i = GRADES.indexOf(g); return i<0?'':i<=2?'g-good':i<=4?'g-mid':'g-bad'; };
 const pgHtml = (p, opt={}) => `<b class="pgrade ${gradeCls(PGR(p))}" title="Power ${r1(p).toFixed(1)} of 10">${PGR(p)}</b>${opt.num?` <span class="muted small num">${r1(p).toFixed(1)}</span>`:''}`;
 const BRACKET_NAME = {1:'Exhibition',2:'Core',3:'Upgraded',4:'Optimized',5:'cEDH'};
@@ -3142,7 +3145,7 @@ function benchmarks(d){
   const curve = (()=>{ const a = st.avgMv||0; const g = a<=2.8?'S':a<=3.1?'A':a<=3.4?'B':a<=3.7?'C':a<=4?'D':'F';
     return {id:'curve', name:'Mana curve', grade:g, q:'Does it do things early, or wait around?', why:`Average mana value ${a.toFixed(2)} (nonland). ${st.curve.slice(6).reduce((x,c)=>x+c.cr+c.ot,0)} cards cost 6 or more.`, cards: all.map(c=>card(c.name)).filter(i=>i && i.ptype!=='land' && i.cmc>=6).sort((x,y)=>y.cmc-x.cmc).map(i=>i.name)}; })();
   const swing = r ? (r.swing||[]).map(x=>x.name) : [];
-  const speed = r ? (()=>{ const t = r.medWin4||0; const g = !t?'F':t<=6?'S':t<=7?'A':t<=8?'B':t<=9?'C':t<=11?'D':'F'; return {id:'speed', name:'Speed', grade:g, q:'How fast does it close a game?', why: t ? `Its playtest wins usually come around turn ${t} in a 4-player pod.` : 'It rarely wins in the playtest.', cards: swing}; })() : {id:'speed', name:'Speed', grade:null, q:'How fast does it close a game?', why:'Runs after the playtest finishes.', cards:[]};
+  const speed = r ? (()=>{ const t = r.medWin4||0; const g = !t?'F':t<=6?'S':t<=7?'A':t<=8?'B':t<=9?'C':t<=11?'D':'F'; return {id:'speed', name:'Clock', grade:g, q:'How fast does it close a game?', why: t ? `Its playtest wins usually come around turn ${t} in a 4-player pod.` : 'It rarely wins in the playtest.', cards: swing}; })() : {id:'speed', name:'Speed', grade:null, q:'How fast does it close a game?', why:'Runs after the playtest finishes.', cards:[]};
   const wins = r ? (()=>{ const w = r.win[4]; const g = WIN_GRADE(w); return {id:'wins', name:'Win rate', grade:g, q:'How often does it win a 4-player game?', why:`Wins ${w}% of simulated 4-player games (a fair share is 25%), ${r.win[2]}% of 1-on-1s. Cards it wins more with are listed.`, cards: swing}; })() : {id:'wins', name:'Win rate', grade:null, q:'How often does it win a 4-player game?', why:'Runs after the playtest finishes.', cards:[]};
   const wipe = r && r.wipe ? (()=>{ const n = r.wipe.never; const g = n<=10?'S':n<=20?'A':n<=30?'B':n<=40?'C':n<=55?'D':'F'; return {id:'wipe', name:'Wipe recovery', grade:g, q:'Does it come back after a board wipe?', why:`After a wipe it rebuilds in about ${r.wipe.rebuild} turns; ${n}% of the time it never does.`, cards:[...ledger('recursion'), ...ledger('protection')]}; })() : {id:'wipe', name:'Wipe recovery', grade:null, q:'Does it come back after a board wipe?', why:'Runs after the playtest finishes.', cards:[]};
   return [
@@ -3245,6 +3248,8 @@ const ROAST_ROLE = {
 };
 const ROAST_SHORT = {ramp:'short on ramp', draw:'runs out of cards', removal:'can’t answer threats', sweeper:'no reset button', interaction:'can’t stop combos', protection:'key pieces die easily', recursion:'no way back from the graveyard', finisher:'can’t close games', tutor:'inconsistent'};
 const ROAST_CACHE = new Map();
+// protection that can keep a commander on the board (The One Ring protects you, not your creatures)
+const keepsCreature = c => { const t = TEXTS ? (TEXTS.get(norm(c.name))||'').toLowerCase().replace(/you (gain|have) (protection|hexproof|shroud)[^.\n]*/g, '') : ''; return !t || /hexproof|indestructible|shroud|phases? out|protection from|ward/.test(t); };
 function roastOf(d){
   if (dbStatus!=='ok' || !d.cards.cmd.length) return null;
   const P = planRows(d); if (P.pending) return null;
@@ -3300,7 +3305,7 @@ function roastOf(d){
     if (r.mull && r.mull.pct >= 25) burns.push({id:'mull', heat:r.mull.pct>=35?2:1, short:'mulligans too often', title:'Mulligan machine', said:`Mulligans ${r.mull.pct}% of games, and wins ${r.mull.after}% after one (against ${r.mull.keep7}% on a 7-card keep).`, facts:'Usually too few lands, too few cheap plays, or too many cards that need a specific partner.', need:'more cheap ramp and lands',
       match:x=>{ const a = card(x.s.card), c = x.rp && card(x.rp.name); return !!a && (a.ptype==='land' || (a.tags.includes('ramp') && a.cmc<=2)) && !(c && c.ptype==='land'); }, pred:c=>c.ptype!=='land' && c.tags.includes('ramp') && c.cmc<=2});
     if ((r.cmdRemoved||0) >= 60 && !burns.some(b=>b.id==='role-protection')) burns.push({id:'cmdrem', heat:1, short:'commander dies a lot', title:'Commander tax collector', said:`Your commander gets removed in ${r.cmdRemoved}% of games. You’re paying the tax more than you’re playing the deck.`, facts:'Protection (hexproof, indestructible, phasing) keeps it on the board.', need:'protection for the commander',
-      match:addsJob(['protection']), pred:c=>c.ptype!=='land' && c.tags.includes('protection')});
+      match:addsJob(['protection']), pred:c=>c.ptype!=='land' && c.tags.includes('protection') && keepsCreature(c)});
     const wi = bench.wins; if (wi && (wi.grade==='F' || wi.grade==='D')) burns.push({id:'wins', heat:wi.grade==='F'?3:2, short:'loses most games', title:`Win rate: ${wi.grade}`, said:`Wins ${r.win[4]}% of 4-player games, where a fair share is 25%. The table is happy to see this deck, for the wrong reasons.`, facts:wi.why, need:'the swaps the plan ranks highest',
       match:()=>false, pred:null, summary:true});
   }
@@ -4173,7 +4178,7 @@ function landSuggestions(d){
 }
 function landPanel(d){
   const L = landSuggestions(d); const own = L.list.filter(x=>x.spare), buy = L.list.filter(x=>!x.spare);
-  const row = x => `<div class="cfix"><span class="pl cut">− ${cl(x.cut)}</span><span class="muted">→</span><span class="pl add">+ ${cl(x.add)}</span> ${priceTag(x.price)} <span class="chip">${esc(x.own)}</span><span class="small muted" style="flex:1 1 260px">${esc(x.why)}</span><button class="btn sm" data-act="land-plan" data-n="${esc(x.add)}" data-r="${esc(x.cut)}" data-why="${esc(x.why)}">Add to plan</button></div>`;
+  const row = x => `<div class="cfix"><span class="pl cut">− ${cl(x.cut)}</span><span class="muted">→</span><span class="pl add">+ ${cl(x.add)}</span> ${priceTag(x.price)} <span class="chip long">${esc(x.own)}</span><span class="small muted" style="flex:1 1 260px">${esc(x.why)}</span><button class="btn sm" data-act="land-plan" data-n="${esc(x.add)}" data-r="${esc(x.cut)}" data-why="${esc(x.why)}">Add to plan</button></div>`;
   return `<div class="panel" style="display:flex;flex-direction:column;gap:10px">
     <div class="row"><h3 style="flex:1">Land suggestions</h3>${L.list.length>1?`<button class="btn sm primary" data-act="land-plan-all">Add all ${L.list.length} to the plan</button>`:''}</div>
     <p class="muted small" style="margin:0">Lands that fix colors, enter untapped or do a second job, each swapped for the weakest land you run, so the land count stays the same.</p>
@@ -5049,7 +5054,7 @@ function greatFits(d){
     const txt = TEXTS ? (TEXTS.get(k)||'').toLowerCase() : '';
     if (txt && (c.ptype==='instant'||c.ptype==='sorcery') && c.tags.includes('ramp') && !/search your library|onto the battlefield/.test(txt)) sc -= 2.5;   // one-shot rituals: great in cEDH, a wasted card at a casual table
     if (isLand && ![...(c.produced||'')].some(ch=>ci.has(ch)) && !/search your library/.test(txt)) sc -= 1.5;   // colorless utility lands strain colored costs
-    let hookHit = false; if (hooks.length){ const h = hooks.find(([,re])=>re.test(txt)); if (h){ hookHit = true; sc += 1.4; why.push(`works with ${cmdName}: ${h[0]}`); } }
+    let hookHit = false; if (hooks.length){ const h = hooks.find(([h,re])=>re.test(hookText(h, txt))); if (h){ hookHit = true; sc += 1.4; why.push(`works with ${cmdName}: ${h[0]}`); } }
     let th=0; for (const [t,v] of themes) if (c.tags.includes(t) && th<2){ th++; sc += 0.7*v/top; why.push(`fits your ${LABEL[t].toLowerCase()} theme (${v} cards)`); }
     if (!th && !why.length) for (const t of cmdThemes) if (c.tags.includes(t)){ sc += 0.5; why.push(`works with ${cmdName} (${LABEL[t].toLowerCase()})`); break; }
     const tribal = tribe.find(t=>new RegExp('\\b'+t+'\\b').test(c.main)); if (tribal){ sc += 1.3; why.push(`${/^[AEIOU]/.test(tribal)?'an':'a'} ${tribal} for your tribe`); }

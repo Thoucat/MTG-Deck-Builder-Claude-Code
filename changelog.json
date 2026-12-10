@@ -1,6 +1,16 @@
 [
  {
   "date": "2026-12-10",
+  "title": "Audit fixes: clearer grades and reasons",
+  "items": [
+   "Grades now match the number beside them: a 7.0 always reads A, never A in one place and B in another.",
+   "The benchmark for how fast a deck wins is now called Clock, so it no longer clashes with the Speed rating (how fast it develops).",
+   "Cards that only reward lifegain (Voice of the Blessed, Exemplar of Light) are no longer described as gaining life for your commander.",
+   "The Roast's commander-protection fixes only offer cards that protect a creature (The One Ring protects you, not your commander), and long card names no longer push phone screens sideways."
+  ]
+ },
+ {
+  "date": "2026-12-10",
   "title": "Build a deck for a bracket",
   "items": [
    "Each deck's Settings now has a Target bracket (1 Exhibition to 5 cEDH, from the official Commander Brackets). It starts at No limit, so nothing changes until you pick one.",

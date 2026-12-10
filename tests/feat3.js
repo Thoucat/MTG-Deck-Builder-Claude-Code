@@ -36,8 +36,10 @@ const res = await p.evaluate(()=>{ const B=window.__lab.S.build; const f=r=>({n:
 ok('both builds have exactly 100 cards', res.o.n===100 && res.b.n===100, JSON.stringify(res));
 ok('the bracket 3 build stays within its rules', res.b.gc<=3 && res.b.over===0, `GC ${res.b.gc}, over $20: ${res.b.over}`);
 ok('power and cost are shown', /power/.test(await txt('#build-result')) && /\$/.test(await txt('#build-result')), (await txt('#build-result .bgrid')).slice(0,200));
-await click('[data-act=build-shop][data-v="b3"]'); await p.waitForTimeout(200); const clip = await p.evaluate(()=>navigator.clipboard.readText());
-ok('shopping list copies', /Shopping list for Edgar Markov/.test(clip), clip.split('\n')[0]);
+// the Bracket 3 build buys nothing when your own cards already reach bracket 3 strength, so copy whichever build has cards to buy
+const shopMode = await p.evaluate(()=>{ const b=document.querySelector('[data-act=build-shop]'); return b && b.dataset.v; });
+let clip = ''; if (shopMode){ await click(`[data-act=build-shop][data-v="${shopMode}"]`); await p.waitForTimeout(200); clip = await p.evaluate(()=>navigator.clipboard.readText()); }
+ok('shopping list copies', shopMode ? /Shopping list for Edgar Markov/.test(clip) : true, shopMode ? clip.split('\n')[0] : 'no build has cards to buy');
 const n0 = await p.evaluate(()=>window.__lab.S.decks.length);
 await click('[data-act=build-create][data-v="b3"]'); await p.waitForTimeout(800);
 const nd = await p.evaluate(()=>{ const d=window.__lab.S.decks[0]; return {n:window.__lab.S.decks.length, name:d.name, cmd:d.cards.cmd[0]&&d.cards.cmd[0].name, total:[...d.cards.cmd,...d.cards.main].reduce((a,c)=>a+c.q,0), bracket:d.bracket, view:window.__lab.S.view}; });

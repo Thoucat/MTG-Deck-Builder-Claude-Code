@@ -26,7 +26,11 @@ const docs = {}; for (const f of fs.readdirSync(dir)){ const r = JSON.parse(fs.r
   ok('no reason argues with itself ("so keep it", "though")', !r.all.some(x=>/so keep it|, though,|so cut/i.test(x.why||'')), r.all.filter(x=>/so keep it|, though,|so cut/i.test(x.why||'')).map(x=>x.why).join(' / '));
   ok('no reason names a card not in the deck or plan (Speaker of the Heavens)', !r.all.some(x=>/Speaker of the Heavens/.test(x.why||'')));
   const cuts = new Set(r.all.filter(x=>x.cut && x.conf!=='call').map(x=>x.cut));
-  ok('no reason leans on a card another swap cuts', !r.all.some(x=>[...cuts].some(c=>c!==x.cut && (x.why||'').includes(c))), r.all.filter(x=>[...cuts].some(c=>c!==x.cut && (x.why||'').includes(c))).map(x=>x.add+': '+x.why).join(' / '));
+  // names of added cards are blanked first: "Scheming Silvertongue // Sign in Blood" isn't the cut Sign in Blood
+  const adds = r.all.map(x=>x.add).filter(Boolean).sort((a,b)=>b.length-a.length);
+  const bare = w => adds.reduce((t,a)=>t.split(a).join('\u2022'), w||'');
+  const leans = x => [...cuts].some(c=>c!==x.cut && bare(x.why).includes(c));
+  ok('no reason leans on a card another swap cuts', !r.all.some(leans), r.all.filter(leans).map(x=>x.add+': '+x.why).join(' / '));
   ok('every swap still has a reason on both sides', r.all.filter(x=>x.conf!=='call' && x.cut).every(x=>x.why.split(' | ').every(s=>s.length>15)));
   ok('no page errors', !errs.length, errs.join(' / '));
   console.log(out.join('\n')); await b.close();
