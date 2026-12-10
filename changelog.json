@@ -1,12 +1,22 @@
 [
  {
-  "date": "2026-12-09",
+  "date": "2026-12-10",
   "title": "Build a deck for a bracket",
   "items": [
    "Each deck's Settings now has a Target bracket (1 Exhibition to 5 cEDH, from the official Commander Brackets). It starts at No limit, so nothing changes until you pick one.",
    "With a target, the plan never adds a card that breaks it (Game Changers past the limit, mass land denial, extra turns, two-card combos at brackets 1-2 or early ones at 3) and first swaps out any card in the deck that does, each with the reason.",
    "Claude's analysis, card ideas and plan check follow the same rules and aim for the top of the bracket; the playtest seats the deck at a table of that bracket.",
    "The Plan tab shows the target, the Game Changer count before and after the plan, and warns when the plan pushes the deck past a typical deck of that bracket."
+  ]
+ },
+ {
+  "date": "2026-12-10",
+  "title": "Smarter playtest opponents, and the matchups behind each swap",
+  "items": [
+   "Four new opponents: Theft (steals your best creatures), Mill (empties your library), Superfriends (planeswalkers that ultimate unless you pressure them) and Group slug (wheels and burn that hit everyone). 19 in all.",
+   "Opponents play more like real decks: Control hunts your commander, Stax can lock you to two spells a turn until you destroy its lock pieces, some decks exile your graveyard, Reanimator is stopped by graveyard hate, and your counterspells are held up to stop combos and board wipes.",
+   "The Playtest report names your three hardest matchups, how each one beats you, and how many answers to it your deck runs. Every opponent row shows your answer count.",
+   "Each playtested swap now says which matchups it improves most, for example “Playtest wins +3% (most against Theft +7%)”, and Claude sees the same reasoning when it reviews your plan."
   ]
  },
  {
