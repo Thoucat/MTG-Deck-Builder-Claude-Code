@@ -33,6 +33,10 @@ themes = {
  'stompy': R(r'power (\d|x) or greater|greatest power|trample'),
  'flying': R(r'\bflying\b'),
 }
+# The Game Changers in the Permanent Fast Mana group (Commander Brackets update, 14 Dec 2026). Scryfall marks Game Changers but not
+# their group, so this list is kept by hand: bracket 3 allows none of them, bracket 4 at most three. Flag 'F', always with 'G'.
+FAST_MANA = {"Ancient Tomb","Chrome Mox","Gaea's Cradle","Grim Monolith","Lion's Eye Diamond","Mana Vault","Mishra's Workshop",
+             "Mox Diamond","Serra's Sanctum","Mox Opal","Mox Amber","Gemstone Caverns"}
 n=0
 def cards_in(path):
     # Scryfall's bulk file (a JSON array), or the same cards one per line, optionally gzipped
@@ -66,6 +70,7 @@ if True:
         tags = list(dict.fromkeys(tags))
         fl = ''
         if c.get('game_changer'): fl += 'G'
+        if c.get('game_changer') and c['name'] in FAST_MANA: fl += 'F'
         if leg=='banned': fl += 'B'
         if re.search(r'take an extra turn|takes an extra turn', low): fl += 'T'
         if re.search(r'destroy all lands|each player sacrifices .{0,30}lands|destroy all (nonbasic )?lands', low): fl += 'M'
