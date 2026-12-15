@@ -1,6 +1,15 @@
 [
  {
   "date": "2026-12-15",
+  "title": "Add to plan keeps your pick",
+  "items": [
+   "A card you put in the plan yourself (from Consider a card, the great fits or Ideas that didn’t make it) now stays in the plan, marked Your pick, and cuts the card you chose. Before, the planner could pick a different cut, rate the swap too low and drop it into Ideas that didn’t make it.",
+   "A card you add leaves Ideas that didn’t make it. Each idea there now has its own Add to plan button.",
+   "The message after Add to plan says what the card replaces, or why it couldn’t go in (for example a bracket limit)."
+  ]
+ },
+ {
+  "date": "2026-12-15",
   "title": "Land-fetching cards count in the playtest",
   "items": [
    "The playtest now counts every card that puts lands onto the battlefield: long fetch texts like Sylvan Primordial's (one Forest per opponent), lands put from your hand (Growth Spiral, Explore) and extra land drops (Exploration, Azusa, Burgeoning).",

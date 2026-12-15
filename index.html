@@ -581,6 +581,7 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .chip{display:inline-flex;align-items:center;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:500;background:var(--sunk);color:var(--muted);white-space:nowrap}
 .chip.own{color:var(--good);background:var(--good-soft)} .chip.buy{color:var(--fg)} .chip.warn{background:var(--warn-soft);color:var(--warn)}
 .chip.new{background:color-mix(in srgb,var(--accent-2) 22%,transparent);color:var(--accent-2);font-weight:600}
+.chip.acc{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);font-weight:600}
 .chip.long{white-space:normal;max-width:100%;text-align:left}
 .planfacts{margin:6px 0 0;font-size:13.5px;display:flex;flex-wrap:wrap;align-items:center;gap:2px 0}
 .planfacts .dot{color:var(--muted);margin:0 8px}
@@ -1780,7 +1781,8 @@ function dedupeSuggestions(d){
     for (const x of g){ if (x===primary) continue; drop.add(x);
       if (x.reason && x.reason!==primary.reason && !primary.notes.some(n=>n.reason===x.reason)) primary.notes.push({direction:x.direction, reason:x.reason});
       if (!primary.replaces && x.replaces){ primary.replaces=x.replaces; primary.repSrc=x.repSrc; primary.swapWhy=x.swapWhy; primary.swapWhyFor=x.swapWhyFor; }
-      if (x.pickOf && !primary.pickOf){ primary.pickOf=x.pickOf; primary.source='review'; } }
+      if (x.pickOf && !primary.pickOf){ primary.pickOf=x.pickOf; primary.source='review'; }
+      if (PICKED(x) && !PICKED(primary)){ primary.picked=true; if (x.replaces){ primary.replaces=x.replaces; primary.repSrc=x.repSrc; primary.swapWhy=x.swapWhy; primary.swapWhyFor=x.swapWhyFor; } } }
     if (!primary.notes.length) delete primary.notes;
   }
   d.suggestions = list.filter(s=>!drop.has(s));
@@ -1872,6 +1874,13 @@ function lockedElsewhere(d, name){
   const homes = S.decks.filter(o=>o!==d && [...o.cards.cmd, ...o.cards.main].some(c=>norm(c.name)===k)); if (!homes.length) return false;
   return homes.every(o=>o.cards.cmd.some(c=>norm(c.name)===k) || (o.cards.cmd.length && sub.some(w=>tribeOf(o).has(w)))); }
 const IN_PLAN = r => r.conf==='strong' || r.conf==='good';
+// a swap the player put in the plan themselves (Consider a card, great fits, Keep in plan): the planner keeps it and the cut they chose
+const PICKED = s => !!s && !s.transient && (s.picked || s.source==='user' || s.source==='fit');
+// after Add to plan: say where the card really landed (a bracket limit or a combo the plan cuts can still keep it out)
+function planToast(d, name){ const r = planRows(d).rows.find(x=>norm(x.s.card)===norm(name));
+  if (r && IN_PLAN(r)) toast(`${r.s.card} is in your plan${r.rp?`, replacing ${r.rp.name}`:''}`);
+  else if (r && r.conf==='more') toast(`${r.s.card} is in your plan, under Next in line`);
+  else toast(`${name} couldn’t go in the plan`, false, r && r.note ? r.note : 'Nothing in the deck can make room for it.'); }
 // cards added to the collection in the last import (or the last 14 days)
 let TOP_ST = null; function topStaples(){ if (!TOP_ST){ const seen = new Set(); TOP_ST = []; for (const c of CARDS.values()) if (c.rank && c.rank <= 1200 && !seen.has(c.name)){ seen.add(c.name); TOP_ST.push(c); } } return TOP_ST; }
 function newCards(){ const D = S.collDiff; return new Set(D && D.added && Date.now()-D.at < 14*864e5 ? D.added.map(x=>norm(x[0])) : []); }
@@ -2320,7 +2329,7 @@ function queueRetarget(d){
 }
 
 /* ---------- undo: every change to a deck can be taken back, newest first; the history is saved with the deck ---------- */
-const UNDO_ACTS = new Set(['revive','revive-now','revive-all','lock','cons-swap','cons-plan','cons-add','trim-cut','trim-maybe','trim-all','gf-swap','gf-dismiss','gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','land-plan','land-plan-all','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext']);
+const UNDO_ACTS = new Set(['revive','revive-now','revive-all','lock','cons-swap','cons-plan','cons-add','plan-keep','trim-cut','trim-maybe','trim-all','gf-swap','gf-dismiss','gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','land-plan','land-plan-all','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext']);
 function undoSnap(d){ return {cards:JSON.stringify(d.cards), sugg:new Map(d.suggestions.map(x=>[x.id, JSON.stringify(x)])), ids:d.suggestions.map(x=>x.id), likes:JSON.stringify(d.likes||null), maybeRep:JSON.stringify(d.maybeRep||{}), review:JSON.stringify(d.review||null), path:d.path||null, curveProfile:d.curveProfile||null, recFrom:d.recFrom||null, games:JSON.stringify(d.games||[]), bracket:d.bracket, powerGoal:d.powerGoal||null, goalBr:goalBr(d), sig:d.analysis?d.analysis.sig:null}; }
 function undoRecord(d, b, label){
   const e = {at:Date.now(), label:String(label||'Last change').slice(0,160)}; let any=false;
@@ -3595,15 +3604,17 @@ function buildRows(d, adds, cuts){
     if (!forced && (s.addOnly || (slots > 0 && !transient))){ if (!s.addOnly) slots--; else slots = Math.max(0, slots-1);
       if (a.flags.includes('G')) state.gc++; if (isFM(a)) state.fm++; if (a.flags.includes('T')) state.xt++;
       for (const r of a.tags) if (ROLES.includes(r)) state.roles[r] = (state.roles[r]||0)+1; if (a.ptype==='land') state.lands++;
-      rows.push({s:s.addOnly?s:{...s, addOnly:true, autoAdd:true}, rp:null, cut:null, conf: addV>=2.5?'strong':addV>=1.2?'good':'call', gain:addV, addWhy: cleanReason(s.reason, [s.replaces], true) || addWhyOf(ctx, a, x.w, pre0) || 'Fits what this deck is doing.', cutWhy:'', note:'', fbAdd: addWhyOf(ctx, a, x.w, pre0) || 'Fits what this deck is doing.'}); return; }
+      rows.push({s:s.addOnly?s:{...s, addOnly:true, autoAdd:true}, rp:null, cut:null, conf: addV>=2.5?'strong':addV>=1.2?'good':PICKED(s)?'good':'call', gain:addV, picked:PICKED(s), addWhy: cleanReason(s.reason, [s.replaces], true) || addWhyOf(ctx, a, x.w, pre0) || 'Fits what this deck is doing.', cutWhy:'', note:'', fbAdd: addWhyOf(ctx, a, x.w, pre0) || 'Fits what this deck is doing.'}); return; }
     let rp = null, note = '';
     const named = !forced && s.replaces && d.cards.main.find(c=>norm(c.name)===norm(s.replaces));
     const engine = forced ? null : bestCut(d, ctx, a, state, prefer);
     if (forced) rp = {name:forced.name, src:'target', i:forced.i, v:-3};
-    if (named){ const ni = card(named.name); const block = ni ? cutBlock(ctx, a, ni, state) : 'it isn’t in the card database';
+    if (named && PICKED(s) && reserved.has(norm(named.name)) && !rows.some(r=>r.rp && norm(r.rp.name)===norm(named.name))) state.used.delete(norm(named.name));   // the cut you chose was held for this swap
+    if (named){ const ni = card(named.name); let block = ni ? cutBlock(ctx, a, ni, state) : 'it isn’t in the card database';
+      if (block && PICKED(s) && /would drop to|you’d drop to|you already have/.test(block)) block = null;   // your call: a role or land count running a little short doesn't overrule it
       const nv = ni ? cardWorth(ctx, ni, 'cut', state.roles).v - (prefer.has(norm(named.name)) ? 0.6 : 0) : 99;
       const toolFix = s.source==='mana' || s.source==='curve';   // the color and curve tools already did the land and color math
-      if (!block && (toolFix || !engine || nv <= engine.v + 2.5)) rp = {name:named.name, src:s.repSrc||'pair', i:ni, v:nv};
+      if (!block && (toolFix || PICKED(s) || !engine || nv <= engine.v + 2.5)) rp = {name:named.name, src:s.repSrc||'pair', i:ni, v:nv};
       else if (block && /another swap/.test(block)) note = '';   // two suggestions wanted the same cut; the planner just found the next one
       else note = `${s.source==='review'?'The review':'Claude'} suggested cutting ${named.name}, but ${block || `it does clearly more for this deck than ${engine.i.name}`}, so this replaces ${engine?engine.i.name:'nothing'} instead.`; }
     if (!rp && engine) rp = {name:engine.i.name, src:'auto', i:engine.i, v:engine.v};
@@ -3618,8 +3629,9 @@ function buildRows(d, adds, cuts){
         else if (cb) just = `Why it’s still here: it completes a combo (${cb.cards.join(' + ')}), a way to win the playtest rarely assembles.`;
         else { gain = Math.min(gain, 0.5); note = `Playtested on its own, this swap lowered 4-player wins by ${Math.abs(t.d4)}%, and nothing the playtest misses makes up for it.`; } } } }   // the playtest of this exact swap: win rate decides
     if (forced){ gain = Math.max(2.5, gain); note = ''; }   // a card over the bracket target goes out whatever it's worth
-    const conf = gain >= 2 ? 'strong' : gain >= 0.8 ? 'good' : 'call';
+    let conf = gain >= 2 ? 'strong' : gain >= 0.8 ? 'good' : 'call';
     if (gain < 0 && !note){ const cw0 = cardWorth(ctx, rp.i, 'cut', state.roles); note = `The planner rates ${rp.name} higher than ${s.card} for this deck${cw0.notes.length?` (${cw0.notes.slice(0,2).join('; ')})`:''}. Make this swap only if you agree with the reason above.`; }
+    const picked = !forced && PICKED(s); if (picked && conf==='call') conf = 'good';   // you put it in the plan: it stays there
     if (transient && conf==='call') return;
     const pre = {roles:{...state.roles}, lands:state.lands};   // the deck before this swap, for the wording
     if (x.w && x.w.need) state.roles._met[x.w.need.tag] = (state.roles._met[x.w.need.tag]||0)+1;
@@ -3650,12 +3662,15 @@ function buildRows(d, adds, cuts){
     const fbAdd = addWhyOf(ctx, a, x.w, pre0) || 'Fits what this deck is doing.';
     const addWhy = cleanReason(sents(s.reason).filter(x=>!mentions(x)).join(' '), stale, changed, deckNames) || cleanReason(s.reason, stale, changed, deckNames) || fbAdd;
     if (changed && why && stale.some(n=>why.includes(n)) && !forced) why = cutWhy(ctx, a, rp.i, pre, cw);
-    rows.push({s, rp:{name:rp.name, src:rp.src}, cut:claudeCut||null, conf, gain, note, addWhy, cutWhy: why, just, fbAdd, fbCut: forced ? why : cutWhy(ctx, a, rp.i, pre, cw), ...(forced ? {forced:true, own:!!x.own} : {})});
+    rows.push({s, rp:{name:rp.name, src:rp.src}, cut:claudeCut||null, conf, gain, note, addWhy, cutWhy: why, just, fbAdd, fbCut: forced ? why : cutWhy(ctx, a, rp.i, pre, cw), ...(forced ? {forced:true, own:!!x.own} : {}), ...(picked ? {picked:true} : {})});
   };
   // two passes: the best the deck can be with cards you own, then the purchases that push it further
   for (const x of scored) x.own = !!x.a && isOwnCard(x.a.name);
   // first, each card over the bracket target is swapped for the best add that keeps the deck inside it, doing the same job when one can
   const overLeft = [];
+  // the cuts you picked for your own swaps are held for them, so the planner's picks don't take them first
+  const reserved = new Set(scored.filter(x=>PICKED(x.s) && x.s.replaces && !x.s.addOnly && d.cards.main.some(c=>norm(c.name)===norm(x.s.replaces)) && !ctx.keep.has(norm(x.s.replaces))).map(x=>norm(x.s.replaces)));
+  for (const k of reserved) state.used.add(k);
   if (fc.cuts.length){ const taken = new Set(); const order = scored.slice().sort((x,y)=>(y.own-x.own) || (y.v-x.v));
     for (const f of fc.cuts.slice().sort((x,y)=>(x.i.ptype==='land')-(y.i.ptype==='land'))){
       const jobs = f.i.tags.filter(t=>ROLES.includes(t) && t!=='land'); const land = f.i.ptype==='land';
@@ -3682,14 +3697,14 @@ function buildRows(d, adds, cuts){
       if (r.cutWhy && r.fbCut){ const t = scrubReason(r.cutWhy, ok, bad); r.cutWhy = t.length >= 25 ? t : r.fbCut; } } }
   // a swap from your collection stays in the plan only when the playtest backs it up: no forced swaps once the deck is the best your cards make it
   if (S.prefs.provenOwn!==false) for (const r of rows){
-    if (!r.own || !r.rp || r.conf==='call' || r.s.addOnly || r.forced || ['mana','curve','color','colorfix','user'].includes(r.s.source)) continue;
+    if (!r.own || !r.rp || r.conf==='call' || r.s.addOnly || r.forced || r.picked || ['mana','curve','color','colorfix','user'].includes(r.s.source)) continue;
     const t = swapTest(d, r.s.id); if (!t || t.cut!==r.rp.name){ r.unproven = true; continue; }
     const sc = swapScore(t); if (sc >= 1 || r.just) continue;   // the single-swap playtest is noisy (about ±1.5 points): ask for a clear gain
     r.conf = 'call'; r.notProven = true; r.note = `Playtested on its own, this swap came out ${sc>=0?'+':''}${sc.toFixed(1)} win points, which isn’t a real upgrade, so it’s left out of the plan.`; }
   const rank = {strong:0, good:1, call:2};
   rows.sort((a,b)=>(b.own-a.own) || (!!b.forced-!!a.forced) || rank[a.conf]-rank[b.conf] || b.gain-a.gain);
   // short lists: the best few changes in each section; the rest wait as next in line and move up as you make swaps
-  const shown = {true:0, false:0}; for (const r of rows){ r.fresh = fresh.has(norm(r.s.card)); if (r.conf==='call') continue; if (shown[r.own] >= (r.own?PLAN_MAX:BUY_MAX) && !r.s.addOnly && !r.forced){ r.conf = 'more'; continue; } shown[r.own]++; }
+  const shown = {true:0, false:0}; for (const r of rows){ r.fresh = fresh.has(norm(r.s.card)); if (r.conf==='call') continue; if (shown[r.own] >= (r.own?PLAN_MAX:BUY_MAX) && !r.s.addOnly && !r.forced && !r.picked){ r.conf = 'more'; continue; } shown[r.own]++; }
   return {rows, loose:[], over:overLeft, locked:fc.locked};
   } finally { PLAN_BUSY.delete(d.id); }
 }
@@ -3739,12 +3754,13 @@ function swapRow2(d, r){
   const imp = swapImpact(d, r);
   return `<div class="swap2 conf-${conf}${open?' open':''}">
     <div class="s-side s-in">${thumb(s.card)}<div class="s-txt"><div class="s-nm"><span class="s-sign">+</span>${cl(s.card)}${i&&i.flags.includes('G')?' <span class="chip warn" title="Counts toward the Game Changer limit for your bracket">Game Changer</span>':''}</div>
-      <div class="s-badges"><span class="conf c-${conf}" title="${esc(CONF[conf][1])}">${CONF[conf][0]}</span>${r.unproven && r.conf!=='call' && S.prefs.provenOwn!==false?'<span class="chip" title="The playtest hasn’t tried this swap on its own yet. It leaves the plan if it doesn’t raise the win rate.">Being playtested</span>':''}${ownChip(d, s, i)}${r.fresh?'<span class="chip new" title="You added it to your collection recently">New card</span>':''}</div>
+      <div class="s-badges"><span class="conf c-${conf}" title="${esc(CONF[conf][1])}">${CONF[conf][0]}</span>${r.unproven && r.conf!=='call' && S.prefs.provenOwn!==false?'<span class="chip" title="The playtest hasn’t tried this swap on its own yet. It leaves the plan if it doesn’t raise the win rate.">Being playtested</span>':''}${r.picked?'<span class="chip acc" title="You added this to the plan yourself, so it stays even where the planner rates the card it replaces a little higher">Your pick</span>':''}${ownChip(d, s, i)}${r.fresh?'<span class="chip new" title="You added it to your collection recently">New card</span>':''}</div>
       <p class="s-why">${esc(r.addWhy||'')}</p>${(()=>{ let bs=[]; try { bs=roastFor(d, r); } catch(e){} return bs.length?`<p class="s-roast small"><button class="linkbtn small" data-act="tab" data-t="roast" title="Open the roast">🔥 Fixes</button> ${bs.slice(0,2).map(b=>esc(b.short)).join(' · ')}</p>`:''; })()}</div></div>
     <div class="s-side s-out">${r.rp?thumb(r.rp.name):'<span class="sthumb empty" aria-hidden="true">＋</span>'}<div class="s-txt">${r.rp?`<div class="s-nm"><span class="s-sign out">−</span>${cl(r.rp.name)} ${lockBtn(d, r.rp.name)}</div><p class="s-why">${esc(r.cutWhy||'')}</p>`:`<div class="s-nm muted">Nothing to cut</div><p class="s-why">${r.s.addOnly?`It fills an open slot (the deck has ${deckStatus(d).total} cards).`:esc(r.note||'')}</p>`}</div></div>
     ${imp?`<p class="s-imp small">${imp}</p>`:''}${r.just?`<p class="s-just small">${esc(r.just)}</p>`:''}
     <div class="s-foot">
       ${r.rp?`<button class="btn sm primary" data-act="swap" data-id="${esc(s.id)}" data-r="${esc(r.rp.name)}">Swap</button>`:`<button class="btn sm primary" data-act="apply" data-id="${esc(s.id)}">Add</button>`}
+      ${r.conf==='call' && r.rp && !s.transient && !r.picked && !r.overGoal ? `<button class="btn sm" data-act="plan-keep" data-id="${esc(s.id)}" data-r="${esc(r.rp.name)}" title="Keep this swap in the plan even though the planner rates it lower">Add to plan</button>` : ''}
       <button class="btn sm ghost" data-act="dismiss" data-id="${esc(s.id)}" title="Not for this deck">Skip</button>
       <span class="spacer"></span>
       <button class="linkbtn small" data-act="whytog" data-id="${esc(s.id)}" aria-expanded="${open}">${open?'Hide details':'Details'}</button></div>
@@ -5716,18 +5732,20 @@ document.addEventListener('click', e => {
     case 'cons-swap': case 'cons-plan': case 'cons-add': { const n=b.dataset.n, r=b.dataset.r||null; const i=card(n); if (!i) return;
       const e = considerEval(d, n, r); const cat = i.tags.find(t=>CATS.includes(t)&&t!=='land') || (i.ptype==='land'?'mana':'synergy');
       d.suggestions = d.suggestions.filter(x=>!(x.status==='open' && x.kind==='add' && norm(x.card)===norm(n)));
-      const sg = {id:uid6(), kind:'add', card:i.name, qty:1, category:cat, direction:'core', reason:e.addWhy||'You asked about this card.', source:'user', status:'open', replaces:act==='cons-add'?null:r, repSrc:r?'claude':null, swapWhy:e.cutWhy||'', swapWhyFor:r||''};
+      const sg = {id:uid6(), kind:'add', card:i.name, qty:1, category:cat, direction:'core', reason:e.addWhy||'You asked about this card.', source:'user', status:'open', picked:true, replaces:act==='cons-add'?null:r, repSrc:r?'claude':null, swapWhy:e.cutWhy||'', swapWhyFor:r||''};
       if (act==='cons-add') sg.addOnly = true;
       d.suggestions.unshift(sg); delete S.cons[d.id];
-      if (act==='cons-plan'){ dedupeSuggestions(d); ensurePairs(d); saveDeck(d); render(); toast(`${i.name} is in your plan${r?`, replacing ${r}`:''}`); break; }
+      if (act==='cons-plan'){ dedupeSuggestions(d); ensurePairs(d); saveDeck(d); render(); planToast(d, i.name); break; }
       if (act==='cons-add'){ if (applySugg(d, sg, false)){ saveDeck(d); render(); toast(`Added ${i.name}`); } break; }
       if (!r || !d.cards.main.some(c=>norm(c.name)===norm(r)) || !doSwap(d, sg, r)){ toast('Couldn’t make that swap'); return; } saveDeck(d); render(); toast(`Swapped in ${i.name} for ${r}`); break; }
     case 'gf-maybe': { const n=b.dataset.n; addTo(d.cards.maybe,n,1); saveDeck(d); render(); toast(`${n} added to the maybeboard`); break; }
     case 'gf-plan': { S.moreOpen = true; const n=b.dataset.n; const f=greatFits(d).find(y=>norm(y.c.name)===norm(n)); const fp=d.fitPicks&&d.fitPicks.picks.find(y=>norm(y.card)===norm(n));
       const r = b.dataset.r || gfReplacement(d, n); const i=card(n);
       const why = fp ? fp.why : cap((f?f.why:[]).slice(0,2).join('; ')||'one of the most-played cards in these colors')+'.';
-      d.suggestions.unshift({id:uid6(), kind:'add', card:n, qty:1, category:(i&&i.tags.find(t=>CATS.includes(t)&&t!=='land'))||(i&&i.ptype==='land'?'mana':'synergy'), direction:'core', reason:why, source:'fit', status:'open', replaces:r||null, repSrc:r?(b.dataset.r?'claude':'auto'):null});
-      dedupeSuggestions(d); ensurePairs(d); saveDeck(d); render(); toast(`${n} is in your plan${r?`, replacing ${r}`:''}`); break; }
+      d.suggestions.unshift({id:uid6(), kind:'add', card:n, qty:1, category:(i&&i.tags.find(t=>CATS.includes(t)&&t!=='land'))||(i&&i.ptype==='land'?'mana':'synergy'), direction:'core', reason:why, source:'fit', status:'open', picked:true, replaces:r||null, repSrc:r?(b.dataset.r?'claude':'auto'):null});
+      d.suggestions = d.suggestions.filter((x,k)=>k===0 || !(x.status==='open' && x.kind==='add' && norm(x.card)===norm(n)) || isBasic(n));
+      dedupeSuggestions(d); ensurePairs(d); saveDeck(d); render(); planToast(d, n); break; }
+    case 'plan-keep': { const s=d.suggestions.find(x=>x.id===b.dataset.id); if (!s) return; s.picked=true; if (b.dataset.r && norm(b.dataset.r)!==norm(s.replaces||'')){ s.replaces=b.dataset.r; s.repSrc='user'; } saveDeck(d); render(); planToast(d, s.card); break; }
     case 'ask-popular': if (!S.popBusy[d.id]){ S.popBusy[d.id]=true; render(); askPopular(d).then(x=>{ delete S.popBusy[d.id]; render(); toast(`${x.cards.length} popular picks for ${d.cards.cmd[0].name}`); }).catch(e=>{ delete S.popBusy[d.id]; render(); toast(sampleErr(e)); }); } break;
     case 'gf-claude': if (!(S.fitBusy[d.id]&&!S.fitBusy[d.id].err)){ S.fitBusy[d.id]={}; render(); askFits(d).then(fp=>{ delete S.fitBusy[d.id]; render(); if (fp) toast(`Claude picked ${fp.picks.length} card${fp.picks.length===1?'':'s'}`); }).catch(e=>{ S.fitBusy[d.id]={err:sampleErr(e)}; render(); }); } break;
     case 'list-save': { d.cards=parseDeckText($('#deck-text').value); applyPrefs(d); dedupeSuggestions(d); ensurePairs(d); saveDeck(d); render(); toast('List updated'); break; }
@@ -5812,7 +5830,7 @@ document.addEventListener('change', e => {
   if (!d) return;
   if (t.dataset && (t.dataset.mrep || t.dataset.rep)){ const sn=undoSnap(d); setTimeout(()=>{ const nm = t.dataset.rep ? (d.suggestions.find(x=>x.id===t.dataset.rep)||{}).card : t.dataset.mrep; if (undoRecord(d, sn, `Changed the card ${nm||''} replaces`.replace('  ',' '))){ saveDeck(d); render(); toast(`Changed the card ${nm||''} replaces`.replace('  ',' '), true); } }, 0); }
   if (t.dataset && t.dataset.mrep){ d.maybeRep=d.maybeRep||{}; d.maybeRep[norm(t.dataset.mrep)]={n:t.value, s:'user'}; saveDeck(d); render(); return; }
-  if (t.dataset && t.dataset.rep){ const s=d.suggestions.find(x=>x.id===t.dataset.rep); if (s && t.value){ s.replaces=t.value; s.repSrc='user'; saveDeck(d); render(); } return; }
+  if (t.dataset && t.dataset.rep){ const s=d.suggestions.find(x=>x.id===t.dataset.rep); if (s && t.value){ s.replaces=t.value; s.repSrc='user'; s.picked=true; saveDeck(d); render(); } return; }
   if (t.id==='st-bracket'){ const sn=undoSnap(d); const b = Number(t.value)||0; if (!setGoal(d, b)) return;
     const lbl = b ? `Target bracket ${b}` : 'No target bracket'; undoRecord(d, sn, lbl); saveDeck(d); render();
     const st = deckStatus(d); toast(b ? `${lbl} (${BRACKETS[b]})${st.bracket.est>b?` · the plan now swaps out what breaks it`:''}` : `${lbl}: the plan aims for the highest win rate`, true, d.analysis && !claudeOff() ? 'Re-analyze on the Plan tab so Claude’s ideas fit too' : ''); return; }
