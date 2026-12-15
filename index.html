@@ -59,6 +59,12 @@ button.brand{all:unset;box-sizing:border-box;display:flex;align-items:center;gap
 .lhero{min-height:360px;padding:34px;align-items:center}.lhero h1{font-size:clamp(34px,5.4vw,60px);max-width:16ch}.lhero::before{background:linear-gradient(90deg,rgba(14,10,22,.9) 0%,rgba(14,10,22,.75) 40%,rgba(14,10,22,.1) 75%)}.lhero p{font-size:16px;max-width:44ch;margin-top:10px}
 .lhero .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.lhero .btn:not(.primary){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);color:#fff}
 .lstats{display:flex;gap:22px;flex-wrap:wrap;margin-top:20px}.lstats b{display:block;font-family:var(--f-display);font-size:24px;color:#e2c46e}.lstats span{font-size:12px;color:#cfc7e2}
+.dkstats .stat{display:flex;flex-direction:column;gap:4px;padding:14px 16px}.dkstats .stat>b{font-size:24px;font-family:var(--f-display);line-height:1.1;min-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dkstats .stat>span{color:var(--muted);font-size:13px}
+.dkcolors{display:flex;gap:10px;flex-wrap:wrap;min-height:28px;align-items:center}.dkcolors>span{display:inline-flex;gap:4px;align-items:center}
+.dkbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.dkbar .field{margin:0}
+.dkpick{display:flex;gap:4px}.pipbtn{all:unset;cursor:pointer;border-radius:999px;padding:3px;border:2px solid transparent;opacity:.55;line-height:0}.pipbtn.on{opacity:1;border-color:var(--accent)}.pipbtn:focus-visible{outline:2px solid var(--accent)}
+.dktbl tr.dkrow{cursor:pointer}.dktbl tr.dkrow:hover td{background:var(--accent-soft)}.dktbl tr.dkrow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.dktbl td{vertical-align:middle}
+.dthumb.sm{width:30px;flex:none}.warn-t{color:var(--bad)}
 .lfeat{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
 .lcard{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:0 0 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;transition:transform .15s,border-color .15s}
 .lcard:hover{border-color:var(--accent);transform:translateY(-2px)}.lcard:focus-visible{outline:2px solid var(--accent)}
@@ -2736,6 +2742,7 @@ function renderRail(){
     </button>
     <div class="sect"><div class="eyebrow">Library</div><nav class="nav">
       <button data-act="go" data-v="home" aria-current="${v==='home'}" title="Home"><span class="ic">⌂</span><span class="t">Home</span></button>
+      <button data-act="go" data-v="decks" aria-current="${v==='decks'}" title="My decks"><span class="ic">▦</span><span class="t">My decks</span>${S.decks.length?`<span class="pill" style="padding:0 7px">${S.decks.length}</span>`:''}</button>
       <button data-act="go" data-v="health" aria-current="${v==='health'}" title="Health check"><span class="ic">✚</span><span class="t">Health check</span>${(()=>{ if (S.loading||dbStatus!=='ok') return ''; const n=S.decks.filter(d=>deckHealth(d).some(i=>i.s==='bad'||i.s==='warn')).length; return n?`<span class="pill warn" style="padding:0 7px">${n}</span>`:'<span class="pill good" style="padding:0 7px">✓</span>'; })()}</button>
       <button data-act="go" data-v="collection" aria-current="${v==='collection'}" title="Card tracker"><span class="ic">▤</span><span class="t">Card tracker</span></button>
       <button data-act="go" data-v="build" aria-current="${v==='build'}" title="Build a deck"><span class="ic">⚒</span><span class="t">Build a deck</span></button>
@@ -2820,8 +2827,8 @@ function landingHtml(first){
       <li><p><b>Follow the plan.</b> Swap, skip or lock cards, ask Claude about the deck, and watch the grades move.</p></li></ol></section>`;
 }
 function renderLanding(){ $('#view').innerHTML = `${dbBanner()}${landingHtml(!S.decks.length)}`; }
-function renderHome(){
-  const cards = (dbStatus==='ok' ? S.decks.slice().sort((a,b)=>(b.cards.cmd.length?liveRatings(b).power:0)-(a.cards.cmd.length?liveRatings(a).power:0)) : S.decks).map(d=>{ const st=deckStatus(d); const open=d.suggestions.filter(s=>s.status==='open').length; const a=d.analysis;
+// one deck's tile, on Home and My decks
+function deckCard(d){ const st=deckStatus(d); const open=d.suggestions.filter(s=>s.status==='open').length; const a=d.analysis;
     const nm = dbStatus==='ok' ? nextMove(d) : null; const lp = dbStatus==='ok'&&d.cards.cmd.length ? r1(liveRatings(d).power) : null; const sr = d.simReport;
     return `<button class="deck-card" data-act="go" data-v="deck:${esc(d.id)}">
       ${d.cards.cmd[0]&&IMG_INDEX&&IMG_INDEX.has(norm(d.cards.cmd[0].name))?`<span class="hero-bg" data-img="${esc(norm(d.cards.cmd[0].name))}" aria-hidden="true"></span>`:''}
@@ -2829,7 +2836,9 @@ function renderHome(){
       <div class="row">${sizePill(st)}<span class="pill ${legalBad(st)?'bad':'good'}">${legalBad(st)?'Not legal yet':'Legal'}</span>${bracketPill(d, st)}${a?`<span class="pill ${st.stale?'':'acc'}">${st.stale?'Changed since analysis':esc(a.archetype||'Analyzed')}</span>`:''}</div>
       <dl class="kv"><dt>${a?'Power grade':'Power grade (estimate)'}</dt><dd>${dbStatus==='ok'&&d.cards.cmd.length?pgHtml(liveRatings(d).power, {num:true}):'–'}</dd><dt>Ramp · draw · removal</dt><dd class="num">${st.roles.ramp||0} · ${st.roles.draw||0} · ${st.roles.removal||0}</dd><dt>Avg. mana value</dt><dd class="num">${st.avgMv?st.avgMv.toFixed(2):'–'}</dd><dt>Plan</dt><dd><span class="num">${dbStatus==='ok'&&(d.suggestions.length||EDH)?planRows(d).rows.filter(IN_PLAN).length:0}</span> changes</dd>${sr?`<dt>Playtest wins</dt><dd class="num">${sr.win[4]}% <span class="muted">(4 players)</span></dd>`:''}</dl>
       ${nm?`<div class="dnext"><span class="eyebrow">Next</span> ${esc(nm.short||(nm.t.length>110?nm.t.slice(0,108)+'…':nm.t))}</div>`:''}
-    </button>`; }).join('');
+    </button>`; }
+function renderHome(){
+  const cards = (dbStatus==='ok' ? S.decks.slice().sort((a,b)=>(b.cards.cmd.length?liveRatings(b).power:0)-(a.cards.cmd.length?liveRatings(a).power:0)) : S.decks).map(deckCard).join('');
   setTimeout(()=>fillTileImages(),0);
   $('#view').innerHTML = `${dbBanner()}
     ${S.decks.length?'':landingHtml(true)}
@@ -2837,7 +2846,7 @@ function renderHome(){
     <div class="row"><span class="spacer"></span>${S.bulk?'':`<button class="btn" data-act="analyze-all" ${claudeOff()||dbStatus!=='ok'||!S.decks.length?'disabled':''} title="${esc(claudeOff()?'Claude isn’t available here':(()=>{ const n=S.decks.filter(d=>d.cards.cmd.length).length, st=S.decks.filter(d=>d.cards.cmd.length && (!d.analysis || deckStatus(d).stale)).length; return `${st?`${st} changed since analysis · `:''}about ${Math.max(1, Math.round(anaAvg()*n/60000))} min for ${n}`; })())}">Analyze all decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn primary" data-act="new-deck">+ New deck</button></div>
     ${S.bulk?bulkBar():''}${S.bulkMsg&&!S.bulk?`<p class="${S.bulkErr?'err':'muted'} small" style="margin:0">${esc(S.bulkMsg)}</p>`:''}
     ${S.loadErr?`<p class="err">${esc(S.loadErr)}</p>`:''}
-    ${S.decks.length?`<div class="row" style="align-items:baseline"><h2 style="margin:0">Your decks</h2><span class="muted small">Strongest first by power grade. Open one for its plan, curve and playtest.</span></div><div class="deck-grid">${cards}</div>`:`<p class="muted small" style="margin:0">${S.readOnly?'This page was shared with you to view or comment, so your decks and collection are kept in this browser only. Come back in the same browser to find them.':'Your decks and collection are saved privately to your account. Nobody else can see them, including whoever shared this page with you.'}</p>`}
+    ${S.decks.length?`<div class="row" style="align-items:baseline"><h2 style="margin:0">Your decks</h2><span class="muted small">Strongest first by power grade. Open one for its plan, curve and playtest.</span><span class="spacer"></span><button class="btn sm" data-act="go" data-v="decks">Compare, search and filter ›</button></div><div class="deck-grid">${cards}</div>`:`<p class="muted small" style="margin:0">${S.readOnly?'This page was shared with you to view or comment, so your decks and collection are kept in this browser only. Come back in the same browser to find them.':'Your decks and collection are saved privately to your account. Nobody else can see them, including whoever shared this page with you.'}</p>`}
     ${homeLinks()}
     ${(()=>{ const c=cardOfTheDay(); if (!c) return ''; setTimeout(()=>fillTileImages(),0); return `<div class="panel cotd"><button type="button" class="ptcard cardlink" data-card="${esc(c.i.name)}" data-img="${esc(norm(c.i.name))}"><span class="ptname">${esc(c.i.name)}</span><span class="ptmeta">${c.i.cost?syms(c.i.cost):''}</span></button>
       <div style="flex:1;min-width:240px"><div class="eyebrow">Card of the day · a spare from your collection</div><h2>${cl(c.i.name)} ${priceTag(c.i.price)}</h2>
@@ -3733,6 +3742,60 @@ function renderPatch(){
   $('#view').innerHTML = `${dbBanner()}
     <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Updates</div><h1>Patch notes</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">What changed in ${APP_NAME}, newest first.</p></div></div>
     ${list}${CHANGES && CHANGES.length>lim?`<div><button class="btn" data-act="patch-more">Show older updates</button></div>`:''}`;
+}
+// My decks: every deck side by side, with search, filters, sorting and a table or tile view
+const DK_SORT = {power:'Power grade', win:'Playtest win rate', bracket:'Bracket', name:'Name', updated:'Recently changed', plan:'Plan changes', size:'Card count'};
+function deckRow(d){
+  const st = deckStatus(d), ok = dbStatus==='ok' && d.cards.cmd.length;
+  return {d, st, power: ok ? liveRatings(d).power : null, win: d.simReport && d.simReport.win ? d.simReport.win[4] : null,
+    plan: dbStatus==='ok' && (d.suggestions.length||EDH) ? planRows(d).rows.filter(IN_PLAN).length : 0, cmd: d.cards.cmd.map(c=>c.name).join(' & ')};
+}
+function renderDecks(){
+  const f = S.dk || (S.dk = {q:'', colors:[], cmode:'incl', br:'all', legal:'all', sort:'power', view:(()=>{ try{ return localStorage.getItem('lab.dkView')||'cards'; }catch(e){ return 'cards'; } })()});
+  const q = f.q.trim().toLowerCase();
+  let rows = S.decks.map(deckRow);
+  const all = rows.length;
+  rows.forEach(r=>{ r.hit = ''; if (!q) return; const d=r.d;
+    if (d.name.toLowerCase().includes(q) || r.cmd.toLowerCase().includes(q) || (d.analysis && (d.analysis.archetype||'').toLowerCase().includes(q))) r.hit='name';
+    else { const c = [...d.cards.cmd, ...d.cards.main].find(c=>c.name.toLowerCase().includes(q)); if (c) r.hit = c.name; } });
+  if (q) rows = rows.filter(r=>r.hit);
+  if (f.colors.length){ const want = new Set(f.colors); rows = rows.filter(r=>{ const ci = r.st.ci; return f.cmode==='exact' ? ci.size===want.size && [...want].every(c=>ci.has(c)) : f.cmode==='within' ? [...ci].every(c=>want.has(c)) : [...want].every(c=>ci.has(c)); }); }
+  if (f.br!=='all') rows = rows.filter(r=>String(r.st.bracket.est)===f.br);
+  if (f.legal!=='all') rows = rows.filter(r=>f.legal==='legal' ? !legalBad(r.st) : legalBad(r.st));
+  const by = {power:(a,b)=>(b.power??-1)-(a.power??-1), win:(a,b)=>(b.win??-1)-(a.win??-1), bracket:(a,b)=>b.st.bracket.est-a.st.bracket.est||(b.power??-1)-(a.power??-1), name:(a,b)=>a.d.name.localeCompare(b.d.name), updated:(a,b)=>(b.d.updatedAt||0)-(a.d.updatedAt||0), plan:(a,b)=>b.plan-a.plan, size:(a,b)=>b.st.total-a.st.total}[f.sort] || ((a,b)=>0);
+  rows.sort(by);
+  const withP = rows.filter(r=>r.power!=null), avgP = withP.length ? sum(withP.map(r=>r.power))/withP.length : null;
+  const best = withP.slice().sort((a,b)=>b.power-a.power)[0];
+  const colorN = c => rows.filter(r=>r.st.ci.has(c)).length;
+  const sel = (id, label, val, opts) => `<div class="field"><label for="${id}">${label}</label><select id="${id}">${opts.map(([v,l])=>`<option value="${v}" ${val===v?'selected':''}>${l}</option>`).join('')}</select></div>`;
+  const ago = t => { if (!t) return '–'; const n = daysSince(t); return n<=0?'Today':n===1?'Yesterday':n<30?`${n} days ago`:new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric'}); };
+  const hitNote = r => r.hit && r.hit!=='name' ? `<div class="muted small">Has ${esc(r.hit)}</div>` : '';
+  const table = `<div class="tbl-wrap panel" style="padding:0"><table class="dktbl"><thead><tr><th>Deck</th><th>Colors</th><th>Power</th><th>Bracket</th><th class="r">Wins (4p)</th><th class="r">Ramp · draw · removal</th><th class="r">Avg. MV</th><th class="r">Cards</th><th class="r">Plan</th><th>Changed</th></tr></thead><tbody>${rows.map(r=>{ const d=r.d, st=r.st; return `<tr data-act="go" data-v="deck:${esc(d.id)}" tabindex="0" class="dkrow">
+      <td class="nm"><div class="row" style="gap:10px;flex-wrap:nowrap">${d.cards.cmd[0]?`<span class="dthumb sm" data-img="${esc(norm(d.cards.cmd[0].name))}"></span>`:''}<div style="min-width:0"><b>${esc(d.name)}</b><div class="muted small">${esc(r.cmd||'No commander')}</div>${hitNote(r)}</div></div></td>
+      <td>${pips(st.ci)}</td><td>${r.power!=null?pgHtml(r.power,{num:true}):'–'}</td><td>${bracketPill(d, st)}</td>
+      <td class="r num">${r.win!=null?r.win+'%':'–'}</td><td class="r num">${st.roles.ramp||0} · ${st.roles.draw||0} · ${st.roles.removal||0}</td><td class="r num">${st.avgMv?st.avgMv.toFixed(2):'–'}</td>
+      <td class="r"><span class="num ${st.total===100?'':'warn-t'}">${st.total}</span>${legalBad(st)?' <span class="pill bad">Not legal</span>':''}</td><td class="r num">${r.plan}</td><td class="muted small">${ago(d.updatedAt)}</td></tr>`; }).join('')}</tbody></table></div>`;
+  const tiles = `<div class="deck-grid">${rows.map(r=>r.hit&&r.hit!=='name' ? deckCard(r.d).replace('</h3></div>', `</h3><div class="muted small">Has ${esc(r.hit)}</div></div>`) : deckCard(r.d)).join('')}</div>`;
+  setTimeout(()=>fillTileImages(),0);
+  $('#view').innerHTML = `${dbBanner()}
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Library</div><h1>My decks</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">All your decks side by side. Search by name, commander or any card in the deck, filter, and sort to compare.</p></div><button class="btn primary" data-act="new-deck">+ New deck</button></div>
+    ${all?`<div class="grid4 dkstats">
+      <div class="panel stat"><b class="num">${all}</b><span>deck${all===1?'':'s'}${rows.length!==all?` · ${rows.length} shown`:''}</span></div>
+      <div class="panel stat"><b>${avgP!=null?pgHtml(avgP,{num:true}):'–'}</b><span>average power${rows.length!==all?' (shown)':''}</span></div>
+      <div class="panel stat"><b style="font-size:18px">${best?esc(best.d.name):'–'}</b><span>strongest${best?` · ${PGR(best.power)}`:''}</span></div>
+      <div class="panel stat"><div class="dkcolors">${'WUBRG'.split('').map(c=>`<span title="${colorN(c)} deck${colorN(c)===1?'':'s'}"><span class="pip ${c}">${c}</span><b class="num">${colorN(c)}</b></span>`).join('')}</div><span>decks per color</span></div></div>
+    <div class="panel dkbar">
+      <div class="field" style="flex:2 1 240px;max-width:none"><label for="dk-q">Search</label><input id="dk-q" type="search" placeholder="Deck, commander, theme or card" value="${esc(f.q)}"></div>
+      <div class="field"><label>Colors</label><div class="dkpick" role="group" aria-label="Colors">${'WUBRG'.split('').map(c=>`<button type="button" class="pipbtn ${f.colors.includes(c)?'on':''}" data-act="dk-color" data-v="${c}" aria-pressed="${f.colors.includes(c)}" title="${{W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'}[c]}"><span class="pip ${c}">${c}</span></button>`).join('')}</div></div>
+      ${f.colors.length?sel('dk-cmode','Match','incl'===f.cmode?'incl':f.cmode,[['incl','Including'],['exact','Exactly'],['within','Within']]):''}
+      ${sel('dk-br','Bracket',f.br,[['all','Any'],...[1,2,3,4,5].map(b=>[String(b),`${b} · ${BRACKETS[b]}`])])}
+      ${sel('dk-legal','Status',f.legal,[['all','Any'],['legal','Legal'],['not','Not legal yet']])}
+      ${sel('dk-sort','Sort by',f.sort,Object.entries(DK_SORT))}
+      <div class="field"><label>View</label><div class="seg" role="group" aria-label="View">${[['cards','Tiles'],['table','Table']].map(([k,l])=>`<button type="button" data-act="dk-view" data-v="${k}" class="${f.view===k?'on':''}" aria-pressed="${f.view===k}">${l}</button>`).join('')}</div></div>
+      ${q||f.colors.length||f.br!=='all'||f.legal!=='all'?`<button class="btn sm ghost" data-act="dk-clear" style="align-self:flex-end">Clear filters</button>`:''}
+    </div>
+    ${rows.length ? (f.view==='table' ? table : tiles) : '<p class="muted">No decks match. Try another search or clear the filters.</p>'}`
+    : `<div class="panel"><p style="margin:0">No decks yet. Press <b>+ New deck</b> to add one, or <button class="linkbtn" data-act="go" data-v="build">build one</button> from your collection.</p></div>`}`;
 }
 // Settings: options that apply to the whole app (deck-by-deck options stay in each deck's Settings tab)
 function renderSettings(){
@@ -6411,6 +6474,7 @@ function renderRaw(){
   else if (S.view==='patch') renderPatch();
   else if (S.view==='settings') renderSettings();
   else if (S.view==='landing') renderLanding();
+  else if (S.view==='decks') renderDecks();
   else if (S.view==='build') renderBuild();
   else if (S.view==='collection') renderCollection();
   else if (S.view==='health') renderHealth();
@@ -6466,6 +6530,9 @@ document.addEventListener('click', e => {
     case 'rail-tog': { S.railMin = !S.railMin; try{ localStorage.setItem('sb-rail-min', S.railMin?'1':''); }catch(e){} renderRail(); break; }
     case 'bench-go': { S.bench[d.id] = b.dataset.v; S.tab='status'; render(); setTimeout(()=>{ const el=document.querySelector('.bdetail'); if (el) el.scrollIntoView({block:'center'}); }, 50); break; }
     case 'bench': { const id=b.dataset.v; S.bench[d.id] = S.bench[d.id]===id ? null : id; render(); break; }
+    case 'dk-color': { const f=S.dk; const c=b.dataset.v; f.colors = f.colors.includes(c) ? f.colors.filter(x=>x!==c) : [...f.colors, c]; render(); break; }
+    case 'dk-view': S.dk.view=b.dataset.v; try{ localStorage.setItem('lab.dkView', S.dk.view); }catch(e2){} render(); break;
+    case 'dk-clear': Object.assign(S.dk, {q:'', colors:[], cmode:'incl', br:'all', legal:'all'}); render(); break;
     case 'chat-side': S.chatSide = !S.chatSide; try{ localStorage.setItem('lab.chatSide', S.chatSide?'1':''); }catch(e){} render(); break;
     case 'chat-toggle': S.chatOpen = !S.chatOpen; try{ localStorage.setItem('lab.chatOpen', S.chatOpen?'1':'0'); }catch(e){} render(); if (S.chatOpen) setTimeout(()=>{ const ci=$('#chat-in'); if (ci) ci.focus(); scrollChat(); }, 60); break;
     case 'hist-tog': S.f.show = S.f.show==='all' ? 'open' : 'all'; render(); break;
@@ -6693,6 +6760,7 @@ document.addEventListener('change', e => {
   if (t.id==='coll-file' && t.files && t.files[0]){ const r=new FileReader(); r.onload=()=>importColl(String(r.result), !S.collection.size); r.readAsText(t.files[0]); t.value=''; return; }
   if (t.id==='cons-cut' && d && S.cons[d.id]){ S.cons[d.id].cut = t.value || null; render(); return; }
   if (t.id==='pref-rec'){ S.prefs.recFrom = t.value || undefined; savePrefs(); render(); return; }
+  if (t.id==='dk-cmode' || t.id==='dk-br' || t.id==='dk-legal' || t.id==='dk-sort'){ S.dk[{'dk-cmode':'cmode','dk-br':'br','dk-legal':'legal','dk-sort':'sort'}[t.id]] = t.value; render(); return; }
   if (t.id==='pref-rail-min'){ S.railMin=t.checked; try{ localStorage.setItem('sb-rail-min', S.railMin?'1':''); }catch(e){} renderRail(); return; }
   if (t.id==='pref-decks-owned'){ S.prefs.decksOwned=t.checked; savePrefs(); render(); return; }
   const fmap = {'f-cat':'cat','f-type':'type','f-own':'own','f-price':'price','f-show':'show'};
@@ -6727,6 +6795,7 @@ document.addEventListener('input', e => {
   const t=e.target;
   if (t.id==='tg-power'){ const v=document.getElementById('tg-power-v'); if (v) v.textContent=t.value; return; }
   if (t.id==='coll-filter'){ S.collFilter=t.value; clearTimeout(S._ft); S._ft=setTimeout(render,150); }
+  else if (t.id==='dk-q'){ S.dk.q=t.value; clearTimeout(S._ft); S._ft=setTimeout(render,150); }
   else if (t.id==='chat-in'){ S.chatDraft=t.value; }
   else if (t.id==='maybe-in'){ const q=t.value.trim().toLowerCase(); const dl=$('#maybe-dl'); const d=curDeck(); if (!dl||!d||q.length<2) return; const ci=ciOf(d); const out=[]; const seen=new Set();
     for (const c of CARDS.values()){ if (seen.has(c.name)) continue; seen.add(c.name); if (!c.name.toLowerCase().includes(q) || [...c.ci].some(ch=>!ci.has(ch))) continue; out.push(c); if (out.length>=40) break; }
@@ -6755,6 +6824,7 @@ document.addEventListener('submit', e => { if (e.target.id==='maybe-form'){ e.pr
   if (e.target.id==='smart-form'){ e.preventDefault(); const d=curDeck(); if (d) smartSearch(d, $('#smart-q').value); return; }
   if (e.target.id==='composer'){ e.preventDefault(); const d=curDeck(); if(d) sendChat(d, $('#chat-in').value); } });
 document.addEventListener('keydown', e => {
+  if (e.key==='Enter' && e.target.classList && e.target.classList.contains('dkrow')){ e.preventDefault(); e.target.click(); return; }
   if (e.key==='Escape' && S.chatOpen && !modalEl && e.target.closest && (e.target.closest('#chat') || !e.target.closest('input,textarea,select'))){ S.chatOpen=false; try{ localStorage.setItem('lab.chatOpen','0'); }catch(e2){} render(); const f=document.querySelector('.chatfab'); if (f) f.focus(); return; }
   if ((e.ctrlKey||e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase()==='z' && !e.target.closest('input,textarea,select,[contenteditable]')){ const d=curDeck(); if (d && (d.history||[]).length){ e.preventDefault(); doUndo(d); } return; }
   if (e.target.id==='chat-in' && e.key==='Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); const d=curDeck(); if(d) sendChat(d, e.target.value); }
