@@ -4276,25 +4276,36 @@ function choose(n,k){ if (k<0||k>n) return 0; let r=1; for (let i=1;i<=k;i++) r=
 function hyper(N,K,n,k){ return choose(K,k)*choose(N-K,n-k)/choose(N,n); }
 const isLandName = n => { const c=card(n); return c ? c.ptype==='land' : /^(plains|island|swamp|mountain|forest|wastes)$/i.test(n); };
 /* goldfish simulator: play the deck solo many times and measure how its mana works */
+// a land fetched from the library onto the battlefield: one sentence, so long clauses (Sylvan Primordial's "where X is…") still count
+const FETCH_RE = /search your library for [^.]{0,80}?\b(lands?|forests?|plains|islands?|swamps?|mountains?|basic|gates?|deserts?)\b[^.]*?onto the battlefield/;
+const simRamp = c => !!(c.ramp || c.fetch || c.handLand || c.landDrop);
 function simCard(name){
   const c = card(name); const k = norm(name);
-  if (!c) return {name, land:/^(plains|island|swamp|mountain|forest|wastes)$/.test(k), cmc:0, ramp:0, fetch:0, tapped:false, power:0, reduce:false};
+  if (!c) return {name, land:/^(plains|island|swamp|mountain|forest|wastes)$/.test(k), cmc:0, ramp:0, fetch:0, fetchOpp:false, handLand:0, landDrop:0, tapped:false, power:0, reduce:false};
   const t = ((TEXTS && TEXTS.get(norm(c.name))) || '').toLowerCase();
   const land = c.ptype==='land';
   const tapped = land && (c.flags.includes('E') || (/enters tapped/.test(t) && !/unless/.test(t)));
-  let ramp=0, fetch=0;
+  // ramp: mana rocks and dorks (ramp), lands fetched from the library onto the battlefield (fetch; fetchOpp: one per opponent, as
+  // Sylvan Primordial), lands put from your hand onto the battlefield (handLand), and extra land drops each turn (landDrop)
+  let ramp=0, fetch=0, fetchOpp=false, handLand=0, landDrop=0;
   if (!land && c.tags.includes('ramp')){
-    if (/search your library for .{0,60}(land|forest|plains|island|swamp|mountain|basic).{0,80}onto the battlefield/.test(t)) fetch = /two basic|up to two/.test(t) ? 2 : 1;
-    else if (norm(c.name)==='sol ring') ramp=2;
-    else if (/\{t\}: add|add one mana|add \{/.test(t)) ramp=1;
+    const fm = t.match(FETCH_RE);
+    if (fm){ const m = fm[0]; fetchOpp = /for each opponent|where x is the number of (permanents|opponents)|x is the number of opponents/.test(t);
+      fetch = /up to three|three (basic|land|forest|plains|island|swamp|mountain)/.test(m) ? 3 : /up to two|two (basic|land|forest|plains|island|swamp|mountain)|up to x|for each/.test(m) ? 2 : 1; }
+    const hm = t.match(/put (a|an|up to one|up to two|two) (basic )?land cards? from your hand onto the battlefield/);
+    if (hm){ if (/whenever/.test(t) && /^(artifact|enchantment|creature|planeswalker)/.test(c.ptype)) landDrop = 1; else handLand = /two/.test(hm[1]) ? 2 : 1; }   // Burgeoning, Walking Atlas: every turn
+    const dm = t.match(/(you may )?play (an|two|three) additional lands?/);
+    if (dm && /^(artifact|enchantment|creature|planeswalker)/.test(c.ptype)) landDrop = dm[2]==='an' ? 1 : NUMW[dm[2]]||1;
+    else if (dm) handLand = Math.max(handLand, 1);   // a one-shot "play an additional land this turn"
+    if (!fetch && !handLand && !landDrop){ if (norm(c.name)==='sol ring') ramp=2; else if (/\{t\}: add|add one mana|add \{/.test(t)) ramp=1; }
   }
   const pt = t.match(/\[(\d+)\/(\d+|\*)\]/); const creature = /creature/i.test(c.main);
-  return {name:c.name, land, cmc: land?0:Math.round(c.cmc), ramp, fetch, tapped, power: creature && pt ? +pt[1] : 0, reduce: /costs \{x\} less to cast, where x is the total power/.test(t)};
+  return {name:c.name, land, cmc: land?0:Math.round(c.cmc), ramp, fetch, fetchOpp, handLand, landDrop, tapped, power: creature && pt ? +pt[1] : 0, reduce: /costs \{x\} less to cast, where x is the total power/.test(t)};
 }
 // mulberry32: fast and well-mixed (the old multiply-and-mask overflowed JavaScript's number precision and fell into a short cycle)
 function makeRng(seed){ let a = (seed==null ? Math.random()*4294967296 : seed) >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 // keep or mulligan a 7-card hand; on the draw (not first to play) a two-lander with one cheap play is fine
-function simKeep(h, onDraw){ const L=h.filter(c=>c.land).length; return L>=2 && L<=5 && (L>=3 || h.some(c=>c.ramp||c.fetch) || h.filter(c=>!c.land&&c.cmc<=2).length>=(onDraw?1:2)); }
+function simKeep(h, onDraw){ const L=h.filter(c=>c.land).length; return L>=2 && L<=5 && (L>=3 || h.some(simRamp) || h.filter(c=>!c.land&&c.cmc<=2).length>=(onDraw?1:2)); }
 // London mulligan: draw 7, put k on the bottom (the first mulligan is free in Commander). Bottom extra lands past four, then the most expensive spells.
 function simBottom(hand, deck, k){ for (let i=0;i<k;i++){ const L = hand.filter(c=>c.land); const spells = hand.filter(c=>!c.land);
   const out = L.length>4 || !spells.length ? L.sort((a,b)=>b.tapped-a.tapped)[0] : spells.sort((a,b)=>b.cmc-a.cmc)[0]; if (!out) break; hand.splice(hand.indexOf(out),1); deck.push(out); } }
@@ -4303,7 +4314,7 @@ function simGame(lib, cmd, rnd){
   const shuf = a => { for (let i=a.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
   for(;;){ shuf(cards); hand=cards.slice(0,7); deck=cards.slice(7); if (simKeep(hand) || mull>=3) break; mull++; }
   simBottom(hand, deck, Math.max(0, mull-1));
-  let lands=0, rocks=0, rocksNext=0, power=0, cmdTurn=99, tappedTurns=0, m4=0, m6=0, spells6=0, spent=0;
+  let lands=0, rocks=0, rocksNext=0, drops=0, power=0, cmdTurn=99, tappedTurns=0, m4=0, m6=0, spells6=0, spent=0;
   for (let t=1;t<=8;t++){
     if (t>1 && deck.length) hand.push(deck.shift());
     rocks += rocksNext; rocksNext = 0;
@@ -4311,7 +4322,9 @@ function simGame(lib, cmd, rnd){
     if (lp){ hand.splice(hand.indexOf(lp),1); lands++; if (lp.tapped){ tappedNow=true; if (t<=6) tappedTurns++; } }
     let mana = lands - (tappedNow?1:0) + rocks;
     if (t===4) m4=mana; if (t===6) m6=mana;
-    for (const c of hand.filter(x=>!x.land && (x.ramp||x.fetch)).sort((a,b)=>a.cmc-b.cmc)) if (c.cmc<=mana){ mana-=c.cmc; hand.splice(hand.indexOf(c),1); rocksNext+=c.ramp; lands+=c.fetch; power+=c.power; if (t<=6) spells6++; spent+=c.cmc; }
+    for (let k=0;k<drops;k++){ const x = hand.find(c=>c.land); if (!x) break; hand.splice(hand.indexOf(x),1); lands++; }
+    for (const c of hand.filter(x=>!x.land && simRamp(x)).sort((a,b)=>a.cmc-b.cmc)) if (c.cmc<=mana){ mana-=c.cmc; hand.splice(hand.indexOf(c),1); rocksNext+=c.ramp; lands+=c.fetchOpp?3:c.fetch; drops+=c.landDrop;
+      for (let k=0;k<c.handLand;k++){ const x = hand.find(y=>y.land); if (!x) break; hand.splice(hand.indexOf(x),1); lands++; } power+=c.power; if (t<=6) spells6++; spent+=c.cmc; }
     const cc = cmd.reduce ? Math.max(2, cmd.cmc-power) : cmd.cmc;
     if (cmdTurn===99 && cc<=mana){ mana-=cc; cmdTurn=t; power+=cmd.power; }
     for (const c of hand.filter(x=>!x.land).sort((a,b)=>b.cmc-a.cmc)) if (c.cmc<=mana){ mana-=c.cmc; hand.splice(hand.indexOf(c),1); power+=c.power; if (t<=6) spells6++; spent+=c.cmc; }
@@ -4486,12 +4499,19 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   const hitOpp = (o, n, src, t) => { if (!o.alive || n<=0) return; o.life -= n; o.took += n; dmg[src] += n; if (o.life<=0 || o.cmdDmg>=21){ o.alive=false; L(t, `${o.T.name} is out${o.cmdDmg>=21?' to commander damage':''}`); } };
   const enter = (c, t) => { castSet.add(norm(c.name)); if (t<=6 && !c.land) early.add(c.name); if (log && (c.creature && c.p>=4 || c.drawEngine || c.drainEngine || c.anthem || c.comboA || c.comboB || c.tokenEngine || c.landSacOutlet || c.lifeEngine && t<=4)) L(t, `casts ${c.name}`);
     if (c.creature){ const x = {name:c.name, p:c.p + (hooks.tribe && c.types.includes(hooks.tribe[0].toUpperCase()+hooks.tribe.slice(1)) ? tribeN() : 0), evasive:c.evasive, sick:!c.haste, tribe: hooks.tribe && c.types.toLowerCase().includes(hooks.tribe)}; board.push(x); }
-    if (c.perm && (c.anthem || c.drawEngine || c.tokenEngine || c.drainEngine || c.lifeEngine || c.landSacOutlet || c.comboA || c.comboB || c.protPerm || c.gyHate || c.sacOutlet)) perms.push(c);
+    if (c.perm && (c.landDrop || c.anthem || c.drawEngine || c.tokenEngine || c.drainEngine || c.lifeEngine || c.landSacOutlet || c.comboA || c.comboB || c.protPerm || c.gyHate || c.sacOutlet)) perms.push(c);
     if (c.tokens) board.push({name:'tokens', p:c.tokens, evasive:false, sick:true, token:true});
     if (c.draw) for (let k=0;k<c.draw && deck.length;k++) hand.push(deck.shift());
     if (c.drain) for (const o of alive()) hitOpp(o, c.drain, 'drain', t);
     if (c.protPerm && /equip/i.test(c.types+' ')) shield = true; if (c.protPerm) shield = true; };
   const counter = (c) => c.cmc>=4 && alive().some(o=>o.ctr && rnd()<o.ctr);
+  // a removal spell (or a creature or ramp spell that removes something as it enters) resolves
+  const hitWith = (c, t, comboSoon, ultSoon) => {
+    if (comboSoon === undefined){ comboSoon = alive().some(o=>o.T.combo && o.comboT - t <= 2); ultSoon = alive().find(o=>o.T.ult && o.ultT - t <= 3 && o.ultT >= t); }
+    const cb = comboSoon && alive().filter(o=>o.T.combo).sort((a,b)=>a.comboT-b.comboT)[0];
+    if (cb){ cb.comboT += 2; L(t, `${c.name} takes out a piece of the ${cb.T.name} player’s combo`); }   // a combo about to go off: hit its pieces
+    else if (ultSoon && c.anyPerm){ ultSoon.ultT += 3; L(t, `${c.name} removes a planeswalker before ${ultSoon.T.name} can ultimate`); }
+    else { const tg = alive().sort((a,b)=>b.pow-a.pow)[0]; if (tg){ tg.pow = Math.max(0, tg.pow - 4.5*s*(tg.T.resist ?? 1)); if (tg.T.combo) tg.comboT += 2; } } };
   for (let t=1; t<=16 && !result; t++){
     for (const o of opps){ if (o.seat < mySeat && o.alive && !result) oppTurn(o, t); }   // the players before you in turn order
     if (result) break;
@@ -4503,6 +4523,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     let landSacs = 0;
     const lp = hand.filter(c=>c.land).sort((a,b)=>a.tapped-b.tapped)[0];
     if (lp){ hand.splice(hand.indexOf(lp),1); lands++; if (lp.fetchSac) landSacs++; }
+    for (let k=0;k<sum(perms.map(p=>p.landDrop||0));k++){ const x = hand.find(c=>c.land); if (!x) break; hand.splice(hand.indexOf(x),1); lands++; }   // extra land drops (Exploration, Azusa)
     let mana = lands - (lp && lp.tapped ? 1 : 0) + rocks;
     const staxOn = alive().filter(o=>o.T.tax && t>=o.T.taxFrom && !o.broken);
     mana -= Math.min(2, staxOn.length);   // stax: taxes and lock pieces
@@ -4510,7 +4531,9 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     // artifact and enchantment removal breaks the stax player's lock before anything else
     if (staxOn.length){ const br = hand.filter(c=>c.artEnch && c.cmc<=mana).sort((a,b)=>a.cmc-b.cmc)[0];
       if (br && castLeft > 0){ mana -= br.cmc; castLeft--; hand.splice(hand.indexOf(br),1); const o = staxOn.find(x=>x.lock) || staxOn[0]; o.broken = true; castSet.add(norm(br.name)); if (t<=6) early.add(br.name); mana += 1; L(t, `breaks the ${o.T.name} player’s lock pieces with ${br.name}`); } }
-    for (const c of hand.filter(x=>!x.land && (x.ramp||x.fetch)).sort((a,b)=>a.cmc-b.cmc)) if (c.cmc<=mana && castLeft>0){ mana-=c.cmc; castLeft--; hand.splice(hand.indexOf(c),1); rocksNext+=c.ramp; lands+=c.fetch; enter(c,t); }
+    for (const c of hand.filter(x=>!x.land && simRamp(x)).sort((a,b)=>a.cmc-b.cmc)) if (c.cmc<=mana && castLeft>0){ mana-=c.cmc; castLeft--; hand.splice(hand.indexOf(c),1); rocksNext+=c.ramp; lands += c.fetchOpp ? alive().length : c.fetch;
+      for (let k=0;k<c.handLand;k++){ const x = hand.find(y=>y.land); if (!x) break; hand.splice(hand.indexOf(x),1); lands++; }
+      enter(c,t); if (c.removal) hitWith(c, t); }
     const ccost = (cmd.reduce ? Math.max(2, cmd.cmc - boardPow()) : cmd.cmc) + 2*tax;
     if (!cmdOnBoard && ccost<=mana && castLeft>0){ mana-=ccost; castLeft--; if (counter(cmd)){ L(t, `${cmd.name} is countered`); tax++; } else { cmdOnBoard=true; cmdPow=cmd.p; if (!cmdTurn){ cmdTurn=t; } L(t, `casts ${cmd.name}${ccost<cmd.cmc?` for ${ccost}`:''}`); } }
     const oppPow = sum(alive().map(o=>o.pow)); const myPow = boardPow();
@@ -4533,10 +4556,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
       if (counter(c)){ L(t, `${c.name} is countered`); continue; }
       enter(c, t);
       if (c.sweeper){ for (const o of opps) o.pow *= (o.T.wipeKeep ?? 0.2); gy.push(...board.splice(0).filter(x=>!x.token)); if (cmdOnBoard){ cmdOnBoard=false; tax++; } L(t, `wipes the board with ${c.name}`); }
-      if (c.removal){ const cb = comboSoon && alive().filter(o=>o.T.combo).sort((a,b)=>a.comboT-b.comboT)[0];
-        if (cb){ cb.comboT += 2; L(t, `${c.name} takes out a piece of the ${cb.T.name} player’s combo`); }   // a combo about to go off: hit its pieces
-        else if (ultSoon && c.anyPerm){ ultSoon.ultT += 3; L(t, `${c.name} removes a planeswalker before ${ultSoon.T.name} can ultimate`); }
-        else { const tg = alive().sort((a,b)=>b.pow-a.pow)[0]; if (tg){ tg.pow = Math.max(0, tg.pow - 4.5*s*(tg.T.resist ?? 1)); if (tg.T.combo) tg.comboT += 2; } } }
+      if (c.removal) hitWith(c, t, comboSoon, ultSoon);
       if (c.recursion && gy.length){ gy.sort((a,b)=>b.p-a.p); const back = gy.splice(0, 2); for (const x of back){ x.sick=true; board.push(x); } }
       if (c.pump) for (const x of board) x.p += c.pump, x.pumped = (x.pumped||0)+c.pump;
     }
