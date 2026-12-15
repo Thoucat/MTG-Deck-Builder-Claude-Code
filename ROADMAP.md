@@ -13,6 +13,7 @@ The weekly update takes the first item under **Next** (see `MAINTENANCE.md`). Re
 - Guide: short animated tour for first-time users.
 
 ## Done
+- 2026-12-14: Commander update of Dec 14: Griselbrand and Sylvan Primordial unbanned, Game Changers +10/-4, new Permanent Fast Mana group (flag F, hand list in tools/build_db.py), brackets renamed (Battlecruiser, Clash, High-Power, Unlimited) with the new limits (B3 no fast mana, no combos; B4 6 GCs, 3 fast mana, no MLD). Old goalBr 4 migrates to 5 (d.brV).
 - 2026-12-09: Target bracket per deck (Settings, default No limit): plan blocks adds that break it and swaps out cards over it (Game Changers, mass land denial, extra turns, two-card combos), Claude prompts carry the rules, playtest table follows the bracket. tests/bracket1.js.
 - 2026-12-09: Skips survive Re-analyze (they were wiped before), recent lost skips recovered from undo history, Declined button always shown.
 - 2026-12-09: Playstyle picker shows each option's playtested win rates and power (same shuffles as the list now); the strongest is Recommended and becomes the default plan. tests/paths1.js.

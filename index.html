@@ -665,16 +665,20 @@ const TARGETS = {land:[35,38],ramp:[10,12],draw:[10,12],removal:[8,10],sweeper:[
 const TYPES = ['creature','planeswalker','instant','sorcery','artifact','enchantment','battle','land'];
 const PRICE_TXT = {0:'price unknown',1:'under $1',2:'$1–5',3:'$5–20',4:'over $20'};
 const QUIPS = ['Shuffling up…','Cutting the deck…','Counting lands, then counting them again…','Reading the Oracle text, not the printed text…','Checking what’s on the stack…','Holding priority…','Consulting the Ghost Council…','Asking a judge…','Tapping for mana…','Looking for the missing 100th card…','Sleeving the new cards…','Respecting the Wrath…'];
-const BRACKETS = {1:'Exhibition',2:'Core',3:'Upgraded',4:'Optimized',5:'cEDH'};
+const BRACKETS = {1:'Exhibition',2:'Battlecruiser',3:'Clash',4:'High-Power',5:'Unlimited'};
 // The desired bracket a deck is built for (Settings). 0 = no limit: built to win. Rules per the official Commander Brackets
-// (beta, as updated 9 Feb 2026; Game Changers = the 'G' flag in cards.json, 53 cards). gc: Game Changers allowed, xt: extra-turn cards,
-// mld: mass land denial allowed, combo: two-card infinite combos ('none', 'late' = not ones that can come together early, 'any').
-const BR_RULES = {1:{gc:0, xt:0, mld:false, combo:'none'}, 2:{gc:0, xt:1, mld:false, combo:'none'}, 3:{gc:3, xt:1, mld:false, combo:'late'}, 4:{gc:99, xt:99, mld:true, combo:'any'}, 5:{gc:99, xt:99, mld:true, combo:'any'}};
+// (as updated 14 Dec 2026; Game Changers = the 'G' flag in cards.json, 59 cards; 'F' marks the 12 in the Permanent Fast Mana group).
+// gc: Game Changers allowed, fm: of those, Permanent Fast Mana ones allowed, xt: extra-turn cards (the rule is "no plan to take more
+// than one extra turn"; the panel's rule of thumb is one card), mld: mass land denial allowed,
+// combo: two-card infinite combos ('none', 'late' = not ones that can come together early (unused since Dec 2026), 'any').
+const BR_RULES = {1:{gc:0, fm:0, xt:1, mld:false, combo:'none'}, 2:{gc:0, fm:0, xt:1, mld:false, combo:'none'}, 3:{gc:3, fm:0, xt:1, mld:false, combo:'none'}, 4:{gc:6, fm:3, xt:99, mld:false, combo:'any'}, 5:{gc:99, fm:99, xt:99, mld:true, combo:'any'}};
+const nth = n => n + (n%10===1&&n%100!==11?'st':n%10===2&&n%100!==12?'nd':n%10===3&&n%100!==13?'rd':'th');
 // how strong a deck in each bracket usually plays (the app's power scale), and the table the playtest seats it at
-const BR_POWER = {1:[2,4], 2:[4,6], 3:[6,7.5], 4:[7.5,9], 5:[9,10]};
-const BR_TABLE = {1:4, 2:5.5, 3:6.5, 4:7.5, 5:9};
-const BR_SAY = {1:'no Game Changers, mass land denial, extra turns or two-card combos; theme over power', 2:'no Game Changers, mass land denial or two-card combos; at most one extra-turn card', 3:'up to 3 Game Changers; no mass land denial; at most one extra-turn card; no two-card combos that can come together early', 4:'anything legal: optimized for power', 5:'anything legal: competitive (cEDH)'};
+const BR_POWER = {1:[2,4], 2:[4,6], 3:[6,7.5], 4:[7.5,9], 5:[8.5,10]};
+const BR_TABLE = {1:4, 2:5.5, 3:6.5, 4:7.5, 5:8.5};
+const BR_SAY = {1:'no Game Changers, mass land denial or two-card combos; no chaining extra turns (one extra-turn card at most); theme over power, games last about nine turns', 2:'no Game Changers, mass land denial or two-card combos; one extra-turn card at most; games last about eight turns', 3:'up to 3 Game Changers, none of them fast mana; no two-card combos at all; no mass land denial; one extra-turn card at most; games last about seven turns', 4:'up to 6 Game Changers, at most 3 of them fast mana; two-card combos and extra turns are fine; no mass land denial; games can end around turn five', 5:'anything legal, no restrictions (includes cEDH)'};
 const goalBr = d => d && [1,2,3,4,5].includes(d.goalBr) ? d.goalBr : 0;
+const isFM = i => !!i && i.flags.includes('G') && i.flags.includes('F');   // a Game Changer in the Permanent Fast Mana group
 const EARLY_COMBO_MV = 5;   // a two-card combo whose pieces cost this much or less in total can come together early
 
 /* ---------- utils ---------- */
@@ -810,7 +814,7 @@ function openCard(name){
   const inDeck = d && [...d.cards.cmd,...d.cards.main].some(x=>norm(x.name)===norm(nm));
   const inMaybe = d && d.cards.maybe.some(x=>norm(x.name)===norm(nm));
   const fits = d && c && ![...c.ci].some(ch=>!ciOf(d).has(ch)) && !c.flags.includes('B');
-  const flags = c ? [c.flags.includes('G')?'<span class="pill warn">Game Changer</span>':'', c.flags.includes('B')?'<span class="pill bad">Banned in Commander</span>':'', c.flags.includes('C')?'<span class="pill acc">Can be your commander</span>':'', c.flags.includes('R')?'<span class="pill">Reserved List</span>':''].join('') : '';
+  const flags = c ? [c.flags.includes('G')?`<span class="pill warn">Game Changer${c.flags.includes('F')?' · fast mana':''}</span>`:'', c.flags.includes('B')?'<span class="pill bad">Banned in Commander</span>':'', c.flags.includes('C')?'<span class="pill acc">Can be your commander</span>':'', c.flags.includes('R')?'<span class="pill">Reserved List</span>':''].join('') : '';
   const where = o ? [o.binder?`${o.binder} in your collection`:'', ...S.decks.filter(x=>[...x.cards.cmd,...x.cards.main].some(y=>norm(y.name)===norm(nm))).map(x=>x.name)].filter(Boolean) : [];
   modalEl.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(nm)}">
     <button class="btn sm ghost x" data-close aria-label="Close">✕</button>
@@ -939,6 +943,8 @@ function fixDeck(d){
   d.suggestions=d.suggestions||[];
   for (const x of d.suggestions){ if (x.status==='dismissed' && /^Doesn’t fit your target/.test(x.dropNote||'')){ x.status='open'; delete x.dropNote; } if (x.status==='open' && x.source==='target') x.status='dismissed'; }   // old saved target cuts: the plan now works out what breaks the desired bracket live
   if (d.history) d.history = d.history.filter(e=>!((e.hasRec||e.hasTarget) && !e.cards && !e.sugg && !('likes' in e) && !('maybeRep' in e) && !('review' in e) && !e.hasPath && !e.hasProf && !e.games));   // undo steps for settings that no longer exist
+  // Dec 2026 bracket update: the old bracket 4 (Optimized: anything legal) is now part of bracket 5 (Unlimited); 4 is the new High-Power
+  if (!d.brV){ if (d.goalBr===4) d.goalBr = 5; for (const e of d.history||[]) if (e && e.goalBr===4) e.goalBr = 5; d.brV = 2; }
   d.chat=d.chat||[]; if(d.bracket==null) d.bracket=3; if(d.budget==null) d.budget=2; if(d.strategy==null) d.strategy='';
   if (d.simReport && !simReportOk(d.simReport)) d.simReport = null;
   if (d.review){ for (const x of d.suggestions) if (x.source==='review'){ x.source='analysis'; delete x.pickOf; }
@@ -954,7 +960,7 @@ function fixDeck(d){
 /* ---------- storage ---------- */
 const LS_KEY = 'spellbook-deck-lab:v2';
 const writeQ = {};
-function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,declRec:d.declRec||null,pathProj:d.pathProj||null,pathBest:d.pathBest||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,goalBr:goalBr(d),budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).filter((x,i,a)=>i>=a.length-120 || isUserDecline(x)),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
+function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,brV:d.brV||2,declRec:d.declRec||null,pathProj:d.pathProj||null,pathBest:d.pathBest||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,goalBr:goalBr(d),budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).filter((x,i,a)=>i>=a.length-120 || isUserDecline(x)),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
 function serialColl(){ return {undo:S.collUndo||null, diff:S.collDiff||null, items:[...S.collection.values()].map(c=>[c.name,c.q]), at:S.collectionAt, baseline: S.baseline ? [...S.baseline].filter(([,q])=>q>0) : null}; }
 let lsTimer=null;
 function saveLocal(){ clearTimeout(lsTimer); lsTimer=setTimeout(()=>{ try{ localStorage.setItem(LS_KEY, JSON.stringify({coll:serialColl(), prefs:S.prefs, decks:S.decks.map(d=>({id:d.id,...serialDeck(d)}))})); }catch(e){ toast('Could not save in this browser'); } },400); }
@@ -1111,7 +1117,7 @@ function deckStatus(d){
   const all = [...d.cards.cmd, ...d.cards.main];
   const ci = ciOf(d); const total = sum(all.map(c=>c.q));
   const curve = Array.from({length:8},()=>({cr:0,ot:0})); const types={}; const roles={}; const themes={}; const pips={W:0,U:0,B:0,R:0,G:0}; const sources={W:0,U:0,B:0,R:0,G:0};
-  const prices={0:0,1:0,2:0,3:0,4:0}; const unknown=[], outCI=[], banned=[], gc=[], extraTurns=[], mld=[], tutors=[], dupes=[], missing=[];
+  const prices={0:0,1:0,2:0,3:0,4:0}; const unknown=[], outCI=[], banned=[], gc=[], fm=[], extraTurns=[], mld=[], tutors=[], dupes=[], missing=[];
   let mvSum=0, mvN=0, lands=0;
   for (const c of all){
     const i = card(c.name);
@@ -1123,6 +1129,7 @@ function deckStatus(d){
     if (ci.size && [...i.ci].some(ch=>!ci.has(ch))) outCI.push(i.name);
     if (i.flags.includes('B')) banned.push(i.name);
     if (i.flags.includes('G')) gc.push(i.name);
+    if (i.flags.includes('G') && i.flags.includes('F')) fm.push(i.name);
     if (i.flags.includes('T')) extraTurns.push(i.name);
     if (i.flags.includes('M')) mld.push(i.name);
     if (i.tags.includes('tutor')) tutors.push(i.name);
@@ -1146,14 +1153,14 @@ function deckStatus(d){
   if (missing.length) checks.push({s:'warn',t:`${missing.length} card${missing.length===1?'':'s'} not in your collection`});
   // Bracket estimate from what can be checked locally. Two-card combos need the Claude analysis.
   let br = 2; const why=[];
-  if (gc.length){ br = gc.length<=3 ? 3 : 4; why.push(`${gc.length} Game Changer${gc.length===1?'':'s'}`); }
-  if (mld.length){ br = 4; why.push('mass land destruction'); }
+  if (gc.length){ br = gc.length<=3 && !fm.length ? 3 : gc.length<=6 && fm.length<=3 ? 4 : 5; why.push(`${gc.length} Game Changer${gc.length===1?'':'s'}${fm.length?` (${fm.length} fast mana)`:''}`); }
+  if (mld.length){ br = 5; why.push('mass land destruction'); }
   if (extraTurns.length>=2){ br = Math.max(br,4); why.push(`${extraTurns.length} extra-turn cards`); } else if (extraTurns.length) why.push('1 extra-turn card');
   if (tutors.length>=4) why.push(`${tutors.length} tutors`);
-  if (typeof comboStatus==='function' && EDH){ const inf = comboStatus(d).have.filter(c=>c.infinite); if (inf.length){ br = Math.max(br, 3); why.push(`two-card combo${inf.length>1?'s':''}: ${inf.slice(0,2).map(c=>c.cards.join(' + ')).join('; ')}`); } }
+  if (typeof comboStatus==='function' && EDH){ const inf = comboStatus(d).have.filter(c=>c.infinite); if (inf.length){ br = Math.max(br, 4); why.push(`two-card combo${inf.length>1?'s':''}: ${inf.slice(0,2).map(c=>c.cards.join(' + ')).join('; ')}`); } }
   if (!why.length) why.push('no Game Changers, mass land destruction or chained extra turns');
   const stale = d.analysis && d.analysis.sig !== deckSig(d);
-  return {all, ci, total, curve, types, roles, themes, pips, sources, prices, unknown, outCI, banned, dupes, gc, extraTurns, mld, tutors, missing, avgMv: mvN? mvSum/mvN : 0, lands, checks, stale, bracket:{est:br, why}};
+  return {all, ci, total, curve, types, roles, themes, pips, sources, prices, unknown, outCI, banned, dupes, gc, fm, extraTurns, mld, tutors, missing, avgMv: mvN? mvSum/mvN : 0, lands, checks, stale, bracket:{est:br, why}};
 }
 // counterspells and discard: a real job in blue decks (and a small one in black), so they aren't cut as filler
 const interactionTarget = d => { const ci = ciOf(d); return ci.has('U') ? [3,6] : ci.has('B') ? [1,3] : null; };
@@ -1178,7 +1185,7 @@ function sampleErr(e){
 const maxBytes = () => Math.min(180000, ((S.limits&&S.limits.maxPromptBytes)||150000) - 8000);
 function cardLine(name, q, withText, textMax){
   const i = card(name); let s = `${q>1?q+' ':''}${name}`;
-  if (i) s += ` | ${i.cost||'—'} | ${i.main}${i.tags.length?` | ${i.tags.join(',')}`:''}${i.flags.includes('G')?' | GAME CHANGER':''}`;
+  if (i) s += ` | ${i.cost||'—'} | ${i.main}${i.tags.length?` | ${i.tags.join(',')}`:''}${i.flags.includes('G')?(i.flags.includes('F')?' | GAME CHANGER (fast mana)':' | GAME CHANGER'):''}`;
   if (withText && TEXTS){ const t=TEXTS.get(norm(i ? i.name : name)); if (t) s += `\n    ${t.replace(/\n+/g,' ').slice(0,textMax||420)}`; }
   return s;
 }
@@ -1385,7 +1392,7 @@ function deckContext(d, withText){
     const odd = d.cards.main.filter(c=>!isBasic(c.name) && !edh.map.has(norm(c.name))).map(c=>c.name).slice(0,25);
     t += `${edh.claude?`POPULAR WITH THIS COMMANDER (Claude's estimate, no EDHREC data bundled)`:`EDHREC (${edh.decks.toLocaleString()} ${edh.name} decks; ${EDH.at})`}: themes ${edh.themes.slice(0,5).map(x=>x[0]).join(', ')}. Most-played cards with this commander that this deck lacks (inclusion %, synergy): ${miss.map(([n,inc,syn])=>`${n} ${inc}%${syn>=0.2?` +${syn}`:''}`).join('; ')||'none'}. Deck cards EDHREC rarely sees with this commander (fine if intentional): ${odd.join(', ')||'none'}.\n`; }
   const cs = comboStatus(d);
-  if (cs.have.length || cs.near.length) t += `COMBOS (Commander Spellbook): in the deck: ${cs.have.slice(0,6).map(c=>`${c.cards.join(' + ')} (${c.makes[0]||'combo'})`).join('; ')||'none'}. One card away: ${cs.near.slice(0,6).map(c=>`${c.add.name} completes ${c.cards.join(' + ')}${c.spare?' (player owns a spare)':''}`).join('; ')||'none'}. ${goalBr(d)&&goalBr(d)<=3?(goalBr(d)<=2?` The player's bracket ${goalBr(d)} target allows no two-card infinite combos: don't complete one, and treat any in the deck as cuts.`:' The bracket 3 target allows two-card combos only if they can\'t come together early.'):''}\n`;
+  if (cs.have.length || cs.near.length) t += `COMBOS (Commander Spellbook): in the deck: ${cs.have.slice(0,6).map(c=>`${c.cards.join(' + ')} (${c.makes[0]||'combo'})`).join('; ')||'none'}. One card away: ${cs.near.slice(0,6).map(c=>`${c.add.name} completes ${c.cards.join(' + ')}${c.spare?' (player owns a spare)':''}`).join('; ')||'none'}. ${goalBr(d)&&goalBr(d)<=3?` The player's bracket ${goalBr(d)} target allows no two-card infinite combos: don't complete one, and treat any in the deck as cuts.`:''}\n`;
   if (dbStatus==='ok' && d.cards.cmd.length){ const ctx = planCtx(d); const vals = d.cards.main.map(c=>card(c.name)).filter(i=>i && !ctx.cmd.has(norm(i.name)) && !/Basic/.test(i.type)).map(i=>({i, w:cardWorth(ctx, i, 'cut')})).sort((a,b)=>a.w.v-b.w.v);
     const jobs = Object.entries(ctx.tg).filter(([r])=>r!=='land').map(([r,[lo,hi]])=>{ const n = ctx.st.roles[r]||0; return `${LABEL[r]} ${n} (target ${lo}-${hi}${n<lo?', SHORT':n>hi?', surplus':''})`; });
     t += `PLANNER (the app checks every swap against this; suggestions that break it are overruled): jobs ${jobs.join('; ')}. Lands ${ctx.ms.lands} (about ${ctx.ms.rec} recommended).\n`;
@@ -1488,7 +1495,7 @@ async function analyze(d, inPipe){ await edhReady(d);
   let budget = maxBytes() - bytes(base) - 9000; const candLines=[]; let skipped=0;
   const claims = otherClaims(d);
   for (const e of cands){ const cl2 = claims.get(norm(e.c.name)); const where = e.binder ? `collection${cl2 && cl2.length>=e.binder ? ` (but already planned for ${cl2.join('/')})` : ''}` : `IN ANOTHER DECK (${e.decks.join('/')})${e.move&&e.move.level==='free'?', which already plans to cut it':''}${e.c.price&&e.c.price<=2?`; a second copy costs ${PRICE_TXT[e.c.price]}`:''}`; const line = cardLine(e.c.name,1,true,220) + ` | ${where}`; const b=bytes(line)+1; if (b>budget){ skipped++; continue; } budget-=b; candLines.push(line); }
-  const prompt = `You are an expert Commander (EDH) deck builder helping a player improve one of their decks. Make it a better all-around deck; do not tailor it to beat specific opponents. Use your knowledge of Commander, the current banned list, the Game Changers list and the official bracket system (1 Exhibition, 2 Core, 3 Upgraded, 4 Optimized, 5 cEDH).
+  const prompt = `You are an expert Commander (EDH) deck builder helping a player improve one of their decks. Make it a better all-around deck; do not tailor it to beat specific opponents. Use your knowledge of Commander, the current banned list, the Game Changers list and the official bracket system as updated on 14 December 2026 (1 Exhibition, 2 Battlecruiser, 3 Clash, 4 High-Power, 5 Unlimited). That update unbanned Griselbrand and Sylvan Primordial (both now Game Changers), added Entomb, Demonic Consultation, Tainted Pact, Displacer Kitten, Mana Drain, Mox Opal, Mox Amber and Gemstone Caverns to the Game Changers, and removed Biorhythm, Coalition Victory, Consecrated Sphinx and Panoptic Mirror; the GAME CHANGER marks in the decklist are current. Brackets 1-3 allow no two-card combos; bracket 3 allows up to 3 Game Changers but none of the fast-mana ones; bracket 4 allows up to 6, at most 3 fast mana, and no mass land denial.
 
 ${base}
 CARDS THE PLAYER OWNS THAT FIT THIS COMMANDER'S COLORS (spare copies in their collection, or cards in use in another of their decks; cards central to another deck are left out)${skipped?` — ${skipped} more not shown`:''}:
@@ -2260,9 +2267,11 @@ function comboBreaks(d, c){
   return mv <= EARLY_COMBO_MV ? `early two-card combo (${c.cards.join(' + ')}, ${mv} mana in all): bracket 3 allows only late-game combos` : '';
 }
 // why adding this card would take the deck past its desired bracket ('' when it's fine). gcInDeck: Game Changers it will already hold
-function bracketBreaks(d, i, gcInDeck, xtInDeck){
+function bracketBreaks(d, i, gcInDeck, xtInDeck, fmInDeck){
   const b = goalBr(d); if (!b || !i) return ''; const r = BR_RULES[b];
-  if (i.flags.includes('G') && (gcInDeck||0) >= r.gc) return r.gc ? `a 4th Game Changer: bracket ${b} allows ${r.gc}` : `Game Changer: bracket ${b} allows none`;
+  if (i.flags.includes('G') && (gcInDeck||0) >= r.gc) return r.gc ? `a ${nth(r.gc+1)} Game Changer: bracket ${b} allows ${r.gc}` : `Game Changer: bracket ${b} allows none`;
+  if (i.flags.includes('G') && i.flags.includes('F')){ const fm = fmInDeck ?? d.cards.main.filter(c=>{ const x = card(c.name); return x && x.flags.includes('G') && x.flags.includes('F'); }).length;
+    if (fm >= r.fm) return r.fm ? `a ${nth(r.fm+1)} fast-mana Game Changer: bracket ${b} allows ${r.fm}` : `fast-mana Game Changer: bracket ${b} allows none`; }
   if (!r.mld && i.flags.includes('M')) return `mass land denial: not allowed at bracket ${b}`;
   if (i.flags.includes('T') && (xtInDeck||0) >= r.xt) return r.xt ? `a second extra-turn card: bracket ${b} keeps extra turns to one` : `extra turns: not for bracket ${b}`;
   if (r.combo!=='any' && EDH && d.cards.cmd.length){ for (const c of comboStatus(d).near){ if (norm(c.add.name)!==norm(i.name)) continue; const w = comboBreaks(d, c); if (w) return w; } }
@@ -2275,7 +2284,8 @@ function overTarget(d){
   const worth = i => ctx ? cardWorth(ctx, i, 'cut').v : 0; const out = new Map();
   const put = (i, why) => { const k = norm(i.name); if (!cmd.has(k) && !out.has(k)) out.set(k, {name:i.name, why, i}); };
   const pick = (names, keep, why) => { const list = names.map(n=>card(n)).filter(i=>i && !cmd.has(norm(i.name))).sort((x,y)=>worth(y)-worth(x)); list.slice(keep).forEach((i, n)=>put(i, why(i, n))); };
-  pick(st.gc, r.gc, () => r.gc ? `more than ${r.gc} Game Changers for bracket ${b}` : `Game Changer: bracket ${b} allows none`);
+  if (r.gc) pick(st.fm, r.fm, () => r.fm ? `more than ${r.fm} fast-mana Game Changers for bracket ${b}` : `fast-mana Game Changer: bracket ${b} allows none`);
+  pick(st.gc.filter(n=>!out.has(norm(n))), r.gc, () => r.gc ? `more than ${r.gc} Game Changers for bracket ${b}` : `Game Changer: bracket ${b} allows none`);
   if (!r.mld) for (const n of st.mld){ const i = card(n); if (i) put(i, `mass land denial: not allowed at bracket ${b}`); }
   pick(st.extraTurns, r.xt, () => r.xt ? `more than one extra-turn card for bracket ${b}` : `extra turns: not for bracket ${b}`);
   if (r.combo!=='any' && EDH && d.cards.cmd.length) for (const c of comboStatus(d).have){ const w = comboBreaks(d, c); if (!w) continue;
@@ -2295,13 +2305,13 @@ function goalText(d, st){
   st = st || deckStatus(d); const b = goalBr(d); const est = `Locally estimated bracket ${st.bracket.est}: ${st.bracket.why.join(', ')}.`;
   if (!b) return `GOAL: no power limit and no bracket limit. Make this deck win as many games as possible at a strong table (Game Changers, combos and fast mana are all fine). ${est}`;
   const [lo, hi] = BR_POWER[b]; const r = BR_RULES[b]; const lp = r1(liveRatings(d).power);
-  return `GOAL: the player wants this deck at BRACKET ${b} (${BRACKETS[b]}) of the official Commander Brackets. Rules for it: ${BR_SAY[b]}${r.gc && r.gc<99?` (the deck has ${st.gc.length} Game Changer${st.gc.length===1?'':'s'} now${st.gc.length?`: ${st.gc.join(', ')}`:''})`:''}. Within those rules, make it as strong as a bracket ${b} deck should be: power about ${lo}-${hi} of 10 (live estimate now ${lp}). ${lp > hi+0.5 ? 'It plays above that: prefer swaps that keep it fair and consistent, and point out cards that push it past the bracket.' : lp < lo ? 'It is below that: favor the strongest upgrades the rules allow.' : 'It is in that range: push toward the top of it with upgrades the rules allow.'} Never suggest an add that breaks these rules; suggest cutting cards that do. ${est}`;
+  return `GOAL: the player wants this deck at BRACKET ${b} (${BRACKETS[b]}) of the official Commander Brackets. Rules for it: ${BR_SAY[b]}${r.gc && r.gc<99?` (the deck has ${st.gc.length} Game Changer${st.gc.length===1?'':'s'} now${st.gc.length?`: ${st.gc.join(', ')}`:''}${st.fm.length?`; fast mana among them: ${st.fm.join(', ')}`:''})`:''}. Within those rules, make it as strong as a bracket ${b} deck should be: power about ${lo}-${hi} of 10 (live estimate now ${lp}). ${lp > hi+0.5 ? 'It plays above that: prefer swaps that keep it fair and consistent, and point out cards that push it past the bracket.' : lp < lo ? 'It is below that: favor the strongest upgrades the rules allow.' : 'It is in that range: push toward the top of it with upgrades the rules allow.'} Never suggest an add that breaks these rules; suggest cutting cards that do. ${est}`;
 }
 function goalRule(d){
   const b = goalBr(d);
   if (!b) return 'There is no bracket or power limit: Game Changers, fast mana, tutors and two-card combos are all welcome when they make the deck win more.';
   const r = BR_RULES[b];
-  return `The player's target is bracket ${b} (${BRACKETS[b]}): ${BR_SAY[b]}.${r.gc<99?` Never add a Game Changer that takes the deck past ${r.gc} in total${r.gc?'':' (so none at all)'}.`:''} Inside those rules, suggest whatever raises the win rate most, up to the power a bracket ${b} deck plays at (about ${BR_POWER[b][0]}-${BR_POWER[b][1]} of 10). If the deck breaks a rule now, list the card that breaks it as a core cut.`;
+  return `The player's target is bracket ${b} (${BRACKETS[b]}): ${BR_SAY[b]}.${r.gc<99?` Never add a Game Changer that takes the deck past ${r.gc} in total${r.gc?'':' (so none at all)'}${r.gc && r.fm<99?`, or past ${r.fm} fast-mana Game Changers`:''}.`:''} Inside those rules, suggest whatever raises the win rate most, up to the power a bracket ${b} deck plays at (about ${BR_POWER[b][0]}-${BR_POWER[b][1]} of 10). If the deck breaks a rule now, list the card that breaks it as a core cut.`;
 }
 // re-analysis waits a few seconds so you can adjust both controls first
 function queueRetarget(d){
@@ -2508,7 +2518,7 @@ function deckHealthRaw(d){
     if (noRep.length) out.push({s:'warn', t:`${noRep.length} planned add${noRep.length===1?' has':'s have'} no card to replace`, ...go('sugg','Pick cuts')});
   }
   { const cs = comboStatus(d);
-    if (goalBr(d) && goalBr(d)<=2 && cs.have.some(c=>c.infinite)) out.push({s:'warn', t:`Two-card combo in a bracket ${goalBr(d)} deck: ${cs.have.filter(c=>c.infinite).map(c=>c.cards.join(' + ')).join('; ')}`, ...go('status','See combos')});
+    if (goalBr(d) && goalBr(d)<=3 && cs.have.some(c=>c.infinite)) out.push({s:'warn', t:`Two-card combo in a bracket ${goalBr(d)} deck: ${cs.have.filter(c=>c.infinite).map(c=>c.cards.join(' + ')).join('; ')}`, ...go('status','See combos')});
     else if (cs.near.some(c=>c.spare && !comboBreaks(d, c))) out.push({s:'info', t:`One card from a combo, and you own the card: ${cs.near.filter(c=>c.spare && !comboBreaks(d, c)).slice(0,2).map(c=>`${c.add.name} (with ${c.cards.filter(n=>n!==c.add.name).join(' + ')})`).join('; ')}`, ...go('status','See combos')}); }
   if (d.simReport && simReportOk(d.simReport)){ const r=d.simReport; const worst = OPP_KEYS.map(k=>[k, r.types[k][4]]).sort((a,b)=>a[1]-b[1])[0];
     if (r.win[4] < FAIR[4]*0.85) out.push({s:'info', t:`Playtest: wins ${r.win[4]}% of 4-player games (fair share 25%), weakest against ${OPP_TYPES[worst[0]].name} (${worst[1]}%)${r.after?`; the plan brings it to ${r.after.win[4]}%`:''}`, ...go('play','See playtest')}); }
@@ -2772,7 +2782,7 @@ function assemble(d, mode){
   const SLOTS = 100 - d.cards.cmd.length;   // 99 cards, or 98 with a partner
   for (let n = 0; n < SLOTS-37; n++){
     let best = null, bv = -1e9;
-    for (const c of spells){ if (chosen.has(c.name)) continue; const b = Math.min(7, Math.round(c.cmc)); if (curve[b] >= CAP[b]) continue; if (c.flags.includes('G') && gc >= 3) continue;
+    for (const c of spells){ if (chosen.has(c.name)) continue; const b = Math.min(7, Math.round(c.cmc)); if (curve[b] >= CAP[b]) continue; if (c.flags.includes('G') && (gc >= 3 || c.flags.includes('F'))) continue;
       const v = score(c, false); if (v > bv){ bv = v; best = c; } }
     if (!best) break; chosen.add(best.name); take(best);
   }
@@ -2787,7 +2797,7 @@ function assemble(d, mode){
     const hist = [power()];
     for (let it = 0; it < 45 && cands.length && power() < TARGET; it++){
       if (hist.length > 8 && power() - hist[hist.length-8] < 0.12) break;   // more cards barely move it: stop spending
-      const x = cands.shift(); if (x.c.flags.includes('G') && gc >= 3) continue;
+      const x = cands.shift(); if (x.c.flags.includes('G') && (gc >= 3 || x.c.flags.includes('F'))) continue;
       let worst = null, wv = 1e9; for (const c of pick){ const v = keepVal(c); if (v < wv){ wv = v; worst = c; } }
       const xv = x.v + roleBonus(x.c); if (!worst || xv <= wv + 0.5) continue;
       const p0 = power(); drop(worst); take(x.c);
@@ -2862,11 +2872,11 @@ function buildPanel(){
   setTimeout(()=>fillTileImages(), 0);
   return `<div class="panel build" id="build-result">
     <div class="row" style="align-items:center;gap:14px">${IMG_INDEX&&IMG_INDEX.has(norm(B.cmd))?`<button type="button" class="cardlink sthumb big" data-card="${esc(B.cmd)}" data-img="${esc(norm(B.cmd))}" aria-label="${esc(B.cmd)} details"></button>`:''}
-      <div style="flex:1;min-width:220px"><div class="eyebrow">New deck · built for bracket 3 (Upgraded)</div><h2 style="margin:0">${cl(B.cmd)} ${pips(ciOf(d))}</h2>
+      <div style="flex:1;min-width:220px"><div class="eyebrow">New deck · built for bracket 3 (Clash)</div><h2 style="margin:0">${cl(B.cmd)} ${pips(ciOf(d))}</h2>
       <p class="muted small" style="margin:2px 0 0">${edh&&!edh.claude?`From ${edh.decks.toLocaleString()} ${esc(edh.name)} decks on EDHREC, your collection and the same planner that checks your plans.`:'No EDHREC snapshot for this commander: built from the best cards in its colors and the planner.'} Power is the app’s estimate out of 10; prices are rough ranges from Scryfall’s price tiers.</p></div></div>
     ${(()=>{ const opts = partnerOptions(B.cmd); if (!opts.length) return ''; const pk = partnerKind(B.cmd); const lbl = {partner:'Partner', with:'Partner with', background:'Background', friends:'Friends forever partner', companion:'Doctor'}[pk.k];
       return `<label class="small row" style="gap:8px">${esc(lbl)}: <select id="build-partner" aria-label="${esc(lbl)}"><option value="">None</option>${opts.map(c=>`<option ${B.partner===c.name?'selected':''}>${esc(c.name)}</option>`).join('')}</select><span class="muted">best fits for your collection first</span></label>`; })()}
-    <div class="bgrid three">${buildSummary(d, o, 'From your collection', o.buy.length ? `Your cards first; ${o.buy.length} cheap card${o.buy.length===1?'':'s'} fill the gaps your collection can’t.` : 'Built entirely from cards you own.')}${buildSummary(d, b3, 'Bracket 3 build', b3.upgrades ? `Your collection build plus the ${b3.upgrades} best-value upgrades it takes to get to bracket 3 strength (power about ${B3_POWER}). Nothing over $20 a card, at most 3 Game Changers.` : o.power >= B3_POWER-0.2 ? `Your collection build already plays at bracket 3 strength.` : `No upgrade under $20 a card makes this list clearly stronger, so it’s the same as your collection build.`)}${buildSummary(d, B.res.max, 'No budget', `The strongest list within bracket 3 rules at any price: ${B.res.max.upgrades} upgrade${B.res.max.upgrades===1?'':'s'} past your collection build. Here to show what the best cards would do.`)}</div>
+    <div class="bgrid three">${buildSummary(d, o, 'From your collection', o.buy.length ? `Your cards first; ${o.buy.length} cheap card${o.buy.length===1?'':'s'} fill the gaps your collection can’t.` : 'Built entirely from cards you own.')}${buildSummary(d, b3, 'Bracket 3 build', b3.upgrades ? `Your collection build plus the ${b3.upgrades} best-value upgrades it takes to get to bracket 3 strength (power about ${B3_POWER}). Nothing over $20 a card, at most 3 Game Changers and none of the fast-mana ones.` : o.power >= B3_POWER-0.2 ? `Your collection build already plays at bracket 3 strength.` : `No upgrade under $20 a card makes this list clearly stronger, so it’s the same as your collection build.`)}${buildSummary(d, B.res.max, 'No budget', `The strongest list within bracket 3 rules at any price: ${B.res.max.upgrades} upgrade${B.res.max.upgrades===1?'':'s'} past your collection build. Here to show what the best cards would do.`)}</div>
     <p class="small" style="margin:0">${b3.upgrades && b3.power >= B3_POWER-0.2 ? `<b>Cost to reach bracket 3:</b> ${usd(b3.cost)} for ${b3.buy.length} card${b3.buy.length===1?'':'s'} (${usdRange(b3.cost)}), taking power from ${o.power.toFixed(1)} to ${b3.power.toFixed(1)}.`
       : o.power >= B3_POWER-0.2 ? `<b>Already at bracket 3 strength</b> (power ${o.power.toFixed(1)}).${o.buy.length?` Cost to finish: ${usd(o.cost)} for the ${o.buy.length} card${o.buy.length===1?'':'s'} your collection is missing.`:' Nothing to buy.'}`
       : `<b>Doesn’t reach bracket 3 with cards under $20.</b> ${b3.upgrades?`${b3.buy.length} card${b3.buy.length===1?'':'s'} (${usd(b3.cost)}) take it from ${o.power.toFixed(1)} to ${b3.power.toFixed(1)}, `:`Your collection build is at ${o.power.toFixed(1)}, `}short of the ${B3_POWER} that bracket 3 decks usually play at. Pricier staples or a different commander would get there.`}</p>
@@ -3131,7 +3141,7 @@ const GRADES = ['S+','S','A','B','C','D','F'];
 const PGR = x => { const p = r1(x); return p>=9?'S+':p>=8?'S':p>=7?'A':p>=6?'B':p>=5?'C':p>=4?'D':'F'; };   // graded on the shown (rounded) number, so 7.0 never reads B next to a 7.0 that reads A
 const gradeCls = g => { const i = GRADES.indexOf(g); return i<0?'':i<=2?'g-good':i<=4?'g-mid':'g-bad'; };
 const pgHtml = (p, opt={}) => `<b class="pgrade ${gradeCls(PGR(p))}" title="Power ${r1(p).toFixed(1)} of 10">${PGR(p)}</b>${opt.num?` <span class="muted small num">${r1(p).toFixed(1)}</span>`:''}`;
-const BRACKET_NAME = {1:'Exhibition',2:'Core',3:'Upgraded',4:'Optimized',5:'cEDH'};
+const BRACKET_NAME = BRACKETS;
 function gradeRole(v, t){ if (!t) return null; const [lo, hi] = t; if (v>=lo) return v>=hi && v<=hi+2 ? 'S' : 'A'; const g = lo-v; return g<=1?'B':g<=2?'C':g<=4?'D':'F'; }
 function benchmarks(d){
   const st = deckStatus(d); const tg = targetsFor(d); const all = [...d.cards.cmd, ...d.cards.main]; const ms = manaStats(all); const r = simFresh(d) ? d.simReport : null;
@@ -3435,7 +3445,7 @@ function whyHtml(d, s){
     if (themes.length) parts.push(`<div><h4>Fits your themes</h4><p>${themes.map(t=>`${esc(LABEL[t])} (${st.themes[t]} cards)`).join(', ')}.</p></div>`);
     if (s.kind==='add'){
       const o = ownInfo(s.card,d);
-      parts.push(`<div><h4>Cost</h4><p>${o.owned ? esc(ownLabel(o))+', so it’s free to add.' : `Not owned. Price tier ${priceTag(i.price)} (${esc(PRICE_TXT[i.price])}).`}${i.flags.includes('G')?' <b>Game Changer:</b> counts toward the bracket 3 limit of three.':''}</p></div>`);
+      parts.push(`<div><h4>Cost</h4><p>${o.owned ? esc(ownLabel(o))+', so it’s free to add.' : `Not owned. Price tier ${priceTag(i.price)} (${esc(PRICE_TXT[i.price])}).`}${i.flags.includes('G')?(i.flags.includes('F')?' <b>Fast-mana Game Changer:</b> not allowed at bracket 3; bracket 4 allows three of these (six Game Changers in all).':' <b>Game Changer:</b> bracket 3 allows three, bracket 4 six.'):''}</p></div>`);
     }
   }
   for (const id of dirsOf(s)){ const dd = dirs.find(x=>x.id===id);
@@ -3532,7 +3542,7 @@ function buildRows(d, adds, cuts){
   PLAN_BUSY.add(d.id);
   try{
   const ctx = planCtx(d); const st = ctx.st; const rows = [];
-  const state = {used:new Set(), keep:new Set(), roles:{...st.roles, _met:{}}, lands:ctx.ms.lands, gc:st.gc.length, xt:st.extraTurns.length};
+  const state = {used:new Set(), keep:new Set(), roles:{...st.roles, _met:{}}, lands:ctx.ms.lands, gc:st.gc.length, fm:st.fm.length, xt:st.extraTurns.length};
   const GB = goalBr(d), fc = overTarget(d);   // the desired bracket, and the cards that take the deck past it
   const claudeCuts = new Map(cuts.map(x=>[norm(x.card), x]));
   const prefer = new Set(claudeCuts.keys());
@@ -3576,14 +3586,14 @@ function buildRows(d, adds, cuts){
   const place = (x, transient, forced) => {
     const pre0 = {...state.roles};
     const {s, a} = x; if (!a){ rows.push({s, rp:null, cut:null, conf:'call', gain:0, addWhy:s.reason||'', cutWhy:'', note:'This card isn’t in the card database.'}); return; }
-    { const fg = forced && forced.i.flags.includes('G') ? 1 : 0, ft = forced && forced.i.flags.includes('T') ? 1 : 0;
-      const brk = GB ? bracketBreaks(d, a, state.gc - fg, state.xt - ft) : '';
+    { const fg = forced && forced.i.flags.includes('G') ? 1 : 0, ft = forced && forced.i.flags.includes('T') ? 1 : 0, ff = forced && isFM(forced.i) ? 1 : 0;
+      const brk = GB ? bracketBreaks(d, a, state.gc - fg, state.xt - ft, state.fm - ff) : '';
       if (brk){ if (!transient) rows.push({s, rp:null, cut:null, conf:'call', gain:0, addWhy:cleanReason(s.reason), cutWhy:'', note:`Not for this deck’s bracket ${GB} target: ${brk}.`, overGoal:true}); return; } }
     { const cb = ctx.comboAdds.get(norm(a.name)); const lost = cb && cb.cards.filter(n=>norm(n)!==norm(a.name) && state.used.has(norm(n)));
       if (lost && lost.length){ rows.push({s, rp:null, cut:null, conf:'call', gain:0, addWhy:cleanReason(s.reason), cutWhy:'', note:`Its combo needs ${lost.join(' and ')}, which another swap in the plan cuts.`}); return; } }
     const addV = x.v;
     if (!forced && (s.addOnly || (slots > 0 && !transient))){ if (!s.addOnly) slots--; else slots = Math.max(0, slots-1);
-      if (a.flags.includes('G')) state.gc++; if (a.flags.includes('T')) state.xt++;
+      if (a.flags.includes('G')) state.gc++; if (isFM(a)) state.fm++; if (a.flags.includes('T')) state.xt++;
       for (const r of a.tags) if (ROLES.includes(r)) state.roles[r] = (state.roles[r]||0)+1; if (a.ptype==='land') state.lands++;
       rows.push({s:s.addOnly?s:{...s, addOnly:true, autoAdd:true}, rp:null, cut:null, conf: addV>=2.5?'strong':addV>=1.2?'good':'call', gain:addV, addWhy: cleanReason(s.reason, [s.replaces], true) || addWhyOf(ctx, a, x.w, pre0) || 'Fits what this deck is doing.', cutWhy:'', note:'', fbAdd: addWhyOf(ctx, a, x.w, pre0) || 'Fits what this deck is doing.'}); return; }
     let rp = null, note = '';
@@ -3614,7 +3624,7 @@ function buildRows(d, adds, cuts){
     const pre = {roles:{...state.roles}, lands:state.lands};   // the deck before this swap, for the wording
     if (x.w && x.w.need) state.roles._met[x.w.need.tag] = (state.roles._met[x.w.need.tag]||0)+1;
     { const cb = ctx.comboAdds.get(norm(a.name)); if (cb) for (const n of cb.cards) state.keep.add(norm(n)); }
-    if (rp.i.flags.includes('G')) state.gc--; if (rp.i.flags.includes('T')) state.xt--; if (a.flags.includes('G')) state.gc++; if (a.flags.includes('T')) state.xt++;
+    if (rp.i.flags.includes('G')) state.gc--; if (isFM(rp.i)) state.fm--; if (rp.i.flags.includes('T')) state.xt--; if (a.flags.includes('G')) state.gc++; if (isFM(a)) state.fm++; if (a.flags.includes('T')) state.xt++;
     state.used.add(norm(rp.name)); for (const r of rp.i.tags) if (ROLES.includes(r)) state.roles[r] = (state.roles[r]||0)-1; for (const r of a.tags) if (ROLES.includes(r)) state.roles[r] = (state.roles[r]||0)+1;
     if (rp.i.ptype==='land') state.lands--; if (a.ptype==='land') state.lands++;
     const claudeCut = claudeCuts.get(norm(rp.name)) || d.suggestions.find(y=>y.kind==='cut' && y.status==='open' && norm(y.card)===norm(rp.name));
@@ -3649,7 +3659,7 @@ function buildRows(d, adds, cuts){
   if (fc.cuts.length){ const taken = new Set(); const order = scored.slice().sort((x,y)=>(y.own-x.own) || (y.v-x.v));
     for (const f of fc.cuts.slice().sort((x,y)=>(x.i.ptype==='land')-(y.i.ptype==='land'))){
       const jobs = f.i.tags.filter(t=>ROLES.includes(t) && t!=='land'); const land = f.i.ptype==='land';
-      const ok = x => x.a && !taken.has(x.s.id) && !x.s.addOnly && (x.a.ptype==='land')===land && !state.used.has(norm(x.a.name)) && !bracketBreaks(d, x.a, state.gc - (f.i.flags.includes('G')?1:0), state.xt - (f.i.flags.includes('T')?1:0));
+      const ok = x => x.a && !taken.has(x.s.id) && !x.s.addOnly && (x.a.ptype==='land')===land && !state.used.has(norm(x.a.name)) && !bracketBreaks(d, x.a, state.gc - (f.i.flags.includes('G')?1:0), state.xt - (f.i.flags.includes('T')?1:0), state.fm - (isFM(f.i)?1:0));
       const best = order.find(x=>ok(x) && jobs.some(j=>x.a.tags.includes(j))) || order.find(ok);
       if (!best){ overLeft.push(f); continue; }
       taken.add(best.s.id); const n0 = rows.length; place(best, false, f); if (rows.length===n0 || !rows[n0].forced) overLeft.push(f); }
@@ -4063,6 +4073,7 @@ function goalStrip(d, rows){
   const lp = r1(liveRatings(d).power), ap = rows.length ? r1(liveRatings(d, after, planWin(d)).power) : lp; const [lo, hi] = BR_POWER[b];
   const bits = [];
   if (r.gc < 99) bits.push(`Game Changers ${st.gc.length}${gcAfter!==st.gc.length?` → ${gcAfter}`:''} of ${r.gc}`);
+  if (r.gc && r.fm < 99){ const fmAfter = after.filter(c=>isFM(card(c.name))).length; if (r.fm || st.fm.length || fmAfter) bits.push(`fast mana ${st.fm.length}${fmAfter!==st.fm.length?` → ${fmAfter}`:''} of ${r.fm}`); }
   bits.push(`power ${lp.toFixed(1)}${ap!==lp?` → ${ap.toFixed(1)}`:''} (bracket ${b} decks play about ${lo}–${hi})`);
   const warn = [];
   if (forced.length) warn.push(`${forced.length} swap${forced.length===1?'':'s'} take${forced.length===1?'s':''} out what breaks the target: ${forced.map(x=>esc(x.rp.name)).join(', ')}.`);
@@ -5107,7 +5118,7 @@ function gfReplacement(d, name){ const ex = new Set(d.suggestions.filter(x=>x.ki
 function gfRow(d, f, short, claude){
   return `<div class="gfrow">
     ${IMG_INDEX && IMG_INDEX.has(norm(f.c.name)) ? `<button type="button" class="ptcard cardlink gfimg" data-card="${esc(f.c.name)}" data-img="${esc(norm(f.c.name))}" aria-label="${esc(f.c.name)} details"></button>` : `<button type="button" class="cardlink gfimg gfnoimg" data-card="${esc(f.c.name)}" aria-label="${esc(f.c.name)} details"><span>${esc((f.c.cost||'').replace(/[{}]/g,'')||cap(f.c.ptype))}</span></button>`}
-    <div class="gfbody"><div class="row" style="gap:6px"><b>${cl(f.c.name)}</b><span class="muted small">${esc(cardMeta(f.c))}</span>${f.planned?'<span class="pill acc">In your plan</span>':''}${f.c.flags.includes('G')?'<span class="pill warn">Game Changer</span>':''}</div>
+    <div class="gfbody"><div class="row" style="gap:6px"><b>${cl(f.c.name)}</b><span class="muted small">${esc(cardMeta(f.c))}</span>${f.planned?'<span class="pill acc">In your plan</span>':''}${f.c.flags.includes('G')?`<span class="pill warn">Game Changer${f.c.flags.includes('F')?' · fast mana':''}</span>`:''}</div>
       ${trustHtml(d, f.c.name, 'fit')}${claude?`<div class="small" style="margin-top:2px">${esc(claude.why)}</div>`:''}
       <div class="small muted" style="margin-top:2px">${esc(cap(f.why.slice(0,3).join(' · ')||'one of the most-played cards in these colors'))}</div>
       <div class="small" style="margin-top:2px">${f.spare?'<span class="pill good">Spare you own</span>':`<span class="muted">${esc(f.own)}</span>`} ${f.spare?'':priceTag(f.c.price)} <span class="muted">· EDHREC #${(f.c.rank||0).toLocaleString()}</span></div></div>
@@ -5326,7 +5337,7 @@ function fitRow(d, f, short, taken, pick){
   const x = rp ? cutReason(d, f.c.name, rp, (f.why.find(w=>!/^in \d+% of/.test(w))||'').replace(/^(fills|fits|works|completes|your)/, m=>({fills:'fills',fits:'fits',works:'works',completes:'completes',your:'helps where your'})[m])) : null; const j = rp ? card(rp) : null;
   const img = IMG_INDEX && IMG_INDEX.has(k) ? `<button type="button" class="ptcard cardlink gfimg" data-card="${esc(f.c.name)}" data-img="${esc(k)}" aria-label="${esc(f.c.name)} details"></button>` : `<button type="button" class="cardlink gfimg gfnoimg" data-card="${esc(f.c.name)}" aria-label="${esc(f.c.name)} details"><span>${esc((f.c.cost||'').replace(/[{}]/g,'')||cap(f.c.ptype))}</span></button>`;
   return `<div class="fitrow">
-    <div class="fit-in">${img}<div class="gfbody"><div class="row" style="gap:6px"><b>${cl(f.c.name)}</b><span class="muted small">${esc(cardMeta(f.c))}</span>${f.planned?'<span class="pill acc">In your plan</span>':''}${f.c.flags.includes('G')?'<span class="pill warn">Game Changer</span>':''}</div>
+    <div class="fit-in">${img}<div class="gfbody"><div class="row" style="gap:6px"><b>${cl(f.c.name)}</b><span class="muted small">${esc(cardMeta(f.c))}</span>${f.planned?'<span class="pill acc">In your plan</span>':''}${f.c.flags.includes('G')?`<span class="pill warn">Game Changer${f.c.flags.includes('F')?' · fast mana':''}</span>`:''}</div>
       ${trustHtml(d, f.c.name, pick?'fitclaude':'fit')}
       ${pick?`<div class="small">${esc(pick.why)}</div>`:''}
       <div class="small muted">${esc(cap(f.why.slice(0,3).join(' · ')||'one of the most-played cards in these colors'))}</div>

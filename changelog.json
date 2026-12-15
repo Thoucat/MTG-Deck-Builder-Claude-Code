@@ -1,5 +1,15 @@
 [
  {
+  "date": "2026-12-14",
+  "title": "Commander update of December 14",
+  "items": [
+   "Griselbrand and Sylvan Primordial are legal again, as Game Changers. Entomb, Demonic Consultation, Tainted Pact, Displacer Kitten, Mana Drain, Mox Opal, Mox Amber and Gemstone Caverns are now Game Changers; Biorhythm, Coalition Victory, Consecrated Sphinx and Panoptic Mirror no longer are.",
+   "Brackets have their new names: 1 Exhibition, 2 Battlecruiser, 3 Clash, 4 High-Power, 5 Unlimited. A deck you had set to the old bracket 4 (Optimized) is now set to 5, which keeps its old meaning: anything legal.",
+   "The new rules are built in: bracket 3 takes up to three Game Changers but none of the fast-mana ones (Moxen, Mana Vault, Ancient Tomb and the like) and no two-card combos; bracket 4 takes up to six, at most three of them fast mana, with no mass land denial.",
+   "Bracket estimates follow the same rules, so a deck with a fast-mana Game Changer now reads as bracket 4."
+  ]
+ },
+ {
   "date": "2026-12-10",
   "title": "Audit fixes: clearer grades and reasons",
   "items": [
