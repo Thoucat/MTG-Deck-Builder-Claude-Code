@@ -11,6 +11,16 @@
  },
  {
   "date": "2026-12-15",
+  "title": "Ask Claude can change the plan",
+  "items": [
+   "Claude in the deck chat can now change the Plan tab for you: add a swap, cut a different card for a planned add, take a swap out, skip a card for good, and lock or unlock a card.",
+   "Changes you ask for or agree to in the chat stay in the plan as Your pick, with the cut you chose. Claude's own ideas are weighed by the planner like any other suggestion.",
+   "Each change shows under Claude's reply with where it landed and an Undo button. It also goes into the deck's Undo history.",
+   "Turn off Claude edits the plan at the top of the chat to approve each change yourself: they then wait for your Apply."
+  ]
+ },
+ {
+  "date": "2026-12-15",
   "title": "Build a deck: how it plays, fun and complexity, filters",
   "items": [
    "Power, estimated bracket, a quick playtest win rate and the cost to finish now appear on their own for every commander on the page. No more Estimate power button.",
