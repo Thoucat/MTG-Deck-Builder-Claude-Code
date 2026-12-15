@@ -685,7 +685,8 @@ const EARLY_COMBO_MV = 5;   // a two-card combo whose pieces cost this much or l
 /* ---------- utils ---------- */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const norm = n => String(n||'').split(/\s+\/\/?\s+/)[0].replace(/[’‘]/g,"'").trim().toLowerCase();
+const NORM_C = new Map();   // card names repeat endlessly across the planner; normalizing each once is a large share of render time
+const norm = n => { const s = String(n||''); let v = NORM_C.get(s); if (v===undefined){ v = s.split(/\s+\/\/?\s+/)[0].replace(/[’‘]/g,"'").trim().toLowerCase(); if (NORM_C.size > 100000) NORM_C.clear(); NORM_C.set(s, v); } return v; };
 const uid6 = () => Math.random().toString(36).slice(2,8) + Date.now().toString(36).slice(-4);
 const sum = a => a.reduce((x,y)=>x+y,0);
 const cap = s => s ? s[0].toUpperCase()+s.slice(1) : '';
@@ -1417,7 +1418,14 @@ function deckContext(d, withText){
 /* moving a card out of another deck: what it costs that deck, and better options */
 const GENERIC_TYPES = new Set(['Human','Advisor','Elder','Noble','Warrior','Shaman','Wizard','Cleric','Rogue','Soldier','Knight','Druid','Monk','Scout','Artificer','Peasant','Citizen','Spacecraft']);
 function tribeOf(deck){ const t=new Set(); for (const c of deck.cards.cmd){ const i=card(c.name); if (!i) continue; const sub=(i.main.split('\u2014')[1]||'').trim(); for (const w of sub.split(/\s+/)) if (w && !GENERIC_TYPES.has(w)) t.add(w); } return t; }
+// what taking a card out of another deck costs that deck; asked for every card of every other deck, so remembered until that deck or its plan changes
+const MC_CACHE = new WeakMap();
 function moveCost(src, name){
+  const key = [src.updatedAt, src.suggestions.length, goalBr(src), S.collection.size, S.collectionAt, !!TEXTS, !!EDH].join('|'), pv = PLAN_CACHE.get(src.id)?.val;
+  let m = MC_CACHE.get(src); if (!m || m.key!==key || m.pv!==pv){ m = {key, pv, map:new Map()}; MC_CACHE.set(src, m); }
+  const k = norm(name); if (!m.map.has(k)) m.map.set(k, moveCostRaw(src, name)); return m.map.get(k);
+}
+function moveCostRaw(src, name){
   const i = card(name); const k = norm(name);
   const ids = planIds(src);
   const cutThere = src.suggestions.some(x=>x.kind==='cut' && x.status==='open' && norm(x.card)===k && dirsOf(x).some(z=>ids.includes(z)))
@@ -2592,8 +2600,8 @@ function appHealth(){
   if (S.store==='db' && S.backup && S.backup.at){ const B=S.backup; out.push(S.restoring ? {s:'info', t:'Restoring your backup…'} : S.restoreAsk ? {s:'warn', t:`Put back your decks and collection as they were on ${new Date(B.at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}? Changes made since then will be lost.`, act:'bak-restore', v:'yes', label:'Yes, restore it'} : {s:'ok', t:`Backup copy saved ${ago(B.at)}: ${B.decks} deck${B.decks===1?'':'s'} and your collection. A fresh copy is made each week.`, act:'bak-restore', v:'', label:'Restore it'}); }
   out.push(claudeOff() ? {s:'warn', t:S.sampleState==='denied'?'Claude access is turned off for this page (Permissions menu)':'Claude isn’t available in this view, so analysis and chat are off'} : {s:'ok', t:'Claude is available for analysis and chat'});
   if (!S.collection.size) out.push({s:'warn', t:'No collection imported, so suggestions can’t prefer cards you own', act:'hview', v:'collection', label:'Open card tracker'});
-  else out.push(S.collectionAt && daysSince(S.collectionAt)>60 ? {s:'warn', t:`Collection last imported ${daysSince(S.collectionAt)} days ago`, act:'hview', v:'collection', label:'Re-import'} : {s:'ok', t:`Collection: ${sum([...S.collection.values()].map(c=>c.q))} cards${S.collectionAt?`, imported ${ago(S.collectionAt)}`:''}`});
-  const notLegal=[...S.collection.values()].filter(c=>!card(c.name)); if (notLegal.length) out.push({s:'info', t:`${notLegal.length} collection card${notLegal.length===1?' isn’t':'s aren’t'} legal in Commander: ${notLegal.map(c=>c.name).join(', ')}`});
+  else out.push(S.collectionAt && daysSince(S.collectionAt)>60 ? {s:'warn', t:`Collection last imported ${daysSince(S.collectionAt)} days ago`, act:'hview', v:'collection', label:'Re-import'} : {s:'ok', t:`Imported collection list: ${sum([...S.collection.values()].map(c=>c.q))} cards${S.collectionAt?`, imported ${ago(S.collectionAt)}`:''} (the Card tracker also counts the cards in your decks)`});
+  const notLegal=[...S.collection.values()].filter(c=>!card(c.name)); if (notLegal.length) out.push({s:'info', t:`${notLegal.length} collection card${notLegal.length===1?' isn’t':'s aren’t'} legal in Commander or not in the card database: ${notLegal.slice(0,8).map(c=>`“${c.name}”`).join(', ')}${notLegal.length>8?` and ${notLegal.length-8} more`:''}`});
   // spare copies wanted by several decks
   const want=new Map(); for (const d of S.decks) for (const x of d.suggestions) if (x.kind==='add'&&x.status==='open'&&planIds(d).includes(x.direction)){ const k=norm(x.card); if(!want.has(k)) want.set(k,new Set()); want.get(k).add(d.name); }
   const clash=[...want].filter(([k,ds])=>ds.size>1 && spareOf(k) < ds.size);
@@ -3109,14 +3117,13 @@ function nextMove(d){
   if (st.total < 100){ const r = dbStatus==='ok' ? planRows(d).rows.find(x=>!x.rp && IN_PLAN(x)) : null; if (r) return {t:`Your deck has ${st.total} cards. Best card for the open slot: ${r.s.card}. ${r.addWhy}`, act:'apply', id:r.s.id, label:`Add ${r.s.card}`};
     const f = dbStatus==='ok' ? greatFits(d)[0] : null; return f ? {t:`Your deck has ${st.total} cards. Best card for the open slot: ${f.c.name} (${f.why[0]||'top pick'}).`, act:'gf-add', n:f.c.name, label:`Add ${f.c.name}`} : {t:`Your deck has ${st.total} cards.`, act:'tab', tab:'sugg', label:'Open plan'}; }
   if (st.total > 100){ const t = trimList(d); return {t:`Your deck has ${st.total} cards: cut ${st.total-100}.${t&&t.list.length?` Weakest: ${t.list.slice(0, Math.min(3, t.over)).map(x=>x.name).join(', ')}.`:''}`, act:t&&t.list.length>=t.over?'trim-all':'tab', tab:'sugg', label:t&&t.list.length>=t.over?`Cut the top ${t.over}`:'Open plan'}; }
-  const cs = EDH ? comboStatus(d) : {have:[]}; if (false) return {t:`A two-card combo (${cs.have.find(c=>c.infinite).cards.join(' + ')}) breaks bracket ${d.bracket}.`, act:'tab', tab:'status', label:'See combos'};
   const cf = colorFixes(d); if (cf.cn && cf.cn.ci.some(c=>cf.cn.gap[c] <= -3) && cf.fixes.length) return {t:`${cap(COLOR_NAME[cf.cn.ci.find(c=>cf.cn.gap[c]<=-3)])} is short of sources: ${cf.fixes.map(f=>`${f.add} for ${f.cut}`).join(', ')}.`, act:'colorfix-all', label:'Add land swaps to plan'};
   if (dbStatus==='ok'){ const {rows} = planRows(d);
     if (swapsFresh(d)){ const same = r=>{ const t=swapTest(d,r.s.id); return t && t.cut===(r.rp?r.rp.name:null) ? swapScore(t) : 0; };
       const best = rows.filter(r=>(r.rp||r.s.addOnly) && IN_PLAN(r)).map(r=>({r, sc:same(r)})).sort((a,b)=>b.sc-a.sc)[0];
       const bad = rows.filter(IN_PLAN).map(r=>({r, sc:same(r)})).filter(x=>x.sc<=-2.5).sort((a,b)=>a.sc-b.sc)[0];
-      if (bad && (!best || -bad.sc > best.sc)) return {t:`The playtest says swapping in ${bad.r.s.card} hurts (${bad.sc.toFixed(1)} win points). Consider dismissing it.`, act:'dismiss', id:bad.r.s.id, label:'Dismiss it'};
-      if (best && best.sc >= 1) return {t:`Best swap by playtest: ${best.r.s.card}${best.r.rp?` for ${best.r.rp.name}`:''} (+${best.sc.toFixed(1)} win points).`, act: best.r.rp?'swap':'apply', id:best.r.s.id, r:best.r.rp?best.r.rp.name:'', label:best.r.rp?'Make this swap':'Add it'}; }
+      if (bad && (!best || -bad.sc > best.sc)) return {t:`The playtest says swapping in ${bad.r.s.card} hurts (${bad.sc.toFixed(1)}% wins, averaged over 1-on-1, 3- and 4-player games). Consider dismissing it.`, act:'dismiss', id:bad.r.s.id, label:'Dismiss it'};
+      if (best && best.sc >= 1) return {t:`Best swap by playtest: ${best.r.s.card}${best.r.rp?` for ${best.r.rp.name}`:''} (+${best.sc.toFixed(1)}% wins, averaged over table sizes).`, act: best.r.rp?'swap':'apply', id:best.r.s.id, r:best.r.rp?best.r.rp.name:'', label:best.r.rp?'Make this swap':'Add it'}; }
     const first = rows.find(r=>r.rp && IN_PLAN(r)); if (first) return {short:`Swap in ${first.s.card} for ${first.rp.name}.`, t:`Best swap in your plan: ${first.s.card} for ${first.rp.name}. ${first.addWhy.length<140?first.addWhy:''}`, act:'swap', id:first.s.id, r:first.rp.name, label:'Make this swap'}; }
   if (!d.analysis) return {t:'Analyze the deck with Claude for its read of the deck and more ideas.', act:'analyze', label:'Analyze'};
   if (st.stale && daysSince(d.analysis.at) > 0) return {t:'The deck changed since its analysis. Re-analyze for fresh suggestions.', act:'analyze', label:'Re-analyze'};
@@ -3239,19 +3246,19 @@ const ROAST_OPP = {
   control:{why:'their wipes and counters leave you empty-handed', fix:'card draw, recursion and protection to rebuild after wipes', tags:['draw','recursion','protection']},
   ramp:{why:'their huge threats land and you have no answer', fix:'hard removal, and counters for the biggest ones', tags:['removal','interaction']},
   combo:{why:'they go off and nothing in your hand can stop it', fix:'instant-speed counters, discard or removal', tags:['interaction','removal']},
-  stax:{why:'taxes and lock pieces leave your hand stuck', fix:'cheap ramp and artifact or enchantment removal', tags:['ramp','removal']},
+  stax:{why:'taxes and lock pieces leave your hand stuck', fix:'cheap ramp and artifact or enchantment removal', tags:['ramp','removal'], hits:/artifact|enchantment|nonland permanent|target permanent/i},
   voltron:{why:'one suited-up commander kills you with commander damage', fix:'instant-speed spot removal and chump blockers', tags:['removal','interaction']},
   aristo:{why:'their drain loops kill the table before you close', fix:'a faster finisher and ways to break their loop', tags:['finisher','interaction','removal']},
   spells:{why:'their removal and counters pick your key cards apart', fix:'protection and more card draw', tags:['protection','draw']},
   tokens:{why:'a wide token board overruns you', fix:'board wipes', tags:['sweeper']},
   tribal:{why:'tribal lords snowball past you', fix:'board wipes and removal for the lords', tags:['sweeper','removal']},
   reanimator:{why:'they cheat huge creatures back faster than you can answer', fix:'instant removal and graveyard hate', tags:['removal','interaction']},
-  artifacts:{why:'fast mana and artifact combos race you', fix:'counters and artifact removal', tags:['interaction','removal']},
-  enchant:{why:'attack taxes stall your board while they draw cards', fix:'finishers that win without attacking, and enchantment removal', tags:['finisher','removal']},
+  artifacts:{why:'fast mana and artifact combos race you', fix:'counters and artifact removal', tags:['interaction','removal'], hits:/artifact|nonland permanent|target permanent/i},
+  enchant:{why:'attack taxes stall your board while they draw cards', fix:'finishers that win without attacking, and enchantment removal', tags:['finisher','removal'], hits:/enchantment|nonland permanent|target permanent/i},
   lands:{why:'their landfall token army outgrows you', fix:'board wipes', tags:['sweeper','removal']},
   theft:{why:'they steal your best threats and beat you with them', fix:'removal you can aim at your own stolen cards, and cheaper threats', tags:['removal','protection']},
   mill:{why:'they empty your library before you close', fix:'recursion and a faster finisher', tags:['recursion','finisher']},
-  walkers:{why:'their planeswalkers tick up while nobody attacks them', fix:'removal that hits planeswalkers and evasive pressure', tags:['removal','finisher']},
+  walkers:{why:'their planeswalkers tick up while nobody attacks them', fix:'removal that hits planeswalkers and evasive pressure', tags:['removal','finisher'], hits:/planeswalker|any target|nonland permanent|target permanent/i},
   slug:{why:'their pings and burn wear you down before you set up', fix:'cheap blockers, lifegain and a faster finisher', tags:['finisher','removal']},
 };
 const ROAST_ROLE = {
@@ -3283,6 +3290,8 @@ function roastOf(d){
   const hasTag = (n, tags) => { const i = card(n); return !!i && tags.some(t=>i.tags.includes(t)); };
   // a swap adds the job and the card it cuts doesn't take the same job away
   const addsJob = tags => x => hasTag(x.s.card, tags) && !(x.rp && hasTag(x.rp.name, tags));
+  // against stax, artifacts, enchantments and walkers only removal that can hit those counts (a creature kill spell doesn't break a lock piece)
+  const hitsOk = (n, o) => { if (!o.hits || !TEXTS) return true; const i = card(n); if (!i) return false; if (o.tags.some(t=>t!=='removal' && i.tags.includes(t))) return true; return o.hits.test(TEXTS.get(norm(i.name))||''); };
   // job shortages, worst first
   for (const tag of ['ramp','draw','removal','sweeper','interaction','protection','recursion','finisher']){
     const t = tg[tag]; if (!t) continue; const v = st.roles[tag]||0; const g = gradeRole(v, t); if (!HEAT[g]) continue;
@@ -3313,7 +3322,7 @@ function roastOf(d){
     const cutoff = Math.min(FAIR[4]*0.72, r.win[4]*0.75);
     for (const [k, w4, w2] of weak.filter(x=>x[1] <= cutoff).slice(0,2)){ const o = ROAST_OPP[k] || {why:`${OPP_TYPES[k]?OPP_TYPES[k].blurb:'that deck'} beats you`, fix:'more interaction', tags:['removal','interaction']};
       burns.push({id:'opp-'+k, heat:w4 <= FAIR[4]*0.5 ? 3 : 2, short:`loses to ${T(k)}`, title:`Folds to ${T(k)}`, said:`Wins ${w4}% of 4-player games with ${T(k)} at the table${w2!=null?` and ${w2}% of 1-on-1s`:''}: ${o.why}.`, facts:`Fair share is 25%; your average across every opponent is ${r.win[4]}%. What helps: ${o.fix}.`, need:o.fix,
-        match:addsJob(o.tags), pred:c=>c.ptype!=='land' && o.tags.some(t=>c.tags.includes(t))}); }
+        match:x=>addsJob(o.tags)(x) && hitsOk(x.s.card, o), pred:c=>c.ptype!=='land' && o.tags.some(t=>c.tags.includes(t)) && hitsOk(c.name, o)}); }
     const lc = r.lossBy4 ? (r.lossBy4.combo||0) : 0;
     if (lc >= 25 && !burns.some(b=>b.id==='opp-combo')) burns.push({id:'loss-combo', heat:lc>=40?3:2, short:'can’t stop combos', title:'Combo bait', said:`${lc}% of your losses are someone comboing off while you hold nothing that stops it.`, facts:'Counters, discard and instant-speed removal stop a combo turn.', need:'instant-speed interaction',
       match:addsJob(['interaction']), pred:c=>c.ptype!=='land' && c.tags.includes('interaction')});
@@ -3741,7 +3750,7 @@ function swapImpact(d, r){
   const key = deckSig(d)+'|'+r.s.card+'>'+(r.rp?r.rp.name:'')+'|'+(d.simReport&&d.simReport.swaps?d.simReport.swaps.at:0); const hit = SWIMP.get(key); if (hit!=null) return hit;
   const before = [...d.cards.cmd, ...d.cards.main]; const main = d.cards.main.map(c=>({name:c.name, q:c.q})); addTo(main, r.s.card, 1); if (r.rp) removeFrom(main, r.rp.name, 1);
   const x = impactOf(d, before, [...d.cards.cmd, ...main]); const parts = x.parts.filter(t=>!/^avg mana|^Power/.test(t));   // the power rating is too coarse for one card; the jobs and the playtest say more
-  const t = swapTest(d, r.s.id); if (t && t.cut===(r.rp?r.rp.name:null) && Math.abs(t.d4) >= 1){ const m = swapMatchups(t); parts.push(`Playtest wins ${t.d4>0?'+':'−'}${Math.abs(t.d4)}%${m?` (${t.d4>0?'most against':'worst against'} ${m})`:''}`); }
+  const t = swapTest(d, r.s.id); if (t && t.cut===(r.rp?r.rp.name:null) && Math.abs(t.d4) >= 1){ const m = swapMatchups(t); parts.push(`Playtest wins ${t.d4>0?'+':'−'}${Math.abs(t.d4)}% in 4-player games${m?` (${t.d4>0?'most against':'worst against'} ${m})`:''}`); }
   const out = parts.length ? `<b>Effect:</b> ${parts.map(p=>`<span class="${/[+]/.test(p)&&!/Lands|−/.test(p)||/^Power \+|wins \+/.test(p)?'up':/−/.test(p)&&/^Power|wins/.test(p)?'down':''}">${esc(p)}</span>`).join(' · ')}` : '';
   if (SWIMP.size > 400) SWIMP.clear(); SWIMP.set(key, out); return out;
 }
@@ -4804,7 +4813,10 @@ async function runSimRaw(d, quiet){ await edhReady(d);
   return d.simReport;
 }
 // re-render unless the player is typing somewhere (a re-render would reset the text box)
-function softRender(){ const a = document.activeElement; if ((a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id!=='tg-power') || document.querySelector('.glform[open]')){ S.renderLater = true; return; } render(); }
+// background updates (rules text, EDHREC shards, playtest ticks) often arrive in bursts: coalesce them into one redraw
+let SOFT_Q = false;
+function softRender(){ if (SOFT_Q) return; SOFT_Q = true; queueMicrotask(()=>{ SOFT_Q = false; softRenderNow(); }); }
+function softRenderNow(){ const a = document.activeElement; if ((a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id!=='tg-power') || document.querySelector('.glform[open]')){ S.renderLater = true; return; } render(); }
 document.addEventListener('toggle', e=>{ if (e.target.classList && e.target.classList.contains('glform')){ S.glOpen = e.target.open; if (!S.glOpen && S.renderLater){ S.renderLater=false; setTimeout(render, 50); } } }, true);
 document.addEventListener('focusout', ()=>{ if (S.renderLater){ S.renderLater = false; setTimeout(render, 50); } });
 // what the next analysis, plan check, review, great fits and chat read: the playtest in a few numbers
@@ -5502,8 +5514,8 @@ function tabSettings(d){
     <div class="field"><label for="st-strategy">Notes for Claude: game plan, what bugs you, what you enjoy</label><textarea id="st-strategy" placeholder="e.g. Feels unfocused. Gets big but can’t close games. No recursion after wipes.">${esc(d.strategy)}</textarea></div>
     <div class="field"><label for="st-bracket">Target bracket</label><select id="st-bracket"><option value="0" ${goalBr(d)?'':'selected'}>No limit: as strong as possible</option>${[1,2,3,4,5].map(b=>`<option value="${b}" ${goalBr(d)===b?'selected':''}>${b} · ${BRACKETS[b]}</option>`).join('')}</select>
       <p class="muted small" style="margin:4px 0 0">${goalBr(d)?`Bracket ${goalBr(d)} allows ${esc(BR_SAY[goalBr(d)])}. The plan, the card suggestions and Claude keep the deck inside it and push it toward the top of the bracket (power about ${BR_POWER[goalBr(d)][0]}–${BR_POWER[goalBr(d)][1]}); the playtest seats it at a bracket ${goalBr(d)} table.`:'Every plan aims for the highest win rate, using your own cards first and then the best cards to buy. Pick a bracket to build for your playgroup instead.'} It plays like bracket ${deckStatus(d).bracket.est} now.</p></div>
-    <label class="small row" style="gap:8px"><input type="checkbox" id="proven-own" ${S.prefs.provenOwn===false?'':'checked'}> Only keep swaps from my collection that the playtest confirms raise the win rate (a deck stays as it is once it’s the best your cards make it)</label>
-    <label class="small row" style="gap:8px"><input type="checkbox" id="auto-ana" ${S.prefs.autoAna===false?'':'checked'}> Analyze a new deck on its own once it has 100 cards, and re-analyze automatically once 3 or more cards have changed since the last analysis (all decks; runs after a minute and a half without edits, at most every 10 minutes)</label>
+    <label class="row small" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="proven-own" ${S.prefs.provenOwn===false?'':'checked'}> Only keep swaps from my collection that the playtest confirms raise the win rate (a deck stays as it is once it’s the best your cards make it)</label>
+    <label class="row small" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="auto-ana" ${S.prefs.autoAna===false?'':'checked'}> Analyze a new deck on its own once it has 100 cards, and re-analyze automatically once 3 or more cards have changed since the last analysis (all decks; runs after a minute and a half without edits, at most every 10 minutes)</label>
     <div class="field"><label>Locked cards and preferences</label>
       ${(d.likes && (d.likes.keep.length||d.likes.avoid.length)) || reviewKeeps(d).length ? `<div class="grid2"><div><div class="eyebrow">🔒 Locked: never cut</div><div class="chips">${((d.likes&&d.likes.keep)||[]).map((x,i)=>`<span class="lchip">${cl(x.name)}${x.why&&x.why!=='locked'?`<span class="muted small" title="${esc(x.why)}">· your note</span>`:''}<button class="iconbtn" data-act="unlike" data-v="keep:${i}" aria-label="Unlock ${esc(x.name)}">✕</button></span>`).join('')}${reviewKeeps(d).filter(n=>!((d.likes&&d.likes.keep)||[]).some(x=>norm(x.name)===norm(n))).map(n=>`<span class="lchip">${cl(n)}<span class="muted small">· Hall of Fame</span><button class="iconbtn" data-act="unkeep-rev" data-v="${esc(n)}" aria-label="Stop protecting ${esc(n)}">✕</button></span>`).join('')}</div>${!((d.likes&&d.likes.keep)||[]).length&&!reviewKeeps(d).length?'<span class="muted small">None</span>':''}</div><div><div class="eyebrow">Don’t suggest</div>${((d.likes&&d.likes.avoid)||[]).map((x,i)=>`<div class="row small" style="gap:6px">${cl(x.name)}<span class="muted">${esc(x.why)}</span><button class="iconbtn" data-act="unlike" data-v="avoid:${i}" aria-label="Forget">✕</button></div>`).join('')||'<span class="muted small">None</span>'}</div></div>` : '<span class="muted small">None yet. Use “Push back” on a swap you disagree with, and the app remembers it here.</span>'}</div>
     <hr style="border:0;border-top:1px solid var(--line);width:100%;margin:4px 0">

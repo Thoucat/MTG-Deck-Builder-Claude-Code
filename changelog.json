@@ -1,6 +1,16 @@
 [
  {
   "date": "2026-12-15",
+  "title": "Faster start and a tidy-up",
+  "items": [
+   "The app opens about three times faster: background updates (rules text, EDHREC data, playtest progress) used to redraw the page up to 240 times while loading, and now share a handful of redraws.",
+   "Swap numbers agree: the Next step bar and the plan both say what the playtest measured (the plan's figure is 4-player games, the Next step figure is the average over table sizes).",
+   "Roast: against Stax, Artifacts, Enchantress and Superfriends, only removal that can hit those permanents counts as an answer (Aetherflux Reservoir no longer counts as breaking a stax lock).",
+   "Settings checkboxes sit beside their text, and Health check names the collection numbers more clearly."
+  ]
+ },
+ {
+  "date": "2026-12-15",
   "title": "Add to plan keeps your pick",
   "items": [
    "A card you put in the plan yourself (from Consider a card, the great fits or Ideas that didn’t make it) now stays in the plan, marked Your pick, and cuts the card you chose. Before, the planner could pick a different cut, rate the swap too low and drop it into Ideas that didn’t make it.",
