@@ -1,6 +1,16 @@
 [
  {
   "date": "2026-12-15",
+  "title": "Playtest: how it feels to play",
+  "items": [
+   "The Playtest tab has a new How it feels to play section: what playing the deck is like, measured from the same 3,000 simulated games.",
+   "A Fun gauge (same scale as Build a deck) and a Variety gauge, plus the commander's Complexity.",
+   "The good and the not so good: dead turns, clunky hands, unused mana, big turns and huge attacks, how much you interact, how often the table picks you apart, swingy games and comebacks, games that end too fast or drag, and whether games play out the same way.",
+   "Claude's analyses and chat read it too, so you can ask how to make a deck more fun to play."
+  ]
+ },
+ {
+  "date": "2026-12-15",
   "title": "Build a deck: how it plays, fun and complexity, filters",
   "items": [
    "Power, estimated bracket, a quick playtest win rate and the cost to finish now appear on their own for every commander on the page. No more Estimate power button.",
