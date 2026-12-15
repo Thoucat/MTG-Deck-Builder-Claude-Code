@@ -1,12 +1,12 @@
-<title>Spellbook Deck Lab</title>
+<title>Ringforge</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
 <style>
 /* Layout: workbench — deck rail on the left, deck sheet in the middle, Claude chat docked right on wide screens */
 :root{
-  --bg:#f3f4f1; --panel:#ffffff; --sunk:#e8eae5; --line:#d5d9d0; --fg:#1b201d; --muted:#5d6660;
-  --accent:#1f6f66; --accent-fg:#ffffff; --accent-soft:#d6ebe7; --accent-2:#b5652a;
+  --bg:#f4f3f7; --panel:#ffffff; --sunk:#e9e7ef; --line:#d8d5e0; --fg:#1c1a22; --muted:#5f5b6b;
+  --accent:#5a3ea6; --accent-fg:#ffffff; --accent-soft:#e8e2f6; --accent-2:#9a6a12;
   --good:#2f7d3b; --warn:#a86a00; --bad:#b2352c; --good-soft:#dcefdc; --warn-soft:#f6e8c8; --bad-soft:#f5d9d6;
   --mana-w:#efe6c6; --mana-u:#9cc3e6; --mana-b:#a99c9a; --mana-r:#eb9f82; --mana-g:#9fcfa6; --mana-c:#cfcdc8; --pip-fg:#1b201d;
   --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
@@ -15,14 +15,14 @@
   --r:8px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#121614; --panel:#1a1f1c; --sunk:#232a26; --line:#2f3732; --fg:#e7ebe6; --muted:#9aa49d;
-  --accent:#52b3a6; --accent-fg:#0d1513; --accent-soft:#1d3632; --accent-2:#e09155;
+  --bg:#131219; --panel:#1b1a23; --sunk:#24222e; --line:#322f3d; --fg:#e9e7ef; --muted:#a19db0;
+  --accent:#b49cf5; --accent-fg:#15111f; --accent-soft:#2c2545; --accent-2:#e2b24a;
   --good:#6cc07a; --warn:#e0aa45; --bad:#ec7b70; --good-soft:#1f3322; --warn-soft:#3a2f17; --bad-soft:#3d2220;
   --mana-w:#d9cfa8; --mana-u:#6f9fcc; --mana-b:#8a7e7c; --mana-r:#cf7f62; --mana-g:#79b282; --mana-c:#a9a7a2; --pip-fg:#121614;
   color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#121614; --panel:#1a1f1c; --sunk:#232a26; --line:#2f3732; --fg:#e7ebe6; --muted:#9aa49d;
-  --accent:#52b3a6; --accent-fg:#0d1513; --accent-soft:#1d3632; --accent-2:#e09155;
+  --bg:#131219; --panel:#1b1a23; --sunk:#24222e; --line:#322f3d; --fg:#e9e7ef; --muted:#a19db0;
+  --accent:#b49cf5; --accent-fg:#15111f; --accent-soft:#2c2545; --accent-2:#e2b24a;
   --good:#6cc07a; --warn:#e0aa45; --bad:#ec7b70; --good-soft:#1f3322; --warn-soft:#3a2f17; --bad-soft:#3d2220;
   --mana-w:#d9cfa8; --mana-u:#6f9fcc; --mana-b:#8a7e7c; --mana-r:#cf7f62; --mana-g:#79b282; --mana-c:#a9a7a2; --pip-fg:#121614;
   color-scheme:dark}
@@ -51,7 +51,29 @@ button{cursor:pointer}
 .hlink{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.hlink:hover{border-color:var(--accent)}.hlink:focus-visible{outline:2px solid var(--accent)}.hlink[disabled]{opacity:.55;cursor:default}
 .hlink>span:last-child{display:flex;flex-direction:column;min-width:0}.hic{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;background:var(--sunk);color:var(--accent);font-size:16px;font-weight:700}
 .brand{display:flex;align-items:center;gap:10px}
-.brand svg{flex:none}
+.brand svg,.brand .logo{flex:none}.brand .logo{border-radius:50%;box-shadow:0 0 0 1.5px #c9962e,0 0 10px color-mix(in srgb,#b49cf5 55%,transparent)}
+.apphero{position:relative;isolation:isolate;overflow:hidden;border-radius:16px;display:flex;align-items:flex-end;padding:22px;color:#f4f1fb;background:#120e1a url(img/brand-art.webp) right center/cover no-repeat;min-height:190px;border:1px solid var(--line)}
+.apphero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,10,22,.75) 0%,rgba(14,10,22,.3) 40%,rgba(14,10,22,0) 65%)}
+@media (max-width:600px){.apphero::before{background:linear-gradient(0deg,rgba(14,10,22,.92) 0%,rgba(14,10,22,.6) 55%,rgba(14,10,22,.1) 100%)}}
+button.brand{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;cursor:pointer;border-radius:10px;text-align:left}.brand[data-act]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.lhero{min-height:360px;padding:34px;align-items:center}.lhero h1{font-size:clamp(34px,5.4vw,60px);max-width:16ch}.lhero::before{background:linear-gradient(90deg,rgba(14,10,22,.9) 0%,rgba(14,10,22,.75) 40%,rgba(14,10,22,.1) 75%)}.lhero p{font-size:16px;max-width:44ch;margin-top:10px}
+.lhero .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.lhero .btn:not(.primary){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);color:#fff}
+.lstats{display:flex;gap:22px;flex-wrap:wrap;margin-top:20px}.lstats b{display:block;font-family:var(--f-display);font-size:24px;color:#e2c46e}.lstats span{font-size:12px;color:#cfc7e2}
+.dkstats .stat{display:flex;flex-direction:column;gap:4px;padding:14px 16px}.dkstats .stat>b{font-size:24px;font-family:var(--f-display);line-height:1.1;min-height:28px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dkstats .stat>span{color:var(--muted);font-size:13px}
+.dkcolors{display:flex;gap:10px;flex-wrap:wrap;min-height:28px;align-items:center}.dkcolors>span{display:inline-flex;gap:4px;align-items:center}
+.dkbar{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}.dkbar .field{margin:0}
+.dkpick{display:flex;gap:4px}.pipbtn{all:unset;cursor:pointer;border-radius:999px;padding:3px;border:2px solid transparent;opacity:.55;line-height:0}.pipbtn.on{opacity:1;border-color:var(--accent)}.pipbtn:focus-visible{outline:2px solid var(--accent)}
+.dktbl tr.dkrow{cursor:pointer}.dktbl tr.dkrow:hover td{background:var(--accent-soft)}.dktbl tr.dkrow:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}.dktbl td{vertical-align:middle}
+.dthumb.sm{width:30px;flex:none}.warn-t{color:var(--bad)}
+.lfeat{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.lcard{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:0 0 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;transition:transform .15s,border-color .15s}
+.lcard:hover{border-color:var(--accent);transform:translateY(-2px)}.lcard:focus-visible{outline:2px solid var(--accent)}
+.lcard svg{display:block;width:100%;height:auto}.lcard b{font-size:17px;padding:4px 16px 0}.lcard span{padding:0 16px;color:var(--muted);font-size:14px;line-height:1.5}
+.lsteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;counter-reset:ls;list-style:none;margin:0;padding:0}
+.lsteps li{counter-increment:ls;display:flex;gap:12px;align-items:flex-start}.lsteps li::before{content:counter(ls);flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#2a1d05;background:linear-gradient(135deg,#f3d77a,#c9962e);box-shadow:0 0 0 3px var(--accent-soft)}
+.lsteps p{margin:0;line-height:1.5}
+@media (max-width:600px){.lhero{min-height:420px;padding:22px;align-items:flex-end}}
+.apphero h1{color:#fff;font-size:clamp(30px,4.4vw,44px);line-height:1;margin:0}.apphero .eyebrow{color:#e2c46e}.apphero p{margin:6px 0 0;color:#ddd6ee;max-width:46ch}
 .brand b{font-family:var(--f-display);font-size:21px;font-weight:700;letter-spacing:.02em;line-height:1}
 .brand small{display:block;color:var(--muted);font-size:11.5px}
 .nav{display:flex;flex-direction:column;gap:2px}
@@ -62,7 +84,7 @@ button{cursor:pointer}
 .nav button:focus-visible{outline:2px solid var(--accent)}
 .nav .cnt{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
 .rail .sect{display:flex;flex-direction:column;gap:6px}
-.store-note{margin-top:auto;font-size:12px;color:var(--muted)}
+.railfoot{margin-top:auto}.store-note{font-size:12px;color:var(--muted)}
 
 main{min-width:0;padding-block:22px 40px;padding-left:24px;padding-right:max(16px,env(safe-area-inset-right,0px))}
 main > .wrap{max-width:1380px;display:flex;flex-direction:column;gap:18px}
@@ -428,9 +450,16 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .deck-head.hero .pill{backdrop-filter:blur(6px)}
 .tabs{position:sticky;top:0;z-index:6;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px)}
 .deck-layout{grid-template-columns:minmax(0,1fr)}
-.deck-layout.chat-on{grid-template-columns:minmax(0,1fr) 400px}
-@media (max-width:1180px){.deck-layout.chat-on{grid-template-columns:minmax(0,1fr)}
-  .deck-layout.chat-on .chat{position:fixed;z-index:30;top:0;right:0;bottom:0;width:min(440px,100vw);max-height:none;border-radius:0;box-shadow:-20px 0 50px rgba(0,0,0,.35)}}
+.deck-layout.chat-on.chat-side{grid-template-columns:minmax(0,1fr) 400px}
+/* Ask Claude floats over the page by default, so the deck keeps its full width; "Dock" pins it as a side column on wide screens */
+.deck-layout.chat-on:not(.chat-side) .chat{position:fixed;z-index:30;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(74px + env(safe-area-inset-bottom,0px));top:auto;width:min(400px,calc(100vw - 36px));height:min(600px,calc(100vh - 110px));max-height:none;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.deck-layout.chat-on:not(.chat-side) .chat .msgs{max-height:none;min-height:0}
+.chat-head .iconbtn.ch{font-size:15px;width:28px;height:28px}
+@media (max-width:1180px){.deck-layout.chat-on.chat-side{grid-template-columns:minmax(0,1fr)}
+  .deck-layout.chat-on.chat-side .chat{position:fixed;z-index:30;top:0;right:0;bottom:0;width:min(440px,100vw);max-height:none;border-radius:0;box-shadow:-20px 0 50px rgba(0,0,0,.35)}
+  .chat-dock{display:none}}
+@media (max-width:640px){.deck-layout.chat-on .chat,.deck-layout.chat-on:not(.chat-side) .chat{inset:0;width:100vw;height:100dvh;border-radius:0;bottom:0}
+  .chatfab.on{display:none}}
 .chat[hidden]{display:none}
 .chatfab{position:fixed;z-index:31;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));border:0;border-radius:999px;padding:11px 18px;font:600 14px var(--f-body);background:var(--accent);color:var(--accent-fg);box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer}
 .chatfab.on{background:var(--fg);color:var(--bg)}
@@ -694,7 +723,7 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .gsec p{margin:0;max-width:78ch;line-height:1.6}
 .gl li{margin:4px 0;line-height:1.55}
 .cols2{columns:2;column-gap:24px} @media (max-width:640px){.cols2{columns:1}}
-.gnews{padding:8px 0;border-top:1px solid var(--line)} .gnews:first-child{border-top:0}
+.gnews h2{margin:4px 0 6px}
 .faq{border-top:1px solid var(--line);padding:8px 0} .faq summary{cursor:pointer;font-weight:600} .faq p{margin:6px 0 0}
 .splurge summary{cursor:pointer;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline} .splurge[open] summary{margin-bottom:10px}
 </style>
@@ -989,7 +1018,7 @@ const S = {
   busy:{}, chatBusy:false, chatDraft:'', chatErr:null, sampleState:'unknown', limits:null,
   collFilter:'', confirmDelete:false, sim:{}, revBusy:{}, retarget:{}, targetOpen:false, simEx:{}, simRunning:{}, simTimer:{}, pathBusy:{}, pathTimer:{}, popBusy:{}, swapBusy:{}, tagBusy:null, pb:{}, pt:{}, lastLegal:{}, maybeSkip:{}, whyOpen:new Set(), deepBusy:{},
   f:{dir:'all',cat:'all',type:'all',own:'all',price:'all',show:'open'},
-  fit:{tag:'all',type:'all',src:'all',sort:'fit',limit:8}, fitBusy:{}, gfSkip:{}, bench:{}, smart:{}, odds:{cat:'ramp', k:1, turn:3, draw:false, card:''}, cmpWith:{}, cmpText:{}, listView:'visual', groupBy:'type', editOpen:false, build:null, bf:{colors:new Set(), cmode:'exact', ncol:new Set(), types:new Set(), themes:new Set(), cx:new Set(), brs:new Set(), open:new Set(), allThemes:false, own:false, limit:12, mine:false, sparesOnly:false, minCov:0, minPow:0, minFun:0, minWin:0, maxCost:0, sort:'fit'}, bEst:{}, bEstKey:'', bEstBusy:null, bSim:{}, qaddLog:[], cons:{}, chatOpen:(()=>{ try{ return localStorage.getItem('lab.chatOpen')==='1'; }catch(e){ return false; } })()
+  fit:{tag:'all',type:'all',src:'all',sort:'fit',limit:8}, fitBusy:{}, gfSkip:{}, bench:{}, smart:{}, odds:{cat:'ramp', k:1, turn:3, draw:false, card:''}, cmpWith:{}, cmpText:{}, listView:'visual', groupBy:'type', editOpen:false, build:null, bf:{colors:new Set(), cmode:'exact', ncol:new Set(), types:new Set(), themes:new Set(), cx:new Set(), brs:new Set(), open:new Set(), allThemes:false, own:false, limit:12, mine:false, sparesOnly:false, minCov:0, minPow:0, minFun:0, minWin:0, maxCost:0, sort:'fit'}, bEst:{}, bEstKey:'', bEstBusy:null, bSim:{}, qaddLog:[], cons:{}, chatOpen:(()=>{ try{ return localStorage.getItem('lab.chatOpen')==='1'; }catch(e){ return false; } })(), chatSide:(()=>{ try{ return localStorage.getItem('lab.chatSide')==='1'; }catch(e){ return false; } })()
 };
 function blankDeck(){ return {id:uid6(), name:'New deck', strategy:'', bracket:3, budget:2, ownedOnly:false, cards:{cmd:[],main:[],maybe:[]}, analysis:null, suggestions:[], chat:[], updatedAt:Date.now()}; }
 // a saved playtest report this version can read: every opponent type present, with the fields the app uses
@@ -2699,24 +2728,32 @@ function sizePill(st){ return `<span class="pill ${st.total===100?'good':'bad'} 
 const claudeOff = () => S.sampleState==='none' || S.sampleState==='denied';
 const legalBad = st => st.checks.some(c=>c.s==='bad');
 
+// app name and logo (Sol Ring art by Mike Bierek, Commander 2021, via Scryfall)
+const APP_NAME = 'Ringforge', APP_SUB = 'Commander deck forge';
+const LOGO = `<img class="logo" src="img/brand-logo.webp" width="34" height="34" alt="">`;
 function renderRail(){
   const v=S.view;
   const decks = S.decks.map(d=>`<button data-act="go" data-v="deck:${esc(d.id)}" aria-current="${v==='deck:'+d.id}" title="${esc(d.name)}"><span class="ic ini">${esc(d.name.replace(/[^A-Za-z0-9 ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?')}</span><span class="t">${esc(d.name)}</span>${pips(ciOf(d))}</button>`).join('');
   document.querySelector('.shell').classList.toggle('rail-min', !!S.railMin);
   $('#rail').innerHTML = `<button class="railtog" data-act="rail-tog" aria-expanded="${!S.railMin}" aria-label="${S.railMin?'Expand the menu':'Collapse the menu'}" title="${S.railMin?'Expand the menu':'Collapse the menu'}">${S.railMin?'»':'«'}</button>
-    <div class="brand">
-      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="5" y="3" width="17" height="23" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(-8 13 15)"/><rect x="9" y="4" width="17" height="23" rx="2.5" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.6" transform="rotate(6 17 15)"/><circle cx="17.5" cy="15.5" r="3.4" fill="var(--panel)"/></svg>
-      <div><b>Spellbook</b><small>Commander deck lab</small></div>
-    </div>
+    <button type="button" class="brand" data-act="go" data-v="landing" title="About ${APP_NAME}" aria-current="${v==='landing'}">
+      ${LOGO}
+      <div><b>${APP_NAME}</b><small>${APP_SUB}</small></div>
+    </button>
     <div class="sect"><div class="eyebrow">Library</div><nav class="nav">
       <button data-act="go" data-v="home" aria-current="${v==='home'}" title="Home"><span class="ic">⌂</span><span class="t">Home</span></button>
+      <button data-act="go" data-v="decks" aria-current="${v==='decks'}" title="My decks"><span class="ic">▦</span><span class="t">My decks</span>${S.decks.length?`<span class="pill" style="padding:0 7px">${S.decks.length}</span>`:''}</button>
       <button data-act="go" data-v="health" aria-current="${v==='health'}" title="Health check"><span class="ic">✚</span><span class="t">Health check</span>${(()=>{ if (S.loading||dbStatus!=='ok') return ''; const n=S.decks.filter(d=>deckHealth(d).some(i=>i.s==='bad'||i.s==='warn')).length; return n?`<span class="pill warn" style="padding:0 7px">${n}</span>`:'<span class="pill good" style="padding:0 7px">✓</span>'; })()}</button>
       <button data-act="go" data-v="collection" aria-current="${v==='collection'}" title="Card tracker"><span class="ic">▤</span><span class="t">Card tracker</span></button>
       <button data-act="go" data-v="build" aria-current="${v==='build'}" title="Build a deck"><span class="ic">⚒</span><span class="t">Build a deck</span></button>
-      <button data-act="go" data-v="guide" aria-current="${v==='guide'}" title="Guide & FAQ"><span class="ic">?</span><span class="t">Guide & FAQ</span>${hasNews()?'<span class="pill acc" style="padding:0 7px">New</span>':''}</button>
     </nav></div>
     <div class="sect"><div class="eyebrow">Decks</div><nav class="nav">${decks}
       <button data-act="new-deck" title="New deck" aria-current="${v==='new'}"><span class="ic" style="color:var(--accent)">+</span><span class="t" style="color:var(--accent);font-weight:600">New deck</span></button></nav></div>
+    <div class="sect railfoot"><nav class="nav">
+      <button data-act="go" data-v="guide" aria-current="${v==='guide'}" title="Guide & FAQ"><span class="ic">?</span><span class="t">Guide & FAQ</span></button>
+      <button data-act="go" data-v="patch" aria-current="${v==='patch'}" title="Patch notes"><span class="ic">✎</span><span class="t">Patch notes</span>${hasNews()?'<span class="pill acc" style="padding:0 7px">New</span>':''}</button>
+      <button data-act="go" data-v="settings" aria-current="${v==='settings'}" title="Settings"><span class="ic">⚙</span><span class="t">Settings</span></button>
+    </nav></div>
     <div class="store-note">${S.store==='db'?'Saved to your account. Only you can see it.':S.store==='local'?(S.readOnly?'Saved in this browser only, because this page was shared with you to view.':'Saved in this browser only.'):''}<br>Card data from Scryfall, ${DATA_DATE.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}.</div>`;
 }
 
@@ -2755,11 +2792,43 @@ function homeLinks(){
     ${L('go','health','✚','Health check', sick?`${sick} deck${sick===1?' needs':'s need'} attention`:'Every deck looks fine')}
     ${L('go','collection','▤','Card tracker', `${spare.toLocaleString()} spare cards${buy?` · ${buy} to buy`:''}`)}
     ${buy?L('shop-copy','','$','Shopping list', `Copy the ${buy} card${buy===1?'':'s'} your plans want`):''}
-    ${L('go','guide','?','Guide & FAQ', hasNews()?'New: see what changed':'How everything works')}
+    ${L('go','guide','?','Guide & FAQ', 'How everything works')}
+    ${L('go','patch','✎','Patch notes', hasNews()?'New: see what changed':'Every update, newest first')}
   </div>`;
 }
-function renderHome(){
-  const cards = (dbStatus==='ok' ? S.decks.slice().sort((a,b)=>(b.cards.cmd.length?liveRatings(b).power:0)-(a.cards.cmd.length?liveRatings(a).power:0)) : S.decks).map(d=>{ const st=deckStatus(d); const open=d.suggestions.filter(s=>s.status==='open').length; const a=d.analysis;
+// Landing page: what the app is, with original spot illustrations in the Sol Ring palette
+const ILLO = (() => {
+  const bg = id => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b2047"/><stop offset="1" stop-color="#14101f"/></linearGradient><radialGradient id="${id}g" cx=".7" cy=".35" r=".6"><stop offset="0" stop-color="#b49cf5" stop-opacity=".45"/><stop offset="1" stop-color="#b49cf5" stop-opacity="0"/></radialGradient></defs><rect width="320" height="150" fill="url(#${id})"/><rect width="320" height="150" fill="url(#${id}g)"/>${[[28,22],[290,30],[250,120],[60,118],[180,16],[140,132]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.2" fill="#fff" opacity=".6"/>`).join('')}`;
+  const card = (x, y, r, fill='#3a2d5e', stroke='#c9962e') => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-26" y="-36" width="52" height="72" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="2"/><rect x="-20" y="-29" width="40" height="28" rx="2" fill="#5a4790"/><rect x="-20" y="4" width="40" height="3" rx="1.5" fill="#cfc7e2" opacity=".7"/><rect x="-20" y="11" width="28" height="3" rx="1.5" fill="#cfc7e2" opacity=".5"/></g>`;
+  const svg = (id, inner) => `<svg viewBox="0 0 320 150" role="img" aria-hidden="true">${bg(id)}${inner}</svg>`;
+  return {
+    plan: svg('il1', `${card(110,78,-8)}${card(210,74,7,'#3a2d5e','#b49cf5')}<path d="M140 60 C160 44 176 44 190 56" fill="none" stroke="#e2c46e" stroke-width="3" stroke-linecap="round"/><path d="M186 48 l6 8 -10 2" fill="none" stroke="#e2c46e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M182 98 C164 112 148 112 134 100" fill="none" stroke="#b49cf5" stroke-width="3" stroke-linecap="round"/><path d="M138 108 l-6 -8 10 -2" fill="none" stroke="#b49cf5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`),
+    play: svg('il2', `<g stroke="#5a4790" stroke-width="1">${[40,70,100].map(y=>`<line x1="40" y1="${y}" x2="280" y2="${y}"/>`).join('')}</g><polyline points="40,118 80,104 120,108 160,82 200,74 240,52 280,40" fill="none" stroke="#e2c46e" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><polyline points="40,122 80,118 120,112 160,110 200,100 240,96 280,90" fill="none" stroke="#b49cf5" stroke-width="2.5" stroke-dasharray="5 6" stroke-linecap="round"/><g transform="translate(70 46) rotate(-12)"><rect x="-15" y="-15" width="30" height="30" rx="6" fill="#efe9fb"/><circle cx="-6" cy="-6" r="3" fill="#2b2047"/><circle cx="6" cy="6" r="3" fill="#2b2047"/><circle cx="6" cy="-6" r="3" fill="#2b2047"/><circle cx="-6" cy="6" r="3" fill="#2b2047"/></g><circle cx="280" cy="40" r="6" fill="#e2c46e"/>`),
+    build: svg('il3', `${card(118,76,-14,'#2f2550','#5a4790')}${card(160,70,0)}${card(202,76,14,'#2f2550','#5a4790')}<circle cx="160" cy="62" r="17" fill="none" stroke="#e2c46e" stroke-width="5"/><circle cx="160" cy="62" r="17" fill="none" stroke="#fff6d5" stroke-width="1" opacity=".6"/><g stroke="#e2c46e" stroke-width="2" stroke-linecap="round" opacity=".8">${[0,60,120,180,240,300].map(a=>`<line x1="160" y1="30" x2="160" y2="24" transform="rotate(${a} 160 62)"/>`).join('')}</g>`),
+    coll: svg('il4', `${[0,1,2,3].map(i=>`<rect x="${70+i*8}" y="${38+i*6}" width="60" height="80" rx="5" fill="${i===3?'#3a2d5e':'#2f2550'}" stroke="${i===3?'#c9962e':'#5a4790'}" stroke-width="2"/>`).join('')}<g transform="translate(150 40)">${[0,1,2,3].map(i=>`<rect x="40" y="${i*20}" width="120" height="12" rx="6" fill="#2f2550"/><rect x="40" y="${i*20}" width="${[96,70,108,44][i]}" height="12" rx="6" fill="${i%2?'#b49cf5':'#e2c46e'}"/>`).join('')}</g>`),
+  };
+})();
+function landingHtml(first){
+  const nOpp = typeof OPP_KEYS!=='undefined' ? OPP_KEYS.length : 19;
+  const feat = (k, v, title, text) => `<button type="button" class="lcard" data-act="${first&&v==='home'?'gjump':'go'}" data-v="${first&&v==='home'?'import-panel':v}">${ILLO[k]}<b>${title}</b><span>${text}</span></button>`;
+  return `<div class="apphero lhero"><div><div class="eyebrow">${APP_NAME} · ${APP_SUB}</div><h1>Forge Commander decks that win</h1>
+      <p>Paste a decklist and get a plan of swaps, letter grades for every job your deck does, and thousands of playtest games against the tables you actually face.</p>
+      <div class="cta">${first?`<button class="btn primary" data-act="gjump" data-v="import-panel">Paste a decklist</button>`:`<button class="btn primary" data-act="go" data-v="home">Go to your decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn" data-act="go" data-v="guide">Read the guide</button></div>
+      <div class="lstats"><div><b>3,000</b><span>games per playtest</span></div><div><b>${nOpp}</b><span>opponent archetypes</span></div><div><b>~1,000</b><span>commanders with EDHREC data</span></div></div></div></div>
+    <div class="lfeat">
+      ${feat('plan', 'home', 'A plan for every deck', 'Swaps that raise the win rate, from your own cards first, each with the reason that matters most.')}
+      ${feat('play', 'home', 'Playtest before you play', `Simulated 2-, 3- and 4-player games against ${nOpp} kinds of opponents, with how you win and how you lose.`)}
+      ${feat('build', 'build', 'Build from your collection', 'Ranked commanders you can build today, with fun, complexity, power and the cost to finish.')}
+      ${feat('coll', 'collection', 'Track every card', 'Where every copy lives: spare, in a deck, or wanted by a plan. One shopping list for the rest.')}
+    </div>
+    <section class="panel gsec" style="max-width:none"><h2>How it works</h2><ol class="lsteps">
+      <li><p><b>Add a deck.</b> Paste a list from Moxfield, Archidekt, ManaBox or Arena, with the commander under a “Commander” heading.</p></li>
+      <li><p><b>Add your collection</b> (optional) on the Card tracker, so suggestions use cards you already own.</p></li>
+      <li><p><b>Follow the plan.</b> Swap, skip or lock cards, ask Claude about the deck, and watch the grades move.</p></li></ol></section>`;
+}
+function renderLanding(){ $('#view').innerHTML = `${dbBanner()}${landingHtml(!S.decks.length)}`; }
+// one deck's tile, on Home and My decks
+function deckCard(d){ const st=deckStatus(d); const open=d.suggestions.filter(s=>s.status==='open').length; const a=d.analysis;
     const nm = dbStatus==='ok' ? nextMove(d) : null; const lp = dbStatus==='ok'&&d.cards.cmd.length ? r1(liveRatings(d).power) : null; const sr = d.simReport;
     return `<button class="deck-card" data-act="go" data-v="deck:${esc(d.id)}">
       ${d.cards.cmd[0]&&IMG_INDEX&&IMG_INDEX.has(norm(d.cards.cmd[0].name))?`<span class="hero-bg" data-img="${esc(norm(d.cards.cmd[0].name))}" aria-hidden="true"></span>`:''}
@@ -2767,19 +2836,17 @@ function renderHome(){
       <div class="row">${sizePill(st)}<span class="pill ${legalBad(st)?'bad':'good'}">${legalBad(st)?'Not legal yet':'Legal'}</span>${bracketPill(d, st)}${a?`<span class="pill ${st.stale?'':'acc'}">${st.stale?'Changed since analysis':esc(a.archetype||'Analyzed')}</span>`:''}</div>
       <dl class="kv"><dt>${a?'Power grade':'Power grade (estimate)'}</dt><dd>${dbStatus==='ok'&&d.cards.cmd.length?pgHtml(liveRatings(d).power, {num:true}):'–'}</dd><dt>Ramp · draw · removal</dt><dd class="num">${st.roles.ramp||0} · ${st.roles.draw||0} · ${st.roles.removal||0}</dd><dt>Avg. mana value</dt><dd class="num">${st.avgMv?st.avgMv.toFixed(2):'–'}</dd><dt>Plan</dt><dd><span class="num">${dbStatus==='ok'&&(d.suggestions.length||EDH)?planRows(d).rows.filter(IN_PLAN).length:0}</span> changes</dd>${sr?`<dt>Playtest wins</dt><dd class="num">${sr.win[4]}% <span class="muted">(4 players)</span></dd>`:''}</dl>
       ${nm?`<div class="dnext"><span class="eyebrow">Next</span> ${esc(nm.short||(nm.t.length>110?nm.t.slice(0,108)+'…':nm.t))}</div>`:''}
-    </button>`; }).join('');
+    </button>`; }
+function renderHome(){
+  const cards = (dbStatus==='ok' ? S.decks.slice().sort((a,b)=>(b.cards.cmd.length?liveRatings(b).power:0)-(a.cards.cmd.length?liveRatings(a).power:0)) : S.decks).map(deckCard).join('');
   setTimeout(()=>fillTileImages(),0);
   $('#view').innerHTML = `${dbBanner()}
-    <div class="row"><div><div class="eyebrow">Spellbook</div><h1>Home</h1></div><span class="spacer"></span>${S.bulk?'':`<button class="btn" data-act="analyze-all" ${claudeOff()||dbStatus!=='ok'||!S.decks.length?'disabled':''} title="${esc(claudeOff()?'Claude isn’t available here':(()=>{ const n=S.decks.filter(d=>d.cards.cmd.length).length, st=S.decks.filter(d=>d.cards.cmd.length && (!d.analysis || deckStatus(d).stale)).length; return `${st?`${st} changed since analysis · `:''}about ${Math.max(1, Math.round(anaAvg()*n/60000))} min for ${n}`; })())}">Analyze all decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn primary" data-act="new-deck">+ New deck</button></div>
+    ${S.decks.length?'':landingHtml(true)}
+    ${!S.decks.length?'':`<div class="apphero"><div><div class="eyebrow">Commander deck forge</div><h1>${APP_NAME}</h1><p>Tune every deck you own, playtest it, and build new ones from your collection.</p></div></div>`}
+    <div class="row"><span class="spacer"></span>${S.bulk?'':`<button class="btn" data-act="analyze-all" ${claudeOff()||dbStatus!=='ok'||!S.decks.length?'disabled':''} title="${esc(claudeOff()?'Claude isn’t available here':(()=>{ const n=S.decks.filter(d=>d.cards.cmd.length).length, st=S.decks.filter(d=>d.cards.cmd.length && (!d.analysis || deckStatus(d).stale)).length; return `${st?`${st} changed since analysis · `:''}about ${Math.max(1, Math.round(anaAvg()*n/60000))} min for ${n}`; })())}">Analyze all decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn primary" data-act="new-deck">+ New deck</button></div>
     ${S.bulk?bulkBar():''}${S.bulkMsg&&!S.bulk?`<p class="${S.bulkErr?'err':'muted'} small" style="margin:0">${esc(S.bulkMsg)}</p>`:''}
     ${S.loadErr?`<p class="err">${esc(S.loadErr)}</p>`:''}
-    ${S.decks.length?`<div class="row" style="align-items:baseline"><h2 style="margin:0">Your decks</h2><span class="muted small">Strongest first by power grade. Open one for its plan, curve and playtest.</span></div><div class="deck-grid">${cards}</div>`:`<div class="panel welcome"><div class="eyebrow">Welcome</div><h2>Build better Commander decks</h2>
-      <ol class="steps">
-        <li><b>Paste a decklist</b> below (from Moxfield, Archidekt, ManaBox or Arena). That’s all you need: suggestions, ratings, a mana check and a 3,000-game playtest come from the deck alone.</li>
-        <li><b>Optional: import your collection</b> on the <button class="linkbtn" data-act="go" data-v="collection">Card tracker</button> page (a ManaBox CSV, or any list). Then suggestions can use cards you already own.</li>
-      </ol>
-      <p style="margin:0"><button class="linkbtn" data-act="go" data-v="guide">Read the guide</button> for a tour of everything Spellbook does.</p>
-      <p class="muted small" style="margin:0">${S.readOnly?'This page was shared with you to view or comment, so your decks and collection are kept in this browser only. Come back in the same browser to find them.':'Your decks and collection are saved privately to your account. Nobody else can see them, including whoever shared this page with you.'}</p></div>`}
+    ${S.decks.length?`<div class="row" style="align-items:baseline"><h2 style="margin:0">Your decks</h2><span class="muted small">Strongest first by power grade. Open one for its plan, curve and playtest.</span><span class="spacer"></span><button class="btn sm" data-act="go" data-v="decks">Compare, search and filter ›</button></div><div class="deck-grid">${cards}</div>`:`<p class="muted small" style="margin:0">${S.readOnly?'This page was shared with you to view or comment, so your decks and collection are kept in this browser only. Come back in the same browser to find them.':'Your decks and collection are saved privately to your account. Nobody else can see them, including whoever shared this page with you.'}</p>`}
     ${homeLinks()}
     ${(()=>{ const c=cardOfTheDay(); if (!c) return ''; setTimeout(()=>fillTileImages(),0); return `<div class="panel cotd"><button type="button" class="ptcard cardlink" data-card="${esc(c.i.name)}" data-img="${esc(norm(c.i.name))}"><span class="ptname">${esc(c.i.name)}</span><span class="ptmeta">${c.i.cost?syms(c.i.cost):''}</span></button>
       <div style="flex:1;min-width:240px"><div class="eyebrow">Card of the day · a spare from your collection</div><h2>${cl(c.i.name)} ${priceTag(c.i.price)}</h2>
@@ -3605,7 +3672,7 @@ function renderBuild(){
         ${open?howPanel(x, true):''}</div>`; }).join('')}</div>${list.length>shown.length?`<div><button class="btn" data-act="bf-more">Show more</button></div>`:''}`:S.bEstBusy?'':'<p class="muted">No commanders match these filters.</p>'}
     </div>`;
 }
-let CHANGES = null; fetch('changelog.json').then(r=>r.ok?r.json():null).then(j=>{ CHANGES = j; if (S.view==='guide' || !S.loading) renderRail(); }).catch(()=>{});
+let CHANGES = null; fetch('changelog.json').then(r=>r.ok?r.json():null).then(j=>{ CHANGES = j; if (S.view==='patch') render(); else if (!S.loading) renderRail(); }).catch(()=>{});
 const seenNews = () => { try{ return localStorage.getItem('lab.seenChanges')||''; }catch(e){ return ''; } };
 const hasNews = () => CHANGES && CHANGES.length && CHANGES[0].date > seenNews();
 const FAQ = [
@@ -3628,12 +3695,11 @@ const FAQ = [
   ['How do I share it with friends?', 'Share the app’s link from the claude.ai Share menu. Each friend signs in and gets their own private decks and collection.'],
 ];
 function renderGuide(){
-  try{ if (CHANGES && CHANGES[0]) localStorage.setItem('lab.seenChanges', CHANGES[0].date); }catch(e){}
   const sec = (id, title, body) => `<section class="panel gsec" id="g-${id}"><h2>${title}</h2>${body}</section>`;
   const opp = OPP_KEYS.map(k=>`<li><b>${esc(OPP_TYPES[k].name)}</b>: ${esc(OPP_TYPES[k].blurb)}</li>`).join('');
   $('#view').innerHTML = `${dbBanner()}
-    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Help</div><h1>Guide & FAQ</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">What Spellbook does, how to get the most out of it, and answers to common questions.</p></div></div>
-    <nav class="gtoc panel" aria-label="Guide sections">${[['start','Getting started'],['home','Home'],['deck','Your deck page'],['plan','The plan and suggestions'],['play','Playtest'],['build','Build a deck'],['coll','Card tracker'],['claude','Ask Claude'],['news','What’s new'],['faq','FAQ']].map(([k,l])=>`<a href="#g-${k}" data-act="gjump" data-v="g-${k}">${l}</a>`).join('')}</nav>
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Help</div><h1>Guide & FAQ</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">What ${APP_NAME} does, how to get the most out of it, and answers to common questions.</p></div></div>
+    <nav class="gtoc panel" aria-label="Guide sections">${[['start','Getting started'],['home','Home'],['deck','Your deck page'],['plan','The plan and suggestions'],['play','Playtest'],['build','Build a deck'],['coll','Card tracker'],['claude','Ask Claude'],['faq','FAQ']].map(([k,l])=>`<a href="#g-${k}" data-act="gjump" data-v="g-${k}">${l}</a>`).join('')}</nav>
     ${sec('start', 'Getting started', `<ol class="steps">
       <li><b>Add a deck.</b> Press <b>+ New deck</b>, search for your commander, then paste the other 99 from Moxfield, Archidekt, ManaBox, Arena or a text file. The page counts the cards and flags any it doesn’t recognize as you paste. That’s all you need.</li>
       <li><b>Add your collection (optional).</b> On the <b>Card tracker</b>, type cards into the add box or paste a list / upload a ManaBox CSV. Suggestions then prefer cards you own, and Build a deck ranks commanders by what you have.</li>
@@ -3664,9 +3730,88 @@ function renderGuide(){
       <p>It reports how the deck usually wins and loses, how it feels to play (a Fun and a Variety gauge, with the good and not so good sides: dead turns, big turns, interaction, swingy games, games that play out the same way), its best and worst matchups, how it recovers from board wipes, mulligans, and which cards it wins more with. Each swap in your plan is also playtested on its own. Its weaknesses feed straight into the suggestions: if Voltron players beat you, cheap instant removal moves up; if wide boards overrun you, board wipes do. Log your real games and it calibrates to your table.</p>`)}
     ${sec('build', 'Build a deck', `<p>Pick a commander, or let the app rank commanders by how much of their most-played cards you already own. Each commander shows a Fun gauge and a Complexity meter (rules of thumb from its themes, colors, abilities and popularity) and, worked out on its own from a deck built with your cards, its power, estimated bracket, a quick playtest win rate and the cost to finish. Press <b>How it plays</b> for its game plan turn by turn, what each of its themes means, why it scored as it did, and a full 3,000-game playtest. Filter by colors, deck type, themes, complexity, bracket, fun, power, win rate, cost and coverage (pick several in each group), or sort by any of them. For any commander you get three 100-card builds: <b>From your collection</b>, a <b>Bracket 3 build</b> with only the upgrades it takes to reach bracket 3 strength, and <b>No budget</b>. Each shows power, bracket, cards owned and what you’d need to buy. Commanders with Partner or a Background let you pick the second commander. One click turns a build into a deck.</p>`)}
     ${sec('coll', 'Card tracker', `<p>Every card you own and where each copy is: spare, in a deck, or needed by a plan. Add cards with the quick-add box or any card’s popup, paste a list, or upload a ManaBox CSV. The shopping list collects every card your plans need that you don’t own.</p>`)}
-    ${sec('claude', 'Ask Claude', `<p>Press <b>✦ Ask Claude</b> on any deck to chat about it. Claude sees the deck, the plan, the playtest and your notes, can search cards and change your plan for you: add swaps, change what a swap cuts, take swaps out, skip cards and lock the ones you love. Each change shows under Claude’s reply with Undo. Turn off <b>Claude edits the plan</b> at the top of the chat if you’d rather press Apply on each change yourself. <b>Re-analyze</b> runs the whole check: Claude reads the deck, the playtest runs, Claude checks the plan, and the playtest runs again on the result. A progress bar shows how far along it is and about how long is left. <b>Analyze all decks</b> on Home does the same for every deck, one after another. A new deck you import or build is analyzed on its own, once, as soon as it has 100 recognized cards. When you change three or more cards, the deck is re-analyzed on its own a minute and a half later (at most every 10 minutes); you can turn that off in any deck’s Settings tab (it applies to all decks). Each analysis uses Claude, so it counts toward your Claude usage.</p>`)}
-    ${sec('news', 'What’s new', CHANGES ? CHANGES.slice(0, 8).map(c=>`<div class="gnews"><div class="eyebrow">${esc(c.date)}</div><b>${esc(c.title)}</b><ul class="list-plain gl">${c.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`).join('') : '<p class="muted">Loading…</p>')}
+    ${sec('claude', 'Ask Claude', `<p>Press <b>✦ Ask Claude</b> on any deck to chat about it. Claude sees the deck, the plan, the playtest and your notes, can search cards and change your plan for you: add swaps, change what a swap cuts, take swaps out, skip cards and lock the ones you love. Each change shows under Claude’s reply with Undo. Turn off <b>Claude edits the plan</b> at the top of the chat if you’d rather press Apply on each change yourself. <b>Re-analyze</b> runs the whole check: Claude reads the deck, the playtest runs, Claude checks the plan, and the playtest runs again on the result. A progress bar shows how far along it is and about how long is left. <b>Analyze all decks</b> on Home does the same for every deck, one after another. A new deck you import or build is analyzed on its own, once, as soon as it has 100 recognized cards. When you change three or more cards, the deck is re-analyzed on its own a minute and a half later (at most every 10 minutes); you can turn that off in Settings, at the bottom of the menu. Each analysis uses Claude, so it counts toward your Claude usage.</p>`)}
     ${sec('faq', 'FAQ', FAQ.map(([q,a])=>`<details class="faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join(''))}`;
+}
+// Patch notes: every changelog.json entry, newest first (opening it clears the New badge)
+function renderPatch(){
+  const seen = seenNews();
+  if (CHANGES && CHANGES[0] && CHANGES[0].date > seen){ try{ localStorage.setItem('lab.seenChanges', CHANGES[0].date); }catch(e){} renderRail(); }
+  const lim = S.patchLimit || 10;
+  const list = CHANGES ? CHANGES.slice(0, lim).map(c=>`<section class="panel gsec gnews"><div class="eyebrow">${esc(c.date)}${seen && c.date>seen?' <span class="pill acc" style="padding:0 7px">New</span>':''}</div><h2>${esc(c.title)}</h2><ul class="list-plain gl">${c.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></section>`).join('') : '<p class="muted">Loading…</p>';
+  $('#view').innerHTML = `${dbBanner()}
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Updates</div><h1>Patch notes</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">What changed in ${APP_NAME}, newest first.</p></div></div>
+    ${list}${CHANGES && CHANGES.length>lim?`<div><button class="btn" data-act="patch-more">Show older updates</button></div>`:''}`;
+}
+// My decks: every deck side by side, with search, filters, sorting and a table or tile view
+const DK_SORT = {power:'Power grade', win:'Playtest win rate', bracket:'Bracket', name:'Name', updated:'Recently changed', plan:'Plan changes', size:'Card count'};
+function deckRow(d){
+  const st = deckStatus(d), ok = dbStatus==='ok' && d.cards.cmd.length;
+  return {d, st, power: ok ? liveRatings(d).power : null, win: d.simReport && d.simReport.win ? d.simReport.win[4] : null,
+    plan: dbStatus==='ok' && (d.suggestions.length||EDH) ? planRows(d).rows.filter(IN_PLAN).length : 0, cmd: d.cards.cmd.map(c=>c.name).join(' & ')};
+}
+function renderDecks(){
+  const f = S.dk || (S.dk = {q:'', colors:[], cmode:'incl', br:'all', legal:'all', sort:'power', view:(()=>{ try{ return localStorage.getItem('lab.dkView')||'cards'; }catch(e){ return 'cards'; } })()});
+  const q = f.q.trim().toLowerCase();
+  let rows = S.decks.map(deckRow);
+  const all = rows.length;
+  rows.forEach(r=>{ r.hit = ''; if (!q) return; const d=r.d;
+    if (d.name.toLowerCase().includes(q) || r.cmd.toLowerCase().includes(q) || (d.analysis && (d.analysis.archetype||'').toLowerCase().includes(q))) r.hit='name';
+    else { const c = [...d.cards.cmd, ...d.cards.main].find(c=>c.name.toLowerCase().includes(q)); if (c) r.hit = c.name; } });
+  if (q) rows = rows.filter(r=>r.hit);
+  if (f.colors.length){ const want = new Set(f.colors); rows = rows.filter(r=>{ const ci = r.st.ci; return f.cmode==='exact' ? ci.size===want.size && [...want].every(c=>ci.has(c)) : f.cmode==='within' ? [...ci].every(c=>want.has(c)) : [...want].every(c=>ci.has(c)); }); }
+  if (f.br!=='all') rows = rows.filter(r=>String(r.st.bracket.est)===f.br);
+  if (f.legal!=='all') rows = rows.filter(r=>f.legal==='legal' ? !legalBad(r.st) : legalBad(r.st));
+  const by = {power:(a,b)=>(b.power??-1)-(a.power??-1), win:(a,b)=>(b.win??-1)-(a.win??-1), bracket:(a,b)=>b.st.bracket.est-a.st.bracket.est||(b.power??-1)-(a.power??-1), name:(a,b)=>a.d.name.localeCompare(b.d.name), updated:(a,b)=>(b.d.updatedAt||0)-(a.d.updatedAt||0), plan:(a,b)=>b.plan-a.plan, size:(a,b)=>b.st.total-a.st.total}[f.sort] || ((a,b)=>0);
+  rows.sort(by);
+  const withP = rows.filter(r=>r.power!=null), avgP = withP.length ? sum(withP.map(r=>r.power))/withP.length : null;
+  const best = withP.slice().sort((a,b)=>b.power-a.power)[0];
+  const colorN = c => rows.filter(r=>r.st.ci.has(c)).length;
+  const sel = (id, label, val, opts) => `<div class="field"><label for="${id}">${label}</label><select id="${id}">${opts.map(([v,l])=>`<option value="${v}" ${val===v?'selected':''}>${l}</option>`).join('')}</select></div>`;
+  const ago = t => { if (!t) return '–'; const n = daysSince(t); return n<=0?'Today':n===1?'Yesterday':n<30?`${n} days ago`:new Date(t).toLocaleDateString('en-US',{month:'short',day:'numeric'}); };
+  const hitNote = r => r.hit && r.hit!=='name' ? `<div class="muted small">Has ${esc(r.hit)}</div>` : '';
+  const table = `<div class="tbl-wrap panel" style="padding:0"><table class="dktbl"><thead><tr><th>Deck</th><th>Colors</th><th>Power</th><th>Bracket</th><th class="r">Wins (4p)</th><th class="r">Ramp · draw · removal</th><th class="r">Avg. MV</th><th class="r">Cards</th><th class="r">Plan</th><th>Changed</th></tr></thead><tbody>${rows.map(r=>{ const d=r.d, st=r.st; return `<tr data-act="go" data-v="deck:${esc(d.id)}" tabindex="0" class="dkrow">
+      <td class="nm"><div class="row" style="gap:10px;flex-wrap:nowrap">${d.cards.cmd[0]?`<span class="dthumb sm" data-img="${esc(norm(d.cards.cmd[0].name))}"></span>`:''}<div style="min-width:0"><b>${esc(d.name)}</b><div class="muted small">${esc(r.cmd||'No commander')}</div>${hitNote(r)}</div></div></td>
+      <td>${pips(st.ci)}</td><td>${r.power!=null?pgHtml(r.power,{num:true}):'–'}</td><td>${bracketPill(d, st)}</td>
+      <td class="r num">${r.win!=null?r.win+'%':'–'}</td><td class="r num">${st.roles.ramp||0} · ${st.roles.draw||0} · ${st.roles.removal||0}</td><td class="r num">${st.avgMv?st.avgMv.toFixed(2):'–'}</td>
+      <td class="r"><span class="num ${st.total===100?'':'warn-t'}">${st.total}</span>${legalBad(st)?' <span class="pill bad">Not legal</span>':''}</td><td class="r num">${r.plan}</td><td class="muted small">${ago(d.updatedAt)}</td></tr>`; }).join('')}</tbody></table></div>`;
+  const tiles = `<div class="deck-grid">${rows.map(r=>r.hit&&r.hit!=='name' ? deckCard(r.d).replace('</h3></div>', `</h3><div class="muted small">Has ${esc(r.hit)}</div></div>`) : deckCard(r.d)).join('')}</div>`;
+  setTimeout(()=>fillTileImages(),0);
+  $('#view').innerHTML = `${dbBanner()}
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Library</div><h1>My decks</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">All your decks side by side. Search by name, commander or any card in the deck, filter, and sort to compare.</p></div><button class="btn primary" data-act="new-deck">+ New deck</button></div>
+    ${all?`<div class="grid4 dkstats">
+      <div class="panel stat"><b class="num">${all}</b><span>deck${all===1?'':'s'}${rows.length!==all?` · ${rows.length} shown`:''}</span></div>
+      <div class="panel stat"><b>${avgP!=null?pgHtml(avgP,{num:true}):'–'}</b><span>average power${rows.length!==all?' (shown)':''}</span></div>
+      <div class="panel stat"><b style="font-size:18px">${best?esc(best.d.name):'–'}</b><span>strongest${best?` · ${PGR(best.power)}`:''}</span></div>
+      <div class="panel stat"><div class="dkcolors">${'WUBRG'.split('').map(c=>`<span title="${colorN(c)} deck${colorN(c)===1?'':'s'}"><span class="pip ${c}">${c}</span><b class="num">${colorN(c)}</b></span>`).join('')}</div><span>decks per color</span></div></div>
+    <div class="panel dkbar">
+      <div class="field" style="flex:2 1 240px;max-width:none"><label for="dk-q">Search</label><input id="dk-q" type="search" placeholder="Deck, commander, theme or card" value="${esc(f.q)}"></div>
+      <div class="field"><label>Colors</label><div class="dkpick" role="group" aria-label="Colors">${'WUBRG'.split('').map(c=>`<button type="button" class="pipbtn ${f.colors.includes(c)?'on':''}" data-act="dk-color" data-v="${c}" aria-pressed="${f.colors.includes(c)}" title="${{W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'}[c]}"><span class="pip ${c}">${c}</span></button>`).join('')}</div></div>
+      ${f.colors.length?sel('dk-cmode','Match','incl'===f.cmode?'incl':f.cmode,[['incl','Including'],['exact','Exactly'],['within','Within']]):''}
+      ${sel('dk-br','Bracket',f.br,[['all','Any'],...[1,2,3,4,5].map(b=>[String(b),`${b} · ${BRACKETS[b]}`])])}
+      ${sel('dk-legal','Status',f.legal,[['all','Any'],['legal','Legal'],['not','Not legal yet']])}
+      ${sel('dk-sort','Sort by',f.sort,Object.entries(DK_SORT))}
+      <div class="field"><label>View</label><div class="seg" role="group" aria-label="View">${[['cards','Tiles'],['table','Table']].map(([k,l])=>`<button type="button" data-act="dk-view" data-v="${k}" class="${f.view===k?'on':''}" aria-pressed="${f.view===k}">${l}</button>`).join('')}</div></div>
+      ${q||f.colors.length||f.br!=='all'||f.legal!=='all'?`<button class="btn sm ghost" data-act="dk-clear" style="align-self:flex-end">Clear filters</button>`:''}
+    </div>
+    ${rows.length ? (f.view==='table' ? table : tiles) : '<p class="muted">No decks match. Try another search or clear the filters.</p>'}`
+    : `<div class="panel"><p style="margin:0">No decks yet. Press <b>+ New deck</b> to add one, or <button class="linkbtn" data-act="go" data-v="build">build one</button> from your collection.</p></div>`}`;
+}
+// Settings: options that apply to the whole app (deck-by-deck options stay in each deck's Settings tab)
+function renderSettings(){
+  const ck = (id, on, text) => `<label class="row small" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="${id}" ${on?'checked':''}> <span>${text}</span></label>`;
+  $('#view').innerHTML = `${dbBanner()}
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">${APP_NAME}</div><h1>Settings</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">Options for the whole app. Each deck’s name, notes, target bracket and locked cards are in that deck’s Settings tab.</p></div></div>
+    <section class="panel gsec"><h2>Analysis</h2>
+      ${ck('auto-ana', S.prefs.autoAna!==false, 'Analyze a new deck on its own once it has 100 cards, and re-analyze automatically once 3 or more cards have changed since the last analysis (runs after a minute and a half without edits, at most every 10 minutes). Each analysis counts toward your Claude usage.')}</section>
+    <section class="panel gsec"><h2>Plans and your collection</h2>
+      ${ck('proven-own', S.prefs.provenOwn!==false, 'Only keep swaps from my collection that the playtest confirms raise the win rate (a deck stays as it is once it’s the best your cards make it).')}
+      ${ck('pref-decks-owned', !!S.prefs.decksOwned, 'Count the cards in my decks as owned. Leave this on if your collection export doesn’t include the cards in your decks.')}</section>
+    <section class="panel gsec"><h2>Layout</h2>
+      ${ck('pref-rail-min', !!S.railMin, 'Shrink the side menu to icons (same as the « button at its top).')}</section>
+    <section class="panel gsec"><h2>Your data</h2>
+      <p>${S.store==='db'?'Your decks, collection and settings are saved to your account. Only you can see them.':S.readOnly?'Your decks, collection and settings are saved in this browser only, because this page was shared with you to view.':'Your decks, collection and settings are saved in this browser only.'} Card data from Scryfall, ${DATA_DATE.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}.</p>
+      <p>Backups are made every week. <button class="linkbtn" data-act="go" data-v="health">Open the Health check</button> to restore one.</p></section>`;
 }
 function renderCollection(){
   const all = trackerData(); const f = S.collFilter.toLowerCase(); const tf = S.trk || (S.trk={where:'all', sort:'name', limit:150});
@@ -3753,7 +3898,7 @@ function renderDeck(d){
     </div>
     ${busy?(busy.err?`<p class="err" style="margin:0">${esc(busy.err)}</p>`:busy.frac!=null?`<div class="progbox"><div class="row" style="gap:8px"><span class="spin"></span><span id="busy-text" style="flex:1">${esc(busy.text||'')}</span><span class="muted small" id="busy-eta">${busy.left!=null?fmtLeft(busy.left):''}</span></div><div class="pbar"><i id="busy-bar" style="width:${((busy.frac||0)*100).toFixed(1)}%"></i></div>${busy.auto?`<p class="muted small" style="margin:4px 0 0">${busy.first?'Analyzing on its own now that the deck has 100 cards':'Re-analyzing on its own after your changes'}. You can keep working.</p>`:''}</div>`:`<div class="working"><span class="spin"></span><span id="busy-text">${esc(busy.text)}</span></div>`):''}
   </div>
-  <div class="deck-layout ${S.chatOpen?'chat-on':''}">
+  <div class="deck-layout ${S.chatOpen?'chat-on':''} ${S.chatSide?'chat-side':''}">
     <section style="min-width:0">
       <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="tab" data-t="${k}" aria-selected="${S.tab===k}">${esc(l)}</button>`).join('')}</div>
       <div class="tabpanel">${S.tab==='status'?tabStatus(d,st):S.tab==='sugg'?tabSugg(d):S.tab==='roast'?tabRoast(d):S.tab==='maybe'?tabMaybe(d):S.tab==='play'?tabPlay(d):S.tab==='curve'?tabCurve(d):S.tab==='list'?tabList(d,st):tabSettings(d)}</div>
@@ -6273,8 +6418,7 @@ function tabSettings(d){
     <div class="field"><label for="st-strategy">Notes for Claude: game plan, what bugs you, what you enjoy</label><textarea id="st-strategy" placeholder="e.g. Feels unfocused. Gets big but can’t close games. No recursion after wipes.">${esc(d.strategy)}</textarea></div>
     <div class="field"><label for="st-bracket">Target bracket</label><select id="st-bracket"><option value="0" ${goalBr(d)?'':'selected'}>No limit: as strong as possible</option>${[1,2,3,4,5].map(b=>`<option value="${b}" ${goalBr(d)===b?'selected':''}>${b} · ${BRACKETS[b]}</option>`).join('')}</select>
       <p class="muted small" style="margin:4px 0 0">${goalBr(d)?`Bracket ${goalBr(d)} allows ${esc(BR_SAY[goalBr(d)])}. The plan, the card suggestions and Claude keep the deck inside it and push it toward the top of the bracket (power about ${BR_POWER[goalBr(d)][0]}–${BR_POWER[goalBr(d)][1]}); the playtest seats it at a bracket ${goalBr(d)} table.`:'Every plan aims for the highest win rate, using your own cards first and then the best cards to buy. Pick a bracket to build for your playgroup instead.'} It plays like bracket ${deckStatus(d).bracket.est} now.</p></div>
-    <label class="row small" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="proven-own" ${S.prefs.provenOwn===false?'':'checked'}> Only keep swaps from my collection that the playtest confirms raise the win rate (a deck stays as it is once it’s the best your cards make it)</label>
-    <label class="row small" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="auto-ana" ${S.prefs.autoAna===false?'':'checked'}> Analyze a new deck on its own once it has 100 cards, and re-analyze automatically once 3 or more cards have changed since the last analysis (all decks; runs after a minute and a half without edits, at most every 10 minutes)</label>
+    <p class="muted small" style="margin:0">Options for all decks, like automatic re-analysis, are in <button class="linkbtn" data-act="go" data-v="settings">Settings</button>.</p>
     <div class="field"><label>Locked cards and preferences</label>
       ${(d.likes && (d.likes.keep.length||d.likes.avoid.length)) || reviewKeeps(d).length ? `<div class="grid2"><div><div class="eyebrow">🔒 Locked: never cut</div><div class="chips">${((d.likes&&d.likes.keep)||[]).map((x,i)=>`<span class="lchip">${cl(x.name)}${x.why&&x.why!=='locked'?`<span class="muted small" title="${esc(x.why)}">· your note</span>`:''}<button class="iconbtn" data-act="unlike" data-v="keep:${i}" aria-label="Unlock ${esc(x.name)}">✕</button></span>`).join('')}${reviewKeeps(d).filter(n=>!((d.likes&&d.likes.keep)||[]).some(x=>norm(x.name)===norm(n))).map(n=>`<span class="lchip">${cl(n)}<span class="muted small">· Hall of Fame</span><button class="iconbtn" data-act="unkeep-rev" data-v="${esc(n)}" aria-label="Stop protecting ${esc(n)}">✕</button></span>`).join('')}</div>${!((d.likes&&d.likes.keep)||[]).length&&!reviewKeeps(d).length?'<span class="muted small">None</span>':''}</div><div><div class="eyebrow">Don’t suggest</div>${((d.likes&&d.likes.avoid)||[]).map((x,i)=>`<div class="row small" style="gap:6px">${cl(x.name)}<span class="muted">${esc(x.why)}</span><button class="iconbtn" data-act="unlike" data-v="avoid:${i}" aria-label="Forget">✕</button></div>`).join('')||'<span class="muted small">None</span>'}</div></div>` : '<span class="muted small">None yet. Use “Push back” on a swap you disagree with, and the app remembers it here.</span>'}</div>
     <hr style="border:0;border-top:1px solid var(--line);width:100%;margin:4px 0">
@@ -6303,7 +6447,7 @@ function chatMsgs(d){
 function chatInner(d){
   const dis = claudeOff();
   const chips = ['How can this deck close out games?','What should I cut first?','Which playstyle fits this commander best?','How do I recover after a board wipe?'];
-  return `<div class="chat-head"><h3>Ask Claude</h3><span class="spacer"></span><label class="small cpperm" title="Claude can add swaps, change cuts, take swaps out, skip and lock cards. With this off, each change waits for your Apply."><input type="checkbox" id="chat-plan" ${cpAsk()?'':'checked'}> Claude edits the plan</label>${d.chat.length?'<button class="btn sm ghost" data-act="chat-clear">Clear</button>':''}</div>
+  return `<div class="chat-head"><h3>Ask Claude</h3><span class="spacer"></span><label class="small cpperm" title="Claude can add swaps, change cuts, take swaps out, skip and lock cards. With this off, each change waits for your Apply."><input type="checkbox" id="chat-plan" ${cpAsk()?'':'checked'}> Claude edits the plan</label>${d.chat.length?'<button class="btn sm ghost" data-act="chat-clear">Clear</button>':''}<button type="button" class="iconbtn ch chat-dock" data-act="chat-side" title="${S.chatSide?'Float the chat over the page':'Dock the chat beside the deck'}" aria-label="${S.chatSide?'Float the chat over the page':'Dock the chat beside the deck'}">${S.chatSide?'⧉':'⇥'}</button><button type="button" class="iconbtn ch" data-act="chat-toggle" title="Minimize (Esc)" aria-label="Minimize the chat">—</button></div>
     <div class="msgs" id="msgs" aria-live="polite">${chatMsgs(d)}</div>
     ${S.chatErr?`<p class="err" style="margin:0;padding:0 14px 8px">${esc(S.chatErr)}</p>`:''}
     ${d.chat.length<3?`<div class="chips">${chips.map(c=>`<button class="chip" data-act="chip" data-q="${esc(c)}" ${dis||S.chatBusy?'disabled':''}>${esc(c)}</button>`).join('')}</div>`:''}
@@ -6327,6 +6471,10 @@ function renderRaw(){
   renderRail();
   const d = curDeck();
   if (S.view==='guide') renderGuide();
+  else if (S.view==='patch') renderPatch();
+  else if (S.view==='settings') renderSettings();
+  else if (S.view==='landing') renderLanding();
+  else if (S.view==='decks') renderDecks();
   else if (S.view==='build') renderBuild();
   else if (S.view==='collection') renderCollection();
   else if (S.view==='health') renderHealth();
@@ -6371,6 +6519,7 @@ document.addEventListener('click', e => {
     case 'colorfix': case 'colorfix-all': { const {fixes}=colorFixes(d); const list = act==='colorfix' ? [fixes[+b.dataset.i]].filter(Boolean) : fixes; let n=0;
       for (const f of list){ d.suggestions.unshift({id:uid6(), kind:'add', card:f.add, qty:1, category:'mana', direction:'core', reason:f.why, source:'mana', status:'open', replaces:f.cut, repSrc:'curve', swapWhy:f.why, swapWhyFor:f.cut}); n++; }
       if (n){ saveDeck(d); render(); toast(`Added ${n} color fix${n===1?'':'es'} to the plan`); } break; }
+    case 'patch-more': S.patchLimit=(S.patchLimit||10)+10; render(); break;
     case 'go': S.view=b.dataset.v; S.tab='status'; S.pathPicker=false; S.confirmDelete=false; S.chatErr=null; S.f.dir='all'; S.fit.limit=8; S.fit.tag='all'; render(); window.scrollTo(0,0); break;
     case 'tab': { const t=b.dataset.t; S.tab = t==='fits' ? 'sugg' : t; S.confirmDelete=false; S.dockOpen=false; if (b.dataset.tag){ S.fit.tag=b.dataset.tag; S.fit.limit=8; } render(); if (t==='fits') setTimeout(()=>{ const el=document.getElementById('greatfits'); if (el) el.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block:'start'}); }, 30); else window.scrollTo({top:Math.min(window.scrollY, (document.querySelector('.tabs')||{offsetTop:0}).offsetTop)}); break; }
     case 'home-import': { const el=document.getElementById('import-panel'); if (el){ el.scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(()=>{ const t=document.getElementById('quick-import'); if (t) t.focus(); }, 300); } break; }
@@ -6381,6 +6530,10 @@ document.addEventListener('click', e => {
     case 'rail-tog': { S.railMin = !S.railMin; try{ localStorage.setItem('sb-rail-min', S.railMin?'1':''); }catch(e){} renderRail(); break; }
     case 'bench-go': { S.bench[d.id] = b.dataset.v; S.tab='status'; render(); setTimeout(()=>{ const el=document.querySelector('.bdetail'); if (el) el.scrollIntoView({block:'center'}); }, 50); break; }
     case 'bench': { const id=b.dataset.v; S.bench[d.id] = S.bench[d.id]===id ? null : id; render(); break; }
+    case 'dk-color': { const f=S.dk; const c=b.dataset.v; f.colors = f.colors.includes(c) ? f.colors.filter(x=>x!==c) : [...f.colors, c]; render(); break; }
+    case 'dk-view': S.dk.view=b.dataset.v; try{ localStorage.setItem('lab.dkView', S.dk.view); }catch(e2){} render(); break;
+    case 'dk-clear': Object.assign(S.dk, {q:'', colors:[], cmode:'incl', br:'all', legal:'all'}); render(); break;
+    case 'chat-side': S.chatSide = !S.chatSide; try{ localStorage.setItem('lab.chatSide', S.chatSide?'1':''); }catch(e){} render(); break;
     case 'chat-toggle': S.chatOpen = !S.chatOpen; try{ localStorage.setItem('lab.chatOpen', S.chatOpen?'1':'0'); }catch(e){} render(); if (S.chatOpen) setTimeout(()=>{ const ci=$('#chat-in'); if (ci) ci.focus(); scrollChat(); }, 60); break;
     case 'hist-tog': S.f.show = S.f.show==='all' ? 'open' : 'all'; render(); break;
     case 'goto-dir': S.tab='sugg'; S.pathPicker=true; render(); break;
@@ -6607,6 +6760,8 @@ document.addEventListener('change', e => {
   if (t.id==='coll-file' && t.files && t.files[0]){ const r=new FileReader(); r.onload=()=>importColl(String(r.result), !S.collection.size); r.readAsText(t.files[0]); t.value=''; return; }
   if (t.id==='cons-cut' && d && S.cons[d.id]){ S.cons[d.id].cut = t.value || null; render(); return; }
   if (t.id==='pref-rec'){ S.prefs.recFrom = t.value || undefined; savePrefs(); render(); return; }
+  if (t.id==='dk-cmode' || t.id==='dk-br' || t.id==='dk-legal' || t.id==='dk-sort'){ S.dk[{'dk-cmode':'cmode','dk-br':'br','dk-legal':'legal','dk-sort':'sort'}[t.id]] = t.value; render(); return; }
+  if (t.id==='pref-rail-min'){ S.railMin=t.checked; try{ localStorage.setItem('sb-rail-min', S.railMin?'1':''); }catch(e){} renderRail(); return; }
   if (t.id==='pref-decks-owned'){ S.prefs.decksOwned=t.checked; savePrefs(); render(); return; }
   const fmap = {'f-cat':'cat','f-type':'type','f-own':'own','f-price':'price','f-show':'show'};
   if (fmap[t.id]){ S.f[fmap[t.id]]=t.value; render(); return; }
@@ -6640,6 +6795,7 @@ document.addEventListener('input', e => {
   const t=e.target;
   if (t.id==='tg-power'){ const v=document.getElementById('tg-power-v'); if (v) v.textContent=t.value; return; }
   if (t.id==='coll-filter'){ S.collFilter=t.value; clearTimeout(S._ft); S._ft=setTimeout(render,150); }
+  else if (t.id==='dk-q'){ S.dk.q=t.value; clearTimeout(S._ft); S._ft=setTimeout(render,150); }
   else if (t.id==='chat-in'){ S.chatDraft=t.value; }
   else if (t.id==='maybe-in'){ const q=t.value.trim().toLowerCase(); const dl=$('#maybe-dl'); const d=curDeck(); if (!dl||!d||q.length<2) return; const ci=ciOf(d); const out=[]; const seen=new Set();
     for (const c of CARDS.values()){ if (seen.has(c.name)) continue; seen.add(c.name); if (!c.name.toLowerCase().includes(q) || [...c.ci].some(ch=>!ci.has(ch))) continue; out.push(c); if (out.length>=40) break; }
@@ -6668,6 +6824,8 @@ document.addEventListener('submit', e => { if (e.target.id==='maybe-form'){ e.pr
   if (e.target.id==='smart-form'){ e.preventDefault(); const d=curDeck(); if (d) smartSearch(d, $('#smart-q').value); return; }
   if (e.target.id==='composer'){ e.preventDefault(); const d=curDeck(); if(d) sendChat(d, $('#chat-in').value); } });
 document.addEventListener('keydown', e => {
+  if (e.key==='Enter' && e.target.classList && e.target.classList.contains('dkrow')){ e.preventDefault(); e.target.click(); return; }
+  if (e.key==='Escape' && S.chatOpen && !modalEl && e.target.closest && (e.target.closest('#chat') || !e.target.closest('input,textarea,select'))){ S.chatOpen=false; try{ localStorage.setItem('lab.chatOpen','0'); }catch(e2){} render(); const f=document.querySelector('.chatfab'); if (f) f.focus(); return; }
   if ((e.ctrlKey||e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase()==='z' && !e.target.closest('input,textarea,select,[contenteditable]')){ const d=curDeck(); if (d && (d.history||[]).length){ e.preventDefault(); doUndo(d); } return; }
   if (e.target.id==='chat-in' && e.key==='Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); const d=curDeck(); if(d) sendChat(d, e.target.value); }
 });

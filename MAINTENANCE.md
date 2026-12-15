@@ -34,7 +34,7 @@ If anything fails and can't be fixed in the session, stop: don't merge or publis
 
 ## 4. Publish
 1. Add an entry at the top of `changelog.json` (date, a short title, 1–4 plain-language items). This feeds the app's
-   What's new section.
+   Patch notes page (in the menu).
 2. Mark the roadmap item done (move it under **Done** with the date).
 3. Merge the branch into `main` and push.
 4. Read the artifact (https://claude.ai/artifact/NV1i7PKTS83QuqGPqnhymb), then publish `index.html` with `url` set to
