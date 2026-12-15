@@ -1,6 +1,14 @@
 [
  {
   "date": "2026-12-15",
+  "title": "Patch notes have their own page",
+  "items": [
+   "What's new moved out of the Guide & FAQ into its own Patch notes page in the menu, with a New badge when there's an update you haven't read.",
+   "It lists every update, newest first. Show older updates goes further back."
+  ]
+ },
+ {
+  "date": "2026-12-15",
   "title": "Build a deck: how it plays, fun and complexity, filters",
   "items": [
    "Power, estimated bracket, a quick playtest win rate and the cost to finish now appear on their own for every commander on the page. No more Estimate power button.",

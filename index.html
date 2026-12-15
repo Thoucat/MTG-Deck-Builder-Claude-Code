@@ -673,7 +673,7 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .gsec p{margin:0;max-width:78ch;line-height:1.6}
 .gl li{margin:4px 0;line-height:1.55}
 .cols2{columns:2;column-gap:24px} @media (max-width:640px){.cols2{columns:1}}
-.gnews{padding:8px 0;border-top:1px solid var(--line)} .gnews:first-child{border-top:0}
+.gnews h2{margin:4px 0 6px}
 .faq{border-top:1px solid var(--line);padding:8px 0} .faq summary{cursor:pointer;font-weight:600} .faq p{margin:6px 0 0}
 .splurge summary{cursor:pointer;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline} .splurge[open] summary{margin-bottom:10px}
 </style>
@@ -2449,7 +2449,8 @@ function renderRail(){
       <button data-act="go" data-v="health" aria-current="${v==='health'}" title="Health check"><span class="ic">✚</span><span class="t">Health check</span>${(()=>{ if (S.loading||dbStatus!=='ok') return ''; const n=S.decks.filter(d=>deckHealth(d).some(i=>i.s==='bad'||i.s==='warn')).length; return n?`<span class="pill warn" style="padding:0 7px">${n}</span>`:'<span class="pill good" style="padding:0 7px">✓</span>'; })()}</button>
       <button data-act="go" data-v="collection" aria-current="${v==='collection'}" title="Card tracker"><span class="ic">▤</span><span class="t">Card tracker</span></button>
       <button data-act="go" data-v="build" aria-current="${v==='build'}" title="Build a deck"><span class="ic">⚒</span><span class="t">Build a deck</span></button>
-      <button data-act="go" data-v="guide" aria-current="${v==='guide'}" title="Guide & FAQ"><span class="ic">?</span><span class="t">Guide & FAQ</span>${hasNews()?'<span class="pill acc" style="padding:0 7px">New</span>':''}</button>
+      <button data-act="go" data-v="guide" aria-current="${v==='guide'}" title="Guide & FAQ"><span class="ic">?</span><span class="t">Guide & FAQ</span></button>
+      <button data-act="go" data-v="patch" aria-current="${v==='patch'}" title="Patch notes"><span class="ic">✎</span><span class="t">Patch notes</span>${hasNews()?'<span class="pill acc" style="padding:0 7px">New</span>':''}</button>
     </nav></div>
     <div class="sect"><div class="eyebrow">Decks</div><nav class="nav">${decks}
       <button data-act="new-deck" title="New deck"><span class="ic" style="color:var(--accent)">+</span><span class="t" style="color:var(--accent);font-weight:600">New deck</span></button></nav></div>
@@ -2491,7 +2492,8 @@ function homeLinks(){
     ${L('go','health','✚','Health check', sick?`${sick} deck${sick===1?' needs':'s need'} attention`:'Every deck looks fine')}
     ${L('go','collection','▤','Card tracker', `${spare.toLocaleString()} spare cards${buy?` · ${buy} to buy`:''}`)}
     ${buy?L('shop-copy','','$','Shopping list', `Copy the ${buy} card${buy===1?'':'s'} your plans want`):''}
-    ${L('go','guide','?','Guide & FAQ', hasNews()?'New: see what changed':'How everything works')}
+    ${L('go','guide','?','Guide & FAQ', 'How everything works')}
+    ${L('go','patch','✎','Patch notes', hasNews()?'New: see what changed':'Every update, newest first')}
   </div>`;
 }
 function renderHome(){
@@ -3339,7 +3341,7 @@ function renderBuild(){
         ${open?howPanel(x, true):''}</div>`; }).join('')}</div>${list.length>shown.length?`<div><button class="btn" data-act="bf-more">Show more</button></div>`:''}`:S.bEstBusy?'':'<p class="muted">No commanders match these filters.</p>'}
     </div>`;
 }
-let CHANGES = null; fetch('changelog.json').then(r=>r.ok?r.json():null).then(j=>{ CHANGES = j; if (S.view==='guide' || !S.loading) renderRail(); }).catch(()=>{});
+let CHANGES = null; fetch('changelog.json').then(r=>r.ok?r.json():null).then(j=>{ CHANGES = j; if (S.view==='patch') render(); else if (!S.loading) renderRail(); }).catch(()=>{});
 const seenNews = () => { try{ return localStorage.getItem('lab.seenChanges')||''; }catch(e){ return ''; } };
 const hasNews = () => CHANGES && CHANGES.length && CHANGES[0].date > seenNews();
 const FAQ = [
@@ -3362,12 +3364,11 @@ const FAQ = [
   ['How do I share it with friends?', 'Share the app’s link from the claude.ai Share menu. Each friend signs in and gets their own private decks and collection.'],
 ];
 function renderGuide(){
-  try{ if (CHANGES && CHANGES[0]) localStorage.setItem('lab.seenChanges', CHANGES[0].date); }catch(e){}
   const sec = (id, title, body) => `<section class="panel gsec" id="g-${id}"><h2>${title}</h2>${body}</section>`;
   const opp = OPP_KEYS.map(k=>`<li><b>${esc(OPP_TYPES[k].name)}</b>: ${esc(OPP_TYPES[k].blurb)}</li>`).join('');
   $('#view').innerHTML = `${dbBanner()}
     <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Help</div><h1>Guide & FAQ</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">What Spellbook does, how to get the most out of it, and answers to common questions.</p></div></div>
-    <nav class="gtoc panel" aria-label="Guide sections">${[['start','Getting started'],['home','Home'],['deck','Your deck page'],['plan','The plan and suggestions'],['play','Playtest'],['build','Build a deck'],['coll','Card tracker'],['claude','Ask Claude'],['news','What’s new'],['faq','FAQ']].map(([k,l])=>`<a href="#g-${k}" data-act="gjump" data-v="g-${k}">${l}</a>`).join('')}</nav>
+    <nav class="gtoc panel" aria-label="Guide sections">${[['start','Getting started'],['home','Home'],['deck','Your deck page'],['plan','The plan and suggestions'],['play','Playtest'],['build','Build a deck'],['coll','Card tracker'],['claude','Ask Claude'],['faq','FAQ']].map(([k,l])=>`<a href="#g-${k}" data-act="gjump" data-v="g-${k}">${l}</a>`).join('')}</nav>
     ${sec('start', 'Getting started', `<ol class="steps">
       <li><b>Add a deck.</b> Press <b>+ New deck</b> and paste a decklist from Moxfield, Archidekt, ManaBox or Arena, with the commander under a “Commander” heading. That’s all you need.</li>
       <li><b>Add your collection (optional).</b> On the <b>Card tracker</b>, type cards into the add box or paste a list / upload a ManaBox CSV. Suggestions then prefer cards you own, and Build a deck ranks commanders by what you have.</li>
@@ -3399,8 +3400,17 @@ function renderGuide(){
     ${sec('build', 'Build a deck', `<p>Pick a commander, or let the app rank commanders by how much of their most-played cards you already own. Each commander shows a Fun gauge and a Complexity meter (rules of thumb from its themes, colors, abilities and popularity) and, worked out on its own from a deck built with your cards, its power, estimated bracket, a quick playtest win rate and the cost to finish. Press <b>How it plays</b> for its game plan turn by turn, what each of its themes means, why it scored as it did, and a full 3,000-game playtest. Filter by colors, deck type, themes, complexity, bracket, fun, power, win rate, cost and coverage (pick several in each group), or sort by any of them. For any commander you get three 100-card builds: <b>From your collection</b>, a <b>Bracket 3 build</b> with only the upgrades it takes to reach bracket 3 strength, and <b>No budget</b>. Each shows power, bracket, cards owned and what you’d need to buy. Commanders with Partner or a Background let you pick the second commander. One click turns a build into a deck.</p>`)}
     ${sec('coll', 'Card tracker', `<p>Every card you own and where each copy is: spare, in a deck, or needed by a plan. Add cards with the quick-add box or any card’s popup, paste a list, or upload a ManaBox CSV. The shopping list collects every card your plans need that you don’t own.</p>`)}
     ${sec('claude', 'Ask Claude', `<p>Press <b>✦ Ask Claude</b> on any deck to chat about it. Claude sees the deck, the plan, the playtest and your notes, can search cards and suggest swaps that go straight into the plan. <b>Re-analyze</b> runs the whole check: Claude reads the deck, the playtest runs, Claude checks the plan, and the playtest runs again on the result. A progress bar shows how far along it is and about how long is left. <b>Analyze all decks</b> on Home does the same for every deck, one after another. A new deck you import or build is analyzed on its own, once, as soon as it has 100 recognized cards. When you change three or more cards, the deck is re-analyzed on its own a minute and a half later (at most every 10 minutes); you can turn that off in any deck’s Settings tab (it applies to all decks). Each analysis uses Claude, so it counts toward your Claude usage.</p>`)}
-    ${sec('news', 'What’s new', CHANGES ? CHANGES.slice(0, 8).map(c=>`<div class="gnews"><div class="eyebrow">${esc(c.date)}</div><b>${esc(c.title)}</b><ul class="list-plain gl">${c.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`).join('') : '<p class="muted">Loading…</p>')}
     ${sec('faq', 'FAQ', FAQ.map(([q,a])=>`<details class="faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join(''))}`;
+}
+// Patch notes: every changelog.json entry, newest first (opening it clears the New badge)
+function renderPatch(){
+  const seen = seenNews();
+  if (CHANGES && CHANGES[0] && CHANGES[0].date > seen){ try{ localStorage.setItem('lab.seenChanges', CHANGES[0].date); }catch(e){} renderRail(); }
+  const lim = S.patchLimit || 10;
+  const list = CHANGES ? CHANGES.slice(0, lim).map(c=>`<section class="panel gsec gnews"><div class="eyebrow">${esc(c.date)}${seen && c.date>seen?' <span class="pill acc" style="padding:0 7px">New</span>':''}</div><h2>${esc(c.title)}</h2><ul class="list-plain gl">${c.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></section>`).join('') : '<p class="muted">Loading…</p>';
+  $('#view').innerHTML = `${dbBanner()}
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Updates</div><h1>Patch notes</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">What changed in Spellbook, newest first.</p></div></div>
+    ${list}${CHANGES && CHANGES.length>lim?`<div><button class="btn" data-act="patch-more">Show older updates</button></div>`:''}`;
 }
 function renderCollection(){
   const all = trackerData(); const f = S.collFilter.toLowerCase(); const tf = S.trk || (S.trk={where:'all', sort:'name', limit:150});
@@ -5956,6 +5966,7 @@ function renderRaw(){
   renderRail();
   const d = curDeck();
   if (S.view==='guide') renderGuide();
+  else if (S.view==='patch') renderPatch();
   else if (S.view==='build') renderBuild();
   else if (S.view==='collection') renderCollection();
   else if (S.view==='health') renderHealth();
@@ -5993,6 +6004,7 @@ document.addEventListener('click', e => {
     case 'colorfix': case 'colorfix-all': { const {fixes}=colorFixes(d); const list = act==='colorfix' ? [fixes[+b.dataset.i]].filter(Boolean) : fixes; let n=0;
       for (const f of list){ d.suggestions.unshift({id:uid6(), kind:'add', card:f.add, qty:1, category:'mana', direction:'core', reason:f.why, source:'mana', status:'open', replaces:f.cut, repSrc:'curve', swapWhy:f.why, swapWhyFor:f.cut}); n++; }
       if (n){ saveDeck(d); render(); toast(`Added ${n} color fix${n===1?'':'es'} to the plan`); } break; }
+    case 'patch-more': S.patchLimit=(S.patchLimit||10)+10; render(); break;
     case 'go': S.view=b.dataset.v; S.tab='status'; S.pathPicker=false; S.confirmDelete=false; S.chatErr=null; S.f.dir='all'; S.fit.limit=8; S.fit.tag='all'; render(); window.scrollTo(0,0); break;
     case 'tab': { const t=b.dataset.t; S.tab = t==='fits' ? 'sugg' : t; S.confirmDelete=false; S.dockOpen=false; if (b.dataset.tag){ S.fit.tag=b.dataset.tag; S.fit.limit=8; } render(); if (t==='fits') setTimeout(()=>{ const el=document.getElementById('greatfits'); if (el) el.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth', block:'start'}); }, 30); else window.scrollTo({top:Math.min(window.scrollY, (document.querySelector('.tabs')||{offsetTop:0}).offsetTop)}); break; }
     case 'home-import': { const el=document.getElementById('import-panel'); if (el){ el.scrollIntoView({behavior:'smooth', block:'center'}); setTimeout(()=>{ const t=document.getElementById('quick-import'); if (t) t.focus(); }, 300); } break; }
