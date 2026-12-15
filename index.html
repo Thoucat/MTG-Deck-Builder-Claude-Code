@@ -430,9 +430,16 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .deck-head.hero .pill{backdrop-filter:blur(6px)}
 .tabs{position:sticky;top:0;z-index:6;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(8px)}
 .deck-layout{grid-template-columns:minmax(0,1fr)}
-.deck-layout.chat-on{grid-template-columns:minmax(0,1fr) 400px}
-@media (max-width:1180px){.deck-layout.chat-on{grid-template-columns:minmax(0,1fr)}
-  .deck-layout.chat-on .chat{position:fixed;z-index:30;top:0;right:0;bottom:0;width:min(440px,100vw);max-height:none;border-radius:0;box-shadow:-20px 0 50px rgba(0,0,0,.35)}}
+.deck-layout.chat-on.chat-side{grid-template-columns:minmax(0,1fr) 400px}
+/* Ask Claude floats over the page by default, so the deck keeps its full width; "Dock" pins it as a side column on wide screens */
+.deck-layout.chat-on:not(.chat-side) .chat{position:fixed;z-index:30;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(74px + env(safe-area-inset-bottom,0px));top:auto;width:min(400px,calc(100vw - 36px));height:min(600px,calc(100vh - 110px));max-height:none;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.deck-layout.chat-on:not(.chat-side) .chat .msgs{max-height:none;min-height:0}
+.chat-head .iconbtn.ch{font-size:15px;width:28px;height:28px}
+@media (max-width:1180px){.deck-layout.chat-on.chat-side{grid-template-columns:minmax(0,1fr)}
+  .deck-layout.chat-on.chat-side .chat{position:fixed;z-index:30;top:0;right:0;bottom:0;width:min(440px,100vw);max-height:none;border-radius:0;box-shadow:-20px 0 50px rgba(0,0,0,.35)}
+  .chat-dock{display:none}}
+@media (max-width:640px){.deck-layout.chat-on .chat,.deck-layout.chat-on:not(.chat-side) .chat{inset:0;width:100vw;height:100dvh;border-radius:0;bottom:0}
+  .chatfab.on{display:none}}
 .chat[hidden]{display:none}
 .chatfab{position:fixed;z-index:31;right:max(18px,env(safe-area-inset-right,0px));bottom:calc(18px + env(safe-area-inset-bottom,0px));border:0;border-radius:999px;padding:11px 18px;font:600 14px var(--f-body);background:var(--accent);color:var(--accent-fg);box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer}
 .chatfab.on{background:var(--fg);color:var(--bg)}
@@ -989,7 +996,7 @@ const S = {
   busy:{}, chatBusy:false, chatDraft:'', chatErr:null, sampleState:'unknown', limits:null,
   collFilter:'', confirmDelete:false, sim:{}, revBusy:{}, retarget:{}, targetOpen:false, simEx:{}, simRunning:{}, simTimer:{}, pathBusy:{}, pathTimer:{}, popBusy:{}, swapBusy:{}, tagBusy:null, pb:{}, pt:{}, lastLegal:{}, maybeSkip:{}, whyOpen:new Set(), deepBusy:{},
   f:{dir:'all',cat:'all',type:'all',own:'all',price:'all',show:'open'},
-  fit:{tag:'all',type:'all',src:'all',sort:'fit',limit:8}, fitBusy:{}, gfSkip:{}, bench:{}, smart:{}, odds:{cat:'ramp', k:1, turn:3, draw:false, card:''}, cmpWith:{}, cmpText:{}, listView:'visual', groupBy:'type', editOpen:false, build:null, bf:{colors:new Set(), cmode:'exact', ncol:new Set(), types:new Set(), themes:new Set(), cx:new Set(), brs:new Set(), open:new Set(), allThemes:false, own:false, limit:12, mine:false, sparesOnly:false, minCov:0, minPow:0, minFun:0, minWin:0, maxCost:0, sort:'fit'}, bEst:{}, bEstKey:'', bEstBusy:null, bSim:{}, qaddLog:[], cons:{}, chatOpen:(()=>{ try{ return localStorage.getItem('lab.chatOpen')==='1'; }catch(e){ return false; } })()
+  fit:{tag:'all',type:'all',src:'all',sort:'fit',limit:8}, fitBusy:{}, gfSkip:{}, bench:{}, smart:{}, odds:{cat:'ramp', k:1, turn:3, draw:false, card:''}, cmpWith:{}, cmpText:{}, listView:'visual', groupBy:'type', editOpen:false, build:null, bf:{colors:new Set(), cmode:'exact', ncol:new Set(), types:new Set(), themes:new Set(), cx:new Set(), brs:new Set(), open:new Set(), allThemes:false, own:false, limit:12, mine:false, sparesOnly:false, minCov:0, minPow:0, minFun:0, minWin:0, maxCost:0, sort:'fit'}, bEst:{}, bEstKey:'', bEstBusy:null, bSim:{}, qaddLog:[], cons:{}, chatOpen:(()=>{ try{ return localStorage.getItem('lab.chatOpen')==='1'; }catch(e){ return false; } })(), chatSide:(()=>{ try{ return localStorage.getItem('lab.chatSide')==='1'; }catch(e){ return false; } })()
 };
 function blankDeck(){ return {id:uid6(), name:'New deck', strategy:'', bracket:3, budget:2, ownedOnly:false, cards:{cmd:[],main:[],maybe:[]}, analysis:null, suggestions:[], chat:[], updatedAt:Date.now()}; }
 // a saved playtest report this version can read: every opponent type present, with the fields the app uses
@@ -3682,7 +3689,7 @@ function renderDeck(d){
     </div>
     ${busy?(busy.err?`<p class="err" style="margin:0">${esc(busy.err)}</p>`:busy.frac!=null?`<div class="progbox"><div class="row" style="gap:8px"><span class="spin"></span><span id="busy-text" style="flex:1">${esc(busy.text||'')}</span><span class="muted small" id="busy-eta">${busy.left!=null?fmtLeft(busy.left):''}</span></div><div class="pbar"><i id="busy-bar" style="width:${((busy.frac||0)*100).toFixed(1)}%"></i></div>${busy.auto?`<p class="muted small" style="margin:4px 0 0">${busy.first?'Analyzing on its own now that the deck has 100 cards':'Re-analyzing on its own after your changes'}. You can keep working.</p>`:''}</div>`:`<div class="working"><span class="spin"></span><span id="busy-text">${esc(busy.text)}</span></div>`):''}
   </div>
-  <div class="deck-layout ${S.chatOpen?'chat-on':''}">
+  <div class="deck-layout ${S.chatOpen?'chat-on':''} ${S.chatSide?'chat-side':''}">
     <section style="min-width:0">
       <div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" data-act="tab" data-t="${k}" aria-selected="${S.tab===k}">${esc(l)}</button>`).join('')}</div>
       <div class="tabpanel">${S.tab==='status'?tabStatus(d,st):S.tab==='sugg'?tabSugg(d):S.tab==='roast'?tabRoast(d):S.tab==='maybe'?tabMaybe(d):S.tab==='play'?tabPlay(d):S.tab==='curve'?tabCurve(d):S.tab==='list'?tabList(d,st):tabSettings(d)}</div>
@@ -6126,7 +6133,7 @@ function chatMsgs(d){
 function chatInner(d){
   const dis = claudeOff();
   const chips = ['How can this deck close out games?','What should I cut first?','Which playstyle fits this commander best?','How do I recover after a board wipe?'];
-  return `<div class="chat-head"><h3>Ask Claude</h3><span class="spacer"></span><label class="small cpperm" title="Claude can add swaps, change cuts, take swaps out, skip and lock cards. With this off, each change waits for your Apply."><input type="checkbox" id="chat-plan" ${cpAsk()?'':'checked'}> Claude edits the plan</label>${d.chat.length?'<button class="btn sm ghost" data-act="chat-clear">Clear</button>':''}</div>
+  return `<div class="chat-head"><h3>Ask Claude</h3><span class="spacer"></span><label class="small cpperm" title="Claude can add swaps, change cuts, take swaps out, skip and lock cards. With this off, each change waits for your Apply."><input type="checkbox" id="chat-plan" ${cpAsk()?'':'checked'}> Claude edits the plan</label>${d.chat.length?'<button class="btn sm ghost" data-act="chat-clear">Clear</button>':''}<button type="button" class="iconbtn ch chat-dock" data-act="chat-side" title="${S.chatSide?'Float the chat over the page':'Dock the chat beside the deck'}" aria-label="${S.chatSide?'Float the chat over the page':'Dock the chat beside the deck'}">${S.chatSide?'⧉':'⇥'}</button><button type="button" class="iconbtn ch" data-act="chat-toggle" title="Minimize (Esc)" aria-label="Minimize the chat">—</button></div>
     <div class="msgs" id="msgs" aria-live="polite">${chatMsgs(d)}</div>
     ${S.chatErr?`<p class="err" style="margin:0;padding:0 14px 8px">${esc(S.chatErr)}</p>`:''}
     ${d.chat.length<3?`<div class="chips">${chips.map(c=>`<button class="chip" data-act="chip" data-q="${esc(c)}" ${dis||S.chatBusy?'disabled':''}>${esc(c)}</button>`).join('')}</div>`:''}
@@ -6207,6 +6214,7 @@ document.addEventListener('click', e => {
     case 'rail-tog': { S.railMin = !S.railMin; try{ localStorage.setItem('sb-rail-min', S.railMin?'1':''); }catch(e){} renderRail(); break; }
     case 'bench-go': { S.bench[d.id] = b.dataset.v; S.tab='status'; render(); setTimeout(()=>{ const el=document.querySelector('.bdetail'); if (el) el.scrollIntoView({block:'center'}); }, 50); break; }
     case 'bench': { const id=b.dataset.v; S.bench[d.id] = S.bench[d.id]===id ? null : id; render(); break; }
+    case 'chat-side': S.chatSide = !S.chatSide; try{ localStorage.setItem('lab.chatSide', S.chatSide?'1':''); }catch(e){} render(); break;
     case 'chat-toggle': S.chatOpen = !S.chatOpen; try{ localStorage.setItem('lab.chatOpen', S.chatOpen?'1':'0'); }catch(e){} render(); if (S.chatOpen) setTimeout(()=>{ const ci=$('#chat-in'); if (ci) ci.focus(); scrollChat(); }, 60); break;
     case 'hist-tog': S.f.show = S.f.show==='all' ? 'open' : 'all'; render(); break;
     case 'goto-dir': S.tab='sugg'; S.pathPicker=true; render(); break;
@@ -6474,6 +6482,7 @@ document.addEventListener('submit', e => { if (e.target.id==='maybe-form'){ e.pr
   if (e.target.id==='smart-form'){ e.preventDefault(); const d=curDeck(); if (d) smartSearch(d, $('#smart-q').value); return; }
   if (e.target.id==='composer'){ e.preventDefault(); const d=curDeck(); if(d) sendChat(d, $('#chat-in').value); } });
 document.addEventListener('keydown', e => {
+  if (e.key==='Escape' && S.chatOpen && !modalEl && e.target.closest && (e.target.closest('#chat') || !e.target.closest('input,textarea,select'))){ S.chatOpen=false; try{ localStorage.setItem('lab.chatOpen','0'); }catch(e2){} render(); const f=document.querySelector('.chatfab'); if (f) f.focus(); return; }
   if ((e.ctrlKey||e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase()==='z' && !e.target.closest('input,textarea,select,[contenteditable]')){ const d=curDeck(); if (d && (d.history||[]).length){ e.preventDefault(); doUndo(d); } return; }
   if (e.target.id==='chat-in' && e.key==='Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); const d=curDeck(); if(d) sendChat(d, e.target.value); }
 });

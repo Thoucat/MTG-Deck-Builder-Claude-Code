@@ -6,7 +6,8 @@
    "Spellbook is now Ringforge, with Sol Ring art (Mike Bierek, Commander 2021) as its logo and a purple-and-gold look in light and dark mode.",
    "A new landing page shows what the app does, with illustrations and a quick how-it-works. New users see it on Home; anyone can open it by clicking the logo.",
    "What's new moved out of the Guide & FAQ into its own Patch notes page, at the bottom of the menu, with a New badge for updates you haven't read.",
-   "A new Settings page next to it gathers the options for the whole app. Each deck's own Settings tab keeps its name, notes, target bracket and locked cards."
+   "A new Settings page next to it gathers the options for the whole app. Each deck's own Settings tab keeps its name, notes, target bracket and locked cards.",
+   "Ask Claude now floats over the page instead of squeezing the deck. Minimize it with — or Esc, or dock it beside the deck with ⇥ on wide screens. On a phone it opens full screen."
   ]
  },
  {
