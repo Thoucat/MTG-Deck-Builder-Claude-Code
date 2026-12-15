@@ -22,14 +22,14 @@ for (const [W,H] of [[1300,950],[390,844]]){
  await ev(id=>{ const d=window.__lab.S.decks.find(x=>x.id===id); d.suggestions=d.suggestions.filter(x=>x.card!=='Nog, Ambitious Cadet'); window.__lab.saveDeck(d); }, id); await p.waitForTimeout(300);
  await p.fill('#cons-q','Nog, Ambitious Cadet'); await p.click('#cons-form button[type=submit]'); await p.waitForTimeout(800);
  const btn=await p.$('[data-act=cons-plan]'); const want=btn&&await btn.getAttribute('data-r'); ok(`${W}: Consider panel offers Add to plan for Nog`, !!btn);
- if (btn){ await btn.click(); await p.waitForTimeout(1500); }
+ if (btn){ await p.click(`[data-act=cons-plan][data-n="Nog, Ambitious Cadet"]`); await p.waitForTimeout(1500); }
  const nog2=await rowOf('Nog, Ambitious Cadet'); const toastT=await ev(()=>document.querySelector('#toast').innerText);
  ok(`${W}: Consider → Add to plan puts Nog in the plan, cutting the card the panel showed`, nog2 && ['good','strong'].includes(nog2.conf) && nog2.picked && nog2.rp===want, JSON.stringify(nog2)+' wanted '+want);
  ok(`${W}: the toast says where it went`, /in your plan, replacing/.test(toastT), toastT);
  t=await txt(); ok(`${W}: still not under Ideas`, !/Nog, Ambitious/.test(t.ideas));
  const cand=await ev(id=>{ const L=window.__lab; const d=L.S.decks.find(x=>x.id===id); const rows=L.planRows(d).rows; const c=rows.find(r=>r.conf==='call' && r.rp && !r.s.transient && !r.overGoal); return c?{card:c.s.card, id:c.s.id, rp:c.rp.name}:null; }, id);
  if (cand){ await ev(()=>{ const m=document.querySelector('.morefits'); if(m) m.open=true; }); const kb=await p.$(`[data-act=plan-keep][data-id="${cand.id}"]`); ok(`${W}: Ideas rows have an Add to plan button`, !!kb, cand.card+' '+JSON.stringify(await rowOf(cand.card))+' '+JSON.stringify(await ev(([id,n])=>window.__lab.S.decks.find(x=>x.id===id).suggestions.filter(x=>x.card===n),[id,cand.card])));
-   if (kb){ await kb.click(); await p.waitForTimeout(1500); const r=await rowOf(cand.card); t=await txt(); ok(`${W}: Add to plan from Ideas moves ${cand.card} into the plan, same cut, out of Ideas`, r && r.rp===cand.rp && ['good','strong'].includes(r.conf) && !t.ideas.includes(cand.card), JSON.stringify(r)); } }
+   if (kb){ await p.click(`[data-act=plan-keep][data-id="${cand.id}"]`); await p.waitForTimeout(1500); const r=await rowOf(cand.card); t=await txt(); ok(`${W}: Add to plan from Ideas moves ${cand.card} into the plan, same cut, out of Ideas`, r && r.rp===cand.rp && ['good','strong'].includes(r.conf) && !t.ideas.includes(cand.card), JSON.stringify(r)); } }
  await p.screenshot({path:(process.env.SHOTS||require('os').tmpdir()+'/')+`addplan_${W}.png`});
  ok(`${W}: no horizontal overflow`, !(await ev(()=>document.documentElement.scrollWidth>innerWidth+1)));
  ok(`${W}: no page errors`, !errs.length, errs.join(' | '));
