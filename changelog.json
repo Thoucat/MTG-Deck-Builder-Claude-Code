@@ -12,6 +12,16 @@
  },
  {
   "date": "2026-12-15",
+  "title": "Playtest: how it feels to play",
+  "items": [
+   "The Playtest tab has a new How it feels to play section: what playing the deck is like, measured from the same 3,000 simulated games.",
+   "A Fun gauge (same scale as Build a deck) and a Variety gauge, plus the commander's Complexity.",
+   "The good and the not so good: dead turns, clunky hands, unused mana, big turns and huge attacks, how much you interact, how often the table picks you apart, swingy games and comebacks, games that end too fast or drag, and whether games play out the same way.",
+   "Claude's analyses and chat read it too, so you can ask how to make a deck more fun to play."
+  ]
+ },
+ {
+  "date": "2026-12-15",
   "title": "Adding a deck: commander first, and a faster first analysis",
   "items": [
    "+ New deck now opens a two-step page: search for your commander (with card images, colors and the commanders you own), then paste the other 99. It counts the cards as you paste, leaves the commander out of the count, and names any card it doesn’t recognize or that is outside the commander’s colors.",
