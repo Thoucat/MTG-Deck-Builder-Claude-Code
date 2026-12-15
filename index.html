@@ -670,7 +670,8 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .gauge .g-l{color:var(--muted);min-width:66px}
 .gauge .g-bar{width:80px;height:6px;border-radius:999px;background:var(--sunk);overflow:hidden}
 .gauge .g-bar i{display:block;height:100%;border-radius:999px}
-.gauge.fun .g-bar i{background:var(--accent-2)} .gauge.cx .g-bar i{background:var(--accent)}
+.gauge.fun .g-bar i{background:var(--accent-2)} .gauge.cx .g-bar i{background:var(--accent)} .gauge.var .g-bar i{background:var(--good)}
+.feel{display:flex;flex-direction:column;gap:8px}.feel .gauges{margin:0}.feel-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px 18px}.feel-cols h4{margin:0 0 4px}.feel-cols ul{list-style:none;padding-left:0;margin:0;display:grid;gap:4px}.feel-cols .up{color:var(--good);font-weight:700}.feel-cols .down{color:var(--bad);font-weight:700}
 .bstat-line{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:3px}
 .howplay{display:flex;flex-direction:column;gap:10px;padding:10px 4px 4px;border-top:1px solid var(--line);margin-top:8px}
 .hp-plan{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 14px;margin:0}
@@ -1429,6 +1430,7 @@ function playtestLine(d){
   if (r.swing.length) t += `  Cards that swing games (win% when out by turn 6 vs not): ${r.swing.map(x=>`${x.name} ${x.with}% vs ${x.without}%`).join('; ')}.\n`;
   if (r.mull) t += `  Mulligans in ${r.mull.pct}% of games; win rate ${r.mull.keep7}% when keeping 7 vs ${r.mull.after}% after a mulligan.\n`;
   t += `  Commander lands around turn ${r.cmdTurn} and is removed at least once in ${r.cmdRemoved}% of games.\n`;
+  if (r.feel) t += `  How it feels to play (measured from the games): fun ${r.feel.fun}/10 (${FUN_LABEL(r.feel.fun)}), variety ${r.feel.variety}/10 (${VAR_LABEL(r.feel.variety)}). Good: ${r.feel.good.join(' ') || 'nothing stands out.'} Not so good: ${r.feel.bad.join(' ') || 'nothing stands out.'}\n`;
   if (r.after) t += `  With the current plan applied: 1-on-1 ${r.after.win[2]}%, 3-player ${r.after.win[3]}%, 4-player ${r.after.win[4]}%${r.planSig!==planSigOf(d)?' (plan changed since)':''}.\n`;
   t += `  Use this: favor swaps that lift the win rate past the fair share, starting with the worst matchup and the biggest cause of losses; add redundancy (similar effects or ways to find them) for the swing cards; fix slow rebuilding after wipes with draw, recursion or protection; and add a way to close games if many stall.\n`;
   return t;
@@ -3435,7 +3437,7 @@ function cmdProfile(x){
   const cl10 = v => Math.max(1, Math.min(10, Math.round(v*10)/10));
   const p = {types, info, cx:cl10(cx), fun:cl10(fun), cxWhy:cxW.sort((a,b)=>Math.abs(b[0])-Math.abs(a[0])).slice(0,3).map(w=>[w[0]>0?'+':'−', w[1]]), funWhy:funW.sort((a,b)=>Math.abs(b[0])-Math.abs(a[0])).slice(0,3).map(w=>[w[0]>0?'+':'−', w[1]])};
   PROF.set(ck, p); return p; }
-function gauge(v, label, kind){ const n = Math.round(v); return `<span class="gauge ${kind}" title="${esc(label)}: ${v.toFixed(1)} of 10" aria-label="${esc(label)} ${v.toFixed(1)} of 10"><span class="g-l">${kind==='fun'?'Fun':'Complexity'}</span><span class="g-bar"><i style="width:${n*10}%"></i></span><b>${kind==='fun'?FUN_LABEL(v):CX_LABEL(v)}</b></span>`; }
+function gauge(v, label, kind){ const n = Math.round(v); return `<span class="gauge ${kind}" title="${esc(label)}: ${v.toFixed(1)} of 10" aria-label="${esc(label)} ${v.toFixed(1)} of 10"><span class="g-l">${kind==='fun'?'Fun':kind==='var'?'Variety':'Complexity'}</span><span class="g-bar"><i style="width:${n*10}%"></i></span><b>${kind==='fun'?FUN_LABEL(v):kind==='var'?VAR_LABEL(v):CX_LABEL(v)}</b></span>`; }
 // A throwaway deck for estimates and playtests of a commander you haven't built yet
 function bfDeck(name, partner){ const c0 = card(name); const c1 = partner ? card(partner) : null; const cmds = [{name:c0.name, q:1}, ...(c1 ? [{name:c1.name, q:1}] : [])];
   return {id:'est-'+cmds.map(c=>norm(c.name)).join('-').replace(/[^a-z0-9-]/g,''), name:cmds.map(c=>c.name.split(',')[0]).join(' & '), cards:{cmd:cmds, main:[], maybe:[]}, suggestions:[], bracket:3, budget:3, likes:{keep:[], avoid:[]}}; }
@@ -3659,7 +3661,7 @@ function renderGuide(){
       <li>Add cards to your collection and the plans update on their own: new cards that make a plan are marked <span class="chip new">New card</span>. <b>↻ Refresh</b> re-checks everything.</li>
       <li>Lock a card (🔓) and nothing will suggest cutting it.</li></ul>`)}
     ${sec('play', 'Playtest', `<p>The playtest plays thousands of games with your deck at 2-, 3- and 4-player tables against these opponents, all strong, tuned decks (power about ${TABLE_POWER}):</p><ul class="list-plain gl cols2">${opp}</ul>
-      <p>It reports how the deck usually wins and loses, its best and worst matchups, how it recovers from board wipes, mulligans, and which cards it wins more with. Each swap in your plan is also playtested on its own. Its weaknesses feed straight into the suggestions: if Voltron players beat you, cheap instant removal moves up; if wide boards overrun you, board wipes do. Log your real games and it calibrates to your table.</p>`)}
+      <p>It reports how the deck usually wins and loses, how it feels to play (a Fun and a Variety gauge, with the good and not so good sides: dead turns, big turns, interaction, swingy games, games that play out the same way), its best and worst matchups, how it recovers from board wipes, mulligans, and which cards it wins more with. Each swap in your plan is also playtested on its own. Its weaknesses feed straight into the suggestions: if Voltron players beat you, cheap instant removal moves up; if wide boards overrun you, board wipes do. Log your real games and it calibrates to your table.</p>`)}
     ${sec('build', 'Build a deck', `<p>Pick a commander, or let the app rank commanders by how much of their most-played cards you already own. Each commander shows a Fun gauge and a Complexity meter (rules of thumb from its themes, colors, abilities and popularity) and, worked out on its own from a deck built with your cards, its power, estimated bracket, a quick playtest win rate and the cost to finish. Press <b>How it plays</b> for its game plan turn by turn, what each of its themes means, why it scored as it did, and a full 3,000-game playtest. Filter by colors, deck type, themes, complexity, bracket, fun, power, win rate, cost and coverage (pick several in each group), or sort by any of them. For any commander you get three 100-card builds: <b>From your collection</b>, a <b>Bracket 3 build</b> with only the upgrades it takes to reach bracket 3 strength, and <b>No budget</b>. Each shows power, bracket, cards owned and what you’d need to buy. Commanders with Partner or a Background let you pick the second commander. One click turns a build into a deck.</p>`)}
     ${sec('coll', 'Card tracker', `<p>Every card you own and where each copy is: spare, in a deck, or needed by a plan. Add cards with the quick-add box or any card’s popup, paste a list, or upload a ManaBox CSV. The shopping list collects every card your plans need that you don’t own.</p>`)}
     ${sec('claude', 'Ask Claude', `<p>Press <b>✦ Ask Claude</b> on any deck to chat about it. Claude sees the deck, the plan, the playtest and your notes, can search cards and change your plan for you: add swaps, change what a swap cuts, take swaps out, skip cards and lock the ones you love. Each change shows under Claude’s reply with Undo. Turn off <b>Claude edits the plan</b> at the top of the chat if you’d rather press Apply on each change yourself. <b>Re-analyze</b> runs the whole check: Claude reads the deck, the playtest runs, Claude checks the plan, and the playtest runs again on the result. A progress bar shows how far along it is and about how long is left. <b>Analyze all decks</b> on Home does the same for every deck, one after another. A new deck you import or build is analyzed on its own, once, as soon as it has 100 recognized cards. When you change three or more cards, the deck is re-analyzed on its own a minute and a half later (at most every 10 minutes); you can turn that off in any deck’s Settings tab (it applies to all decks). Each analysis uses Claude, so it counts toward your Claude usage.</p>`)}
@@ -5145,6 +5147,8 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   let life = 40, lands = 0, rocks = 0, rocksNext = 0, tax = 0, cmdOnBoard = false, cmdPow = 0, shield = false, cmdTurn = 0, cmdRemoved = 0;
   const board = []; const gy = []; const perms = []; let wipes = 0, wipeTurn = 0, preWipePow = 0, rebuilt = 0, emptyAfterWipe = false;
   let dmg = {combat:0, cmd:0, drain:0}, combo = false, result = null, endT = 0, lossBy = '', lossHow = '', lossOpp = '', millBy = '';
+  // how the game feels: spells you cast, turns with nothing to do, big turns, interaction you used, setbacks you took, lead changes, how low your life got
+  const F = {casts:0, idle:0, turns:0, big:0, inter:0, setback:0, swings:0, minLife:40, waste:0, stuck:0, maxHit:0}; let tc = 0, ahead = null;
   const lose = (o, how, t, msg) => { result='loss'; lossBy = o ? o.k : how; lossOpp = o ? o.k : ''; lossHow = how; endT = t; if (msg) L(t, msg); };
   // a held answer: counterspells and other instant-speed interaction you keep up on the opponents' turns
   const takeAnswer = (pred) => { const i = hand.findIndex(pred); if (i<0) return null; return hand.splice(i,1)[0]; };
@@ -5158,7 +5162,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   const alive = () => opps.filter(o=>o.alive);
   const blockers = o => Math.floor(o.pow/(3*s)*0.6);   // their untapped creatures each chump the biggest ground attacker left
   const hitOpp = (o, n, src, t) => { if (!o.alive || n<=0) return; o.life -= n; o.took += n; dmg[src] += n; if (o.life<=0 || o.cmdDmg>=21){ o.alive=false; L(t, `${o.T.name} is out${o.cmdDmg>=21?' to commander damage':''}`); } };
-  const enter = (c, t) => { castSet.add(norm(c.name)); if (t<=6 && !c.land) early.add(c.name); if (log && (c.creature && c.p>=4 || c.drawEngine || c.drainEngine || c.anthem || c.comboA || c.comboB || c.tokenEngine || c.landSacOutlet || c.lifeEngine && t<=4)) L(t, `casts ${c.name}`);
+  const enter = (c, t) => { castSet.add(norm(c.name)); F.casts++; tc++; if (t<=6 && !c.land) early.add(c.name); if (log && (c.creature && c.p>=4 || c.drawEngine || c.drainEngine || c.anthem || c.comboA || c.comboB || c.tokenEngine || c.landSacOutlet || c.lifeEngine && t<=4)) L(t, `casts ${c.name}`);
     if (c.creature){ const x = {name:c.name, p:c.p + (hooks.tribe && c.types.includes(hooks.tribe[0].toUpperCase()+hooks.tribe.slice(1)) ? tribeN() : 0), evasive:c.evasive, sick:!c.haste, tribe: hooks.tribe && c.types.toLowerCase().includes(hooks.tribe)}; board.push(x); }
     if (c.perm && (c.landDrop || c.anthem || c.drawEngine || c.tokenEngine || c.drainEngine || c.lifeEngine || c.landSacOutlet || c.comboA || c.comboB || c.protPerm || c.gyHate || c.sacOutlet)) perms.push(c);
     if (c.tokens) board.push({name:'tokens', p:c.tokens, evasive:false, sick:true, token:true});
@@ -5167,16 +5171,17 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     if (c.protPerm && /equip/i.test(c.types+' ')) shield = true; if (c.protPerm) shield = true; };
   const counter = (c) => c.cmc>=4 && alive().some(o=>o.ctr && rnd()<o.ctr);
   // a removal spell (or a creature or ramp spell that removes something as it enters) resolves
-  const hitWith = (c, t, comboSoon, ultSoon) => {
+  const hitWith = (c, t, comboSoon, ultSoon) => { F.inter++;
     if (comboSoon === undefined){ comboSoon = alive().some(o=>o.T.combo && o.comboT - t <= 2); ultSoon = alive().find(o=>o.T.ult && o.ultT - t <= 3 && o.ultT >= t); }
     const cb = comboSoon && alive().filter(o=>o.T.combo).sort((a,b)=>a.comboT-b.comboT)[0];
     if (cb){ cb.comboT += 2; L(t, `${c.name} takes out a piece of the ${cb.T.name} player’s combo`); }   // a combo about to go off: hit its pieces
     else if (ultSoon && c.anyPerm){ ultSoon.ultT += 3; L(t, `${c.name} removes a planeswalker before ${ultSoon.T.name} can ultimate`); }
     else { const tg = alive().sort((a,b)=>b.pow-a.pow)[0]; if (tg){ tg.pow = Math.max(0, tg.pow - 4.5*s*(tg.T.resist ?? 1)); if (tg.T.combo) tg.comboT += 2; } } };
   for (let t=1; t<=16 && !result; t++){
-    for (const o of opps){ if (o.seat < mySeat && o.alive && !result) oppTurn(o, t); }   // the players before you in turn order
+    for (const o of opps){ if (o.seat < mySeat && o.alive && !result){ oppTurn(o, t); F.minLife = Math.min(F.minLife, life); } }   // the players before you in turn order
     if (result) break;
     // ---- our turn ----
+    tc = 0; let bigNow = false; const inter0 = F.inter;
     if (t>1 || mySeat>0){ if (deck.length) hand.push(deck.shift()); else { const m = opps.find(o=>o.k===millBy); lose(m, 'mill', t, m ? `${m.T.name} mills you out: no cards left to draw` : 'you have no cards left to draw'); break; } }
     { const lg = Math.min(1.5, 0.5*perms.filter(p=>p.lifeEngine).length); if (lg) life += lg; }   // lifegain engines buy time against drain and burn
     for (const p of perms) for (let k=0;k<p.drawEngine && deck.length;k++) hand.push(deck.shift());
@@ -5191,12 +5196,12 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     let castLeft = staxOn.some(o=>o.lock) ? 2 : 99;   // a lock piece: two spells a turn
     // artifact and enchantment removal breaks the stax player's lock before anything else
     if (staxOn.length){ const br = hand.filter(c=>c.artEnch && c.cmc<=mana).sort((a,b)=>a.cmc-b.cmc)[0];
-      if (br && castLeft > 0){ mana -= br.cmc; castLeft--; hand.splice(hand.indexOf(br),1); const o = staxOn.find(x=>x.lock) || staxOn[0]; o.broken = true; castSet.add(norm(br.name)); if (t<=6) early.add(br.name); mana += 1; L(t, `breaks the ${o.T.name} player’s lock pieces with ${br.name}`); } }
+      if (br && castLeft > 0){ mana -= br.cmc; castLeft--; hand.splice(hand.indexOf(br),1); const o = staxOn.find(x=>x.lock) || staxOn[0]; o.broken = true; F.inter++; castSet.add(norm(br.name)); if (t<=6) early.add(br.name); mana += 1; L(t, `breaks the ${o.T.name} player’s lock pieces with ${br.name}`); } }
     for (const c of hand.filter(x=>!x.land && simRamp(x)).sort((a,b)=>a.cmc-b.cmc)) if (c.cmc<=mana && castLeft>0){ mana-=c.cmc; castLeft--; hand.splice(hand.indexOf(c),1); rocksNext+=c.ramp; lands += c.fetchOpp ? alive().length : c.fetch;
       for (let k=0;k<c.handLand;k++){ const x = hand.find(y=>y.land); if (!x) break; hand.splice(hand.indexOf(x),1); lands++; }
       enter(c,t); if (c.removal) hitWith(c, t); }
     const ccost = (cmd.reduce ? Math.max(2, cmd.cmc - boardPow()) : cmd.cmc) + 2*tax;
-    if (!cmdOnBoard && ccost<=mana && castLeft>0){ mana-=ccost; castLeft--; if (counter(cmd)){ L(t, `${cmd.name} is countered`); tax++; } else { cmdOnBoard=true; cmdPow=cmd.p; if (!cmdTurn){ cmdTurn=t; } L(t, `casts ${cmd.name}${ccost<cmd.cmc?` for ${ccost}`:''}`); } }
+    if (!cmdOnBoard && ccost<=mana && castLeft>0){ mana-=ccost; castLeft--; tc++; if (counter(cmd)){ L(t, `${cmd.name} is countered`); tax++; F.setback++; } else { cmdOnBoard=true; cmdPow=cmd.p; if (!cmdTurn){ cmdTurn=t; } L(t, `casts ${cmd.name}${ccost<cmd.cmc?` for ${ccost}`:''}`); } }
     const oppPow = sum(alive().map(o=>o.pow)); const myPow = boardPow();
     const comboSoon = alive().some(o=>o.T.combo && o.comboT - t <= 2);
     const spells = hand.filter(x=>!x.land).sort((a,b)=>{ const pr = x => x.comboA||x.comboB ? 0 : x.creature||x.perm ? 1 : x.draw ? 2 : 3; return pr(a)-pr(b) || b.cmc-a.cmc; });
@@ -5214,9 +5219,9 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
       else if (c.recursion && !c.creature && !gy.length) continue;
       else if (c.protInstant) continue;   // held for a board wipe
       mana -= c.cmc; castLeft--; hand.splice(hand.indexOf(c),1);
-      if (counter(c)){ L(t, `${c.name} is countered`); continue; }
+      if (counter(c)){ L(t, `${c.name} is countered`); F.setback++; tc++; continue; }
       enter(c, t);
-      if (c.sweeper){ for (const o of opps) o.pow *= (o.T.wipeKeep ?? 0.2); gy.push(...board.splice(0).filter(x=>!x.token)); if (cmdOnBoard){ cmdOnBoard=false; tax++; } L(t, `wipes the board with ${c.name}`); }
+      if (c.sweeper){ for (const o of opps) o.pow *= (o.T.wipeKeep ?? 0.2); gy.push(...board.splice(0).filter(x=>!x.token)); if (cmdOnBoard){ cmdOnBoard=false; tax++; } F.inter++; L(t, `wipes the board with ${c.name}`); }
       if (c.removal) hitWith(c, t, comboSoon, ultSoon);
       if (c.recursion && gy.length){ gy.sort((a,b)=>b.p-a.p); const back = gy.splice(0, 2); for (const x of back){ x.sick=true; board.push(x); } }
       if (c.pump) for (const x of board) x.p += c.pump, x.pumped = (x.pumped||0)+c.pump;
@@ -5247,13 +5252,17 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
       const cmdShare = cmdIn ? cmdPow : 0;
       o.pow = Math.max(0, o.pow - Math.min(blockers(o), ground.length)*1.5*s);   // chump blockers die
       o.cmdDmg += cmdShare; dmg.cmd += cmdShare; hitOpp(o, thru-cmdShare, 'combat', t);
+      if (thru>=15) bigNow = true; F.maxHit = Math.max(F.maxHit, thru);
       if (thru>=10) L(t, `attacks ${o.T.name} for ${Math.round(thru)}${cmdShare>=5?` (${Math.round(cmdShare)} from ${cmd.name})`:''}`); }
     for (const x of board) if (x.pumped){ x.p -= x.pumped; x.pumped = 0; }
     if (!alive().length){ result='win'; endT=t; break; }
+    F.turns++; if (t>=3 && !tc && F.inter===inter0) F.idle++; if (t>=4){ F.waste += Math.max(0, Math.min(4, mana)); if (!tc && hand.filter(c=>!c.land).length>=3) F.stuck++; }   // mana left unused, and turns holding cards you can't cast
+    if (tc>=3 || bigNow) F.big++;
+    if (t>=3){ const a = boardPow() + (cmdOnBoard ? 2 : 0) > Math.max(0, ...alive().map(o=>o.pow)); if (ahead!==null && a!==ahead) F.swings++; ahead = a; }   // who has the biggest board: changes of lead make a swingy game
     if (log && t%3===0) L(t, `you: ${board.length+(cmdOnBoard?1:0)} creatures, ${Math.round(boardPow())} power, ${hand.length} card${hand.length===1?'':'s'} in hand, ${Math.round(life)} life · opponents: ${opps.map(o=>o.alive?`${o.T.name} ${Math.round(o.life)} life`:`${o.T.name} out`).join(', ')}`);
     if (wipeTurn && !rebuilt && boardPow() >= preWipePow*0.5) rebuilt = t - wipeTurn;
     // ---- opponents' turns: the players after you in turn order ----
-    for (const o of opps){ if (o.seat > mySeat && o.alive && !result) oppTurn(o, t); }
+    for (const o of opps){ if (o.seat > mySeat && o.alive && !result){ oppTurn(o, t); F.minLife = Math.min(F.minLife, life); } }
     if (!result && !alive().length){ result='win'; endT=t; }
   }
   function oppTurn(o, t){
@@ -5261,12 +5270,12 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
       const gi = t - o.lag; if (gi >= 1) o.pow += (o.T.grow[Math.min(gi, o.T.grow.length)-1] ?? o.T.grow[o.T.grow.length-1]) * s * OPP_SCALE * o.q * (0.75 + rnd()*0.5);
       if (o.lost){ o.pow += hatePerm() ? 0 : o.lost * o.T.recur; o.lost = 0; }   // reanimator: the wiped board comes back from the graveyard, unless you hold graveyard hate
       if (t===o.cheatT){ const h = hatePerm() ? {name:perms.find(p=>p.gyHate).name, perm:true} : takeAnswer(c=>c.gyHate && c.instant);
-        if (h){ L(t, `${o.T.name} tries to reanimate a huge creature; ${h.name} exiles it first`); } else { o.pow += o.T.cheat.pow * s * OPP_SCALE * o.q; L(t, `${o.T.name} cheats a huge creature into play`); } }
+        if (h){ F.inter++; L(t, `${o.T.name} tries to reanimate a huge creature; ${h.name} exiles it first`); } else { o.pow += o.T.cheat.pow * s * OPP_SCALE * o.q; L(t, `${o.T.name} cheats a huge creature into play`); } }
       // drain and burn: hits everyone, you included
       if (o.T.drain && gi >= 1){ let dr = (o.T.drain[Math.min(gi, o.T.drain.length)-1] ?? o.T.drain[o.T.drain.length-1]) * s * OPP_SCALE * o.q; if (o.k==='aristo' && hatePerm()) dr *= 0.6;
         if (dr > 0){ life -= dr; for (const x of opps) if (x!==o && x.alive){ x.life -= dr; if (x.life<=0){ x.alive=false; L(t, `${o.T.name} drains out ${x.T.name}`); } } if (life<=0){ lose(o, o.T.wheel ? 'burn' : 'drain', t, `${o.T.name} ${o.T.wheel ? 'burns' : 'drains'} you out`); return; } } }
       // wheels: every hand is discarded and everyone draws seven, taking punisher damage
-      if (o.wheels.includes(t)){ const held = hand.filter(c=>!c.land).length; toGy(hand.splice(0)); for (let k=0;k<7 && deck.length;k++) hand.push(deck.shift());
+      if (o.wheels.includes(t)){ const held = hand.filter(c=>!c.land).length; if (held>=2) F.setback++; toGy(hand.splice(0)); for (let k=0;k<7 && deck.length;k++) hand.push(deck.shift());
         const dmgW = 4*s*o.q; life -= dmgW; for (const x of opps) if (x!==o && x.alive){ x.life -= dmgW; if (x.life<=0){ x.alive=false; L(t, `${o.T.name} burns out ${x.T.name}`); } }
         L(t, `${o.T.name} wheels: everyone discards their hand and draws seven${held>=2?` (you lose ${held} held spells)`:''}, and takes ${Math.round(dmgW)} damage`);
         if (life<=0){ lose(o, 'burn', t, `${o.T.name} burns you out`); return; } }
@@ -5277,40 +5286,40 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
       // superfriends: a planeswalker ultimate, unless you kept the pressure on
       if (t===o.ultT){ if (o.took >= o.T.ult.need*s){ L(t, `your attacks kept the ${o.T.name} player’s planeswalkers from ultimating`); }
         else { o.pow += 8*s*OPP_SCALE*o.q; const eng = perms.slice().sort((a,b)=>(b.drainEngine+b.drawEngine+b.tokenEngine+(b.comboA||b.comboB?3:0))-(a.drainEngine+a.drawEngine+a.tokenEngine+(a.comboA||a.comboB?3:0)))[0];
-          if (eng){ perms.splice(perms.indexOf(eng),1); } else if (board.length){ board.sort((a,b)=>b.p-a.p); const x = board.shift(); if (!x.token) gy.push(x); }
+          F.setback++; if (eng){ perms.splice(perms.indexOf(eng),1); } else if (board.length){ board.sort((a,b)=>b.p-a.p); const x = board.shift(); if (!x.token) gy.push(x); }
           L(t, `${o.T.name} ultimates a planeswalker${eng?` and exiles your ${eng.name}`:''}`); } }
       // theft: takes your best creature and turns it on you
       if (o.T.steal && t>=o.stealT && (t-o.stealT)%o.T.steal.every===0){ const best = board.filter(x=>!x.token && x.p>=2).sort((a,b)=>b.p-a.p)[0];
         if (best){ const sac = perms.find(p=>p.sacOutlet); let saved = '';
           if (sac){ board.splice(board.indexOf(best),1); gy.push(best); saved = `you sacrifice it to ${sac.name} first`; }
           else { const a = takeAnswer(c=>c.protInstant) || (rnd()<0.5 ? takeAnswer(isCounter) : null); if (a) saved = `${a.name} stops it`; else if (shield && rnd()<0.5) saved = 'your protection stops it'; }
-          if (saved) L(t, `${o.T.name} goes after ${best.name}; ${saved}`);
-          else { board.splice(board.indexOf(best),1); o.pow += best.p; L(t, `${o.T.name} steals ${best.name}`); } } }
+          if (saved){ F.inter++; L(t, `${o.T.name} goes after ${best.name}; ${saved}`); }
+          else { F.setback++; board.splice(board.indexOf(best),1); o.pow += best.p; L(t, `${o.T.name} steals ${best.name}`); } } }
       if (o.T.combo && t>=o.comboT){
         const cut = Math.max(0, 1 - 1.5*(o.ctr||0));   // a combo backed by its own counterspells is harder to stop
         const a = rnd() < 0.75*cut ? takeAnswer(isCounter) : null;
         const b = a ? null : rnd() < 0.55*cut ? takeAnswer(c=>c.interaction && c.instant) : null;
-        if (a || b){ o.comboT = t+3; L(t, `stops the ${o.T.name} player’s combo with ${(a||b).name}`); }
+        if (a || b){ o.comboT = t+3; F.inter++; L(t, `stops the ${o.T.name} player’s combo with ${(a||b).name}`); }
         else { lose(o, 'combo', t, `${o.T.name} combos off`); lossBy = 'combo'; return; } }
-      if (t===o.gyT && gy.length>=2){ L(t, `${o.T.name} exiles your graveyard (${gy.length} creature${gy.length===1?'':'s'})`); gy.length = 0; }
+      if (t===o.gyT && gy.length>=2){ F.setback++; L(t, `${o.T.name} exiles your graveyard (${gy.length} creature${gy.length===1?'':'s'})`); gy.length = 0; }
       if (--o.rcd <= 0 && t>=3){ o.rcd = o.re;
         const meThreat = threat() >= Math.max(...opps.filter(x=>x!==o && x.alive).map(x=>x.pow), 0);
         if (rnd() < (meThreat ? 0.65 : 0.3)){
           const best = board.slice().sort((a,b)=>b.p-a.p)[0];
           const save = () => { if (shield) return true; const i = hand.findIndex(c=>c.protInstant); if (i>=0){ hand.splice(i,1); return true; } return false; };
-          const killCmd = () => { if (!save()){ cmdOnBoard=false; tax++; cmdRemoved++; L(t, `${o.T.name} removes ${cmd.name}`); } };
+          const killCmd = () => { if (!save()){ cmdOnBoard=false; tax++; cmdRemoved++; F.setback++; L(t, `${o.T.name} removes ${cmd.name}`); } };
           const engines = perms.filter(p=>o.T.hate==='engine' ? true : (p.drainEngine || p.comboA || p.comboB || p.landSacOutlet));
           const engine = engines.sort(()=>rnd()-0.5)[0];
           if (o.T.hate==='cmd' && cmdOnBoard && rnd()<0.7) killCmd();   // control decks aim at the commander
-          else if (engine && (o.T.hate==='engine' ? rnd()<0.7 : !(cmdOnBoard && cmdPow >= (best ? best.p : 0)) && rnd()<0.5)){ perms.splice(perms.indexOf(engine),1); L(t, `${o.T.name} removes ${engine.name}`); }
+          else if (engine && (o.T.hate==='engine' ? rnd()<0.7 : !(cmdOnBoard && cmdPow >= (best ? best.p : 0)) && rnd()<0.5)){ perms.splice(perms.indexOf(engine),1); F.setback++; L(t, `${o.T.name} removes ${engine.name}`); }
           else if (cmdOnBoard && (cmdPow >= (best ? best.p : 0) || (hooks.landDrain && rnd()<0.6))) killCmd();
-          else if (best){ board.splice(board.indexOf(best),1); if (!best.token) gy.push(best); }
+          else if (best){ board.splice(board.indexOf(best),1); if (!best.token) gy.push(best); if (best.p>=3) F.setback++; }
         } else { const other = opps.filter(x=>x!==o && x.alive).sort((a,b)=>b.pow-a.pow)[0]; if (other) other.pow = Math.max(0, other.pow - 4*s); } }
       for (const w of o.wipes) if (t===w.t && rnd()<w.p && (boardPow() + sum(opps.filter(x=>x!==o).map(x=>x.pow))) > o.pow*1.5 + 6){
         const save = hand.findIndex(c=>c.protInstant); const ctr = save<0 && boardPow() >= 8 && rnd()<0.6 ? hand.findIndex(isCounter) : -1;
-        if (save>=0){ hand.splice(save,1); L(t, `${o.T.name} wipes the board; protection saves yours`); }
-        else if (ctr>=0){ const c = hand.splice(ctr,1)[0]; L(t, `${o.T.name} casts a board wipe; you counter it with ${c.name}`); continue; }
-        else { preWipePow = Math.max(preWipePow, boardPow()); wipes++; wipeTurn = t; rebuilt = 0; gy.push(...board.splice(0).filter(x=>!x.token)); if (cmdOnBoard){ cmdOnBoard=false; tax++; } if (hand.length<=1) emptyAfterWipe = true; L(t, `${o.T.name} wipes the board (you had ${Math.round(preWipePow)} power out; ${hand.length} card${hand.length===1?'':'s'} left in hand)`); }
+        if (save>=0){ hand.splice(save,1); F.inter++; L(t, `${o.T.name} wipes the board; protection saves yours`); }
+        else if (ctr>=0){ const c = hand.splice(ctr,1)[0]; F.inter++; L(t, `${o.T.name} casts a board wipe; you counter it with ${c.name}`); continue; }
+        else { if (boardPow() + (cmdOnBoard ? cmdPow : 0) >= 4) F.setback++; preWipePow = Math.max(preWipePow, boardPow()); wipes++; wipeTurn = t; rebuilt = 0; gy.push(...board.splice(0).filter(x=>!x.token)); if (cmdOnBoard){ cmdOnBoard=false; tax++; } if (hand.length<=1) emptyAfterWipe = true; L(t, `${o.T.name} wipes the board (you had ${Math.round(preWipePow)} power out; ${hand.length} card${hand.length===1?'':'s'} left in hand)`); }
         for (const x of opps) if (x!==o){ const before = x.pow; x.pow *= (x.T.wipeKeep ?? 0.2); if (x.T.recur) x.lost += before - x.pow; } o.pow *= (o.T.wipeKeep ?? 0.5) > 0.5 ? o.T.wipeKeep : 0.5; }
       // attack someone: the biggest threat draws more aggression, the weakest attracts finishing blows
       const others = [{me:true, pow:threat(), life}, ...opps.filter(x=>x!==o && x.alive).map(x=>({o:x, pow:x.pow, life:x.life}))];
@@ -5325,7 +5334,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   }
   if (!result){ result='stall'; endT=16; }
   const how = result!=='win' ? '' : combo ? 'combo' : dmg.cmd >= Math.max(dmg.combat, dmg.drain) ? 'commander' : dmg.drain > dmg.combat ? 'drain' : 'combat';
-  return {result, endT, how, lossBy, lossHow, lossOpp, mull, seat:mySeat, cmdTurn, cmdRemoved, wipes, rebuilt, emptyAfterWipe, oppTypes, nOpp, log, early:[...early]};
+  return {result, endT, how, lossBy, lossHow, lossOpp, mull, seat:mySeat, cmdTurn, cmdRemoved, wipes, rebuilt, emptyAfterWipe, oppTypes, nOpp, log, early:[...early], F};
 }
 async function podSim(names, cmdName, s, perSize, onProgress, opts){
   opts = opts || {};
@@ -5386,7 +5395,84 @@ function summarizePods(games, examples, answers){
   out.wipedPct = 100*wiped.length/all.length; out.rebuild = wiped.filter(x=>x.rebuilt).length ? sum(wiped.filter(x=>x.rebuilt).map(x=>x.rebuilt))/wiped.filter(x=>x.rebuilt).length : 0;
   out.neverRebuilt = wiped.length ? 100*wiped.filter(x=>!x.rebuilt).length/wiped.length : 0; out.emptyAfterWipe = wiped.length ? 100*wiped.filter(x=>x.emptyAfterWipe).length/wiped.length : 0;
   const ct = all.map(x=>x.cmdTurn).filter(Boolean).sort((a,b)=>a-b); out.cmdTurn = ct[Math.floor(ct.length/2)]||0; out.cmdRemoved = 100*all.filter(x=>x.cmdRemoved>0).length/all.length;
+  out.feel = feelStats(games);
   return out;
+}
+// What playing the deck is like, measured over the simulated games: pace, dead turns, big turns, interaction, setbacks, swings, variety
+function feelStats(games){
+  const n = games.length; if (!n || !games[0].F) return null;
+  const tot = k => sum(games.map(g=>g.F[k])); const pct = (xs, all) => all ? 100*xs/all : 0;
+  const wins = games.filter(g=>g.result==='win'), losses = games.filter(g=>g.result==='loss');
+  const med = xs => { const a = xs.slice().sort((x,y)=>x-y); return a.length ? a[Math.floor(a.length/2)] : 0; };
+  const q = (xs, f) => { const a = xs.slice().sort((x,y)=>x-y); return a.length ? a[Math.floor((a.length-1)*f)] : 0; };
+  // same cards every game: overlap between the cards two games cast by turn 6 (0 = nothing shared, 1 = the same cards)
+  let J = 0, m = 0; const step = Math.max(1, Math.floor(n/600));
+  for (let i=0;i<n;i+=step){ const A = games[i].early, B = new Set(games[(i + Math.floor(n/2) + 1) % n].early); const both = A.filter(x=>B.has(x)).length, any = A.length + B.size - both; if (any){ J += both/any; m++; } }
+  const seen = new Map(); for (const g of games) for (const c of g.early) seen.set(c, (seen.get(c)||0) + 1);
+  const top = [...seen].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([name,k])=>({name, pct:pct(k, n)}));
+  const routes = {}; for (const g of wins) routes[g.how] = (routes[g.how]||0) + 1;
+  const route = Object.entries(routes).sort((a,b)=>b[1]-a[1])[0];
+  const wt = wins.map(g=>g.endT);
+  return {casts: tot('casts')/Math.max(1, tot('turns')), idle: pct(tot('idle'), sum(games.map(g=>Math.max(0, g.F.turns-2)))),
+    big: tot('big')/n, waste: tot('waste')/Math.max(1, sum(games.map(g=>Math.max(0, g.F.turns-3)))), stuck: pct(tot('stuck'), sum(games.map(g=>Math.max(0, g.F.turns-3)))),
+    rel: [1,2,3].map(k=>{ const g = games.filter(x=>x.nOpp===k); return g.length ? pct(g.filter(x=>x.result==='win').length, g.length)/FAIR[k+1] : 1; }).reduce((a,b)=>a+b,0)/3,
+    hit20: pct(games.filter(g=>g.F.maxHit>=20).length, n),
+    cmdEarly: pct(games.filter(g=>g.cmdTurn && g.cmdTurn<=4).length, n), inter: tot('inter')/n, setback: tot('setback')/n, swingy: pct(games.filter(g=>g.F.swings>=2).length, n),
+    comeback: pct(wins.filter(g=>g.F.minLife<=15 || g.wipes>0).length, wins.length), close: pct(games.filter(g=>g.F.minLife<=10 && g.result!=='loss').length, n),
+    fastLoss: pct(losses.filter(g=>g.endT<=6).length, n), fastWin: pct(wins.filter(g=>g.endT<=6).length, n), stall: pct(games.filter(g=>g.result==='stall').length, n),
+    len: med(games.map(g=>g.endT)), spread: wt.length ? q(wt, 0.75) - q(wt, 0.25) : 0, overlap: m ? J/m : 0, top,
+    route: route ? {k:route[0], pct:pct(route[1], wins.length)} : null, cmdLate: pct(games.filter(g=>!g.cmdTurn || g.cmdTurn>6).length, n), win: pct(wins.length, n)};
+}
+const WIN_ROUTE = {combat:'combat damage', commander:'commander damage', drain:'drain and life loss', combo:'a combo'};
+const HIT20_HI = 16;
+const VAR_LABEL = x => x >= 7 ? 'Varied' : x >= 4.5 ? 'Some variety' : 'Repetitive';
+// Turns the measured feel into a fun score (same 1-10 scale and words as the Fun gauge on Build a deck), a variety score, and the good and bad sides
+function playFeel(f, cmdName){
+  if (!f) return null;
+  const good = [], bad = []; let fun = 6, vr = 6;
+  const pc = x => `${Math.round(x)}%`, n1 = x => (Math.round(x*10)/10).toString(), cn = esc(cmdName);
+  const add = (list, w, text) => { list.push({w:Math.abs(w), text}); return w; };
+  // Thresholds sit around what typical Commander lists score in this simulator, so the lines point out what's unusual about this deck
+  // pace: how much you get to do on your turn
+  if (f.idle >= 14) fun += add(bad, -1.3, `Lots of waiting: on ${pc(f.idle)} of your turns after turn 2 you cast nothing at all.`);
+  else if (f.idle >= 8.5) fun += add(bad, -0.6, `Some dead turns: on ${pc(f.idle)} of your turns after turn 2 you have nothing to cast.`);
+  else if (f.idle <= 4) fun += add(good, 0.5, `Always something to do: only ${pc(f.idle)} of your turns go by without a spell.`);
+  if (f.stuck >= 3) fun += add(bad, -0.6, `Clunky hands: on ${pc(f.stuck)} of turns you hold three or more spells and can’t cast any of them.`);
+  if (f.waste >= 1.75) fun += add(bad, -0.4, `Mana goes unused: about ${n1(f.waste)} mana a turn is left over from turn 4 on, so late turns can feel empty. Card draw or a mana sink would help.`);
+  else if (f.waste <= 1.1) fun += add(good, 0.3, `Uses its mana well: only ${n1(f.waste)} mana a turn goes unspent.`);
+  if (f.hit20 >= HIT20_HI) fun += add(good, 0.5, `Huge attacks: in ${pc(f.hit20)} of games you hit someone for 20 or more in a single attack.`);
+  if (f.big >= 1.6) fun += add(good, 0.7, `Big turns: about ${n1(f.big)} a game where you cast three or more spells or swing for 15+.`);
+  else if (f.big < 0.8) fun += add(bad, -0.5, `Few big moments: about ${n1(f.big)} turns a game where you cast three spells or swing for 15+. Games are a steady build-up.`);
+  // interaction: playing with the table, not beside it
+  if (f.inter >= 2.5) fun += add(good, 0.8, `Interactive: you remove threats, stop combos or save your board about ${n1(f.inter)} times a game.`);
+  else if (f.inter < 1.5) fun += add(bad, -0.7, `Mostly plays its own game: only ${n1(f.inter)} answers used per game, so you often watch threats you can’t touch.`);
+  if (f.setback >= 2.75) fun += add(bad, -0.4, `Gets picked apart: the table removes, wipes or steals your important pieces about ${n1(f.setback)} times a game.`);
+  // tension
+  if (f.swingy >= 53) fun += add(good, 0.5, `Swingy, back-and-forth games: who has the best board changes twice or more in ${pc(f.swingy)} of games.`);
+  else if (f.swingy <= 40) fun += add(bad, -0.2, `Games tend to go one way: once someone pulls ahead they usually stay there (the lead changes twice in only ${pc(f.swingy)} of games).`);
+  if (f.comeback >= 50) fun += add(good, 0.4, `Comebacks happen: ${pc(f.comeback)} of wins come after a board wipe or dropping to 15 life or less.`);
+  // games that end before they start, or never end
+  if (f.fastLoss >= 6) fun += add(bad, -0.7, `Non-games: ${pc(f.fastLoss)} of games are lost by turn 6, before the deck gets going.`);
+  if (f.fastWin >= 6) fun += add(bad, -0.2, `Some games are over fast: ${pc(f.fastWin)} are won by turn 6, which can feel abrupt for the table.`);
+  if (f.stall >= 8) fun += add(bad, -0.7, `Games drag: ${pc(f.stall)} have no winner by turn 16. The deck builds up but has trouble finishing.`);
+  if (f.cmdLate >= 35) fun += add(bad, -0.4, `${cn} often shows up late: after turn 6, or never, in ${pc(f.cmdLate)} of games.`);
+  if (f.rel <= 0.6) fun += add(bad, -0.6, `It loses more than its share against these tables, which can wear thin.`);
+  else if (f.rel >= 1.25) fun += add(good, 0.3, `It wins more than its share, which is its own kind of fun.`);
+  // variety: same cards, same opening, same ending
+  if (f.overlap >= 0.1){ vr -= 1.6; fun -= 0.5; bad.push({w:0.8, text:`Plays out the same way a lot: two games share ${pc(f.overlap*100)} of the cards cast by turn 6${f.top[0]?`, and ${cl(f.top[0].name)} is out early in ${pc(f.top[0].pct)} of games`:''}.`}); }
+  else if (f.overlap <= 0.055) vr += 0.8;
+  if (f.cmdEarly >= 85){ vr -= 0.8; fun += add(good, 0.3, `${cn} is out by turn 4 in ${pc(f.cmdEarly)} of games, so you get to play your commander almost every game (and most games start the same way).`); }
+  if (f.route){ if (f.route.pct >= 88){ vr -= 1.3; fun -= 0.2; bad.push({w:0.5, text:`One way to win: ${pc(f.route.pct)} of wins come from ${WIN_ROUTE[f.route.k]||f.route.k}.`}); }
+    else if (f.route.pct <= 65){ vr += 1.2; fun += add(good, 0.4, `Several ways to win: ${WIN_ROUTE[f.route.k]||f.route.k}, the most common, accounts for only ${pc(f.route.pct)} of wins.`); }
+    if (f.route.k==='combo' && f.route.pct >= 40) fun += add(bad, -0.3, `Most wins come from a combo: quick and decisive, but the same ending each time.`); }
+  if (f.overlap <= 0.055 && vr >= 6.5 && f.cmdEarly < 85) good.push({w:0.4, text:`Every game is different: two games share only ${pc(f.overlap*100)} of the cards cast by turn 6.`});
+  if (f.spread >= 4) vr += 0.5; else if (f.spread <= 1) vr -= 0.8;
+  const cl10 = v => Math.max(1, Math.min(10, Math.round(v*10)/10));
+  good.sort((a,b)=>b.w-a.w); bad.sort((a,b)=>b.w-a.w);
+  const pace = f.casts >= 1.4 ? 'busy turns, often two spells or more' : f.casts >= 1.15 ? 'a spell or two a turn' : 'about one spell a turn';
+  const feelWord = fun >= 7.5 ? 'A blast to play' : fun >= 6 ? 'Fun to play' : fun >= 4.5 ? 'Steady rather than exciting' : 'More of a grind than a thrill';
+  const summary = `${feelWord}. A typical game runs about ${f.len} turns with ${pace}${f.route?`, and is usually won by ${WIN_ROUTE[f.route.k]||f.route.k}`:''}. ${vr>=7?'No two games feel alike.':vr>=4.5?'Games vary a fair bit from one to the next.':'Expect the same plan most games.'}`;
+  return {fun:cl10(fun), variety:cl10(vr), good:good.map(x=>x.text), bad:bad.map(x=>x.text), summary};
 }
 const FAIR = {2:50, 3:33.3, 4:25};
 function podFindings(d, P, A){
@@ -5511,6 +5597,7 @@ function compactSim(d, P, A, mana){
     swing:(P.swing||[]).filter(x=>x.lift>=8).slice(0,3).map(x=>({name:x.name, with:r1n(x.with), without:r1n(x.without)})), mull:P.mull?{pct:r1n(P.mull.pct), keep7:r1n(P.mull.keep7), after:r1n(P.mull.after)}:null,
     mana: mana ? {cmdMed:mana.cmdMed, four4:r1n(mana.four4), tapped:Math.round(mana.tapped*100)/100} : null,
     seat: P.seat ? {first:r1n(P.seat.first), later:r1n(P.seat.later)} : null, mix: mixSig(),
+    feel: (()=>{ const fl = playFeel(P.feel, d.cards.cmd[0] ? d.cards.cmd[0].name.split(',')[0] : 'the commander'); const txt = x => x.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (m,k)=>({amp:'&',lt:'<',gt:'>',quot:'"','#39':"'"}[k])); return fl ? {fun:fl.fun, variety:fl.variety, good:fl.good.slice(0,4).map(txt), bad:fl.bad.slice(0,4).map(txt)} : null; })(),
     after: A ? {win:{2:r1n(A.sizes[2].win), 3:r1n(A.sizes[3].win), 4:r1n(A.sizes[4].win)}, stall4:r1n(A.sizes[4].stall), types:Object.fromEntries(OPP_KEYS.map(k=>[k, {4:r1n(A.types[k][4])}]))} : null};
 }
 const simFresh = d => d.simReport && simReportOk(d.simReport) && d.simReport.sig===deckSig(d) && d.simReport.goal===powerGoal(d) && (d.simReport.cal||1)===calibration().k && (d.simReport.mix||'')===mixSig();
@@ -5567,6 +5654,25 @@ function gameLogPanel(d){
     ${gs.length?`<div class="tbl-wrap"><table><thead><tr><th>When</th><th>Result</th><th>Table</th><th>How</th><th>What happened</th><th></th></tr></thead><tbody>${gs.slice().reverse().slice(0,12).map((g,i)=>`<tr><td class="small">${esc(ago(g.at))}</td><td><span class="pill ${g.won?'good':'bad'}">${g.won?'Won':'Lost'}</span>${g.turn?` <span class="muted small">T${g.turn}</span>`:''}</td><td class="small">${g.players===2?'1-on-1':g.players+' players'}${g.opp.length?`<div class="muted">${esc(g.opp.map(k=>OPP_TYPES[k]?.name||k).join(', '))}</div>`:''}</td><td class="small">${esc(HOWS[g.how]||'')}</td><td class="small wrap">${esc(g.problems.map(k=>PROBLEMS[k]||k).join(', '))}${g.mvp?`<div>★ ${cl(g.mvp)}</div>`:''}${g.note?`<div class="muted">${esc(g.note)}</div>`:''}</td><td class="r"><button class="iconbtn" data-act="gl-del" data-v="${gs.length-1-i}" aria-label="Delete this game">✕</button></td></tr>`).join('')}</tbody></table></div>`:''}
   </div>`;
 }
+// The commander's Fun and Complexity from Build a deck (rules of thumb from its EDHREC themes), when it's in the commander list
+let TOPS_ASKED = false;
+function cmdProfileFor(name){
+  if (!TOPS){ if (!TOPS_ASKED){ TOPS_ASKED = true; loadTops().then(j=>{ if (j) softRender(); }); } return null; }
+  const e = Object.values(TOPS.cmd).find(v=>norm(v[0])===norm(name)); const c = e && card(e[0]);
+  return c ? cmdProfile({name:e[0], c, decks:e[1], themes:e[3]}) : null; }
+function feelPanel(d, P){
+  const cmdName = d.cards.cmd[0] ? d.cards.cmd[0].name.split(',')[0] : 'Your commander';
+  const fl = playFeel(P.feel, cmdName); if (!fl) return '';
+  const pr = d.cards.cmd[0] ? cmdProfileFor(d.cards.cmd[0].name) : null;
+  const li = (s, x) => `<li><span class="${s==='+'?'up':'down'}">${s}</span> ${x}</li>`;
+  const cmp = pr ? (Math.abs(pr.fun - fl.fun) < 1 ? ` Build a deck rates ${esc(cmdName)} about the same from its themes (${pr.fun.toFixed(1)}).` : ` Build a deck rates ${esc(cmdName)} ${pr.fun.toFixed(1)} from its themes alone; your list plays ${fl.fun > pr.fun ? 'better' : 'flatter'} than that.`) : '';
+  return `<div class="feel"><h3>How it feels to play</h3>
+    <div class="gauges">${gauge(fl.fun, 'Fun to play, from the games', 'fun')}${gauge(fl.variety, 'Variety from game to game', 'var')}${pr ? gauge(pr.cx, 'Complexity', 'cx') : ''}</div>
+    <p style="margin:0;max-width:80ch">${esc(fl.summary)}</p>
+    <div class="feel-cols"><div><h4>The good</h4>${fl.good.length ? `<ul class="list-plain">${fl.good.slice(0,5).map(x=>li('+', x)).join('')}</ul>` : '<p class="muted small" style="margin:0">Nothing stands out.</p>'}</div>
+      <div><h4>The not so good</h4>${fl.bad.length ? `<ul class="list-plain">${fl.bad.slice(0,5).map(x=>li('−', x)).join('')}</ul>` : '<p class="muted small" style="margin:0">Nothing stands out.</p>'}</div></div>
+    <p class="muted small" style="margin:0">Measured from the same 3,000 games: turns with nothing to cast, big turns, interaction you used, setbacks, lead changes, how alike games are and how they end. Fun is on the same scale as Build a deck.${cmp}${pr ? ' Complexity is the commander’s, from Build a deck.' : ''}</p></div>`;
+}
 function simPanel(d){
   const sm = S.sim[d.id];
   const head = `<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:220px"><div class="eyebrow">Playtest</div><h2>How this deck plays at the table</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">3,000 simulated games against ${OPP_KEYS.length} kinds of opponents (${OPP_KEYS.map(k=>OPP_TYPES[k].name).join(', ')}) in 1-on-1, 3-player and 4-player pods, all strong, tuned decks (power ${powerGoal(d)}). No two games are alike: a fresh shuffle, a random seat in turn order, London mulligans, and opponents that stumble, draw well or run a different mix of removal each game.${(()=>{ const m = tableMix(); return m ? ` Opponents lean toward the decks you logged facing in ${m.n} real games.` : ''; })()} Plus 1,000 solo games that check the mana.${d.suggestions.length?' Your plan is played too, so you can compare.':''}</p></div>
@@ -5591,6 +5697,7 @@ function simPanel(d){
   const cls = (r, a, b) => { const dlt = (r[2](b)-r[2](a))*r[3]; const rel = Math.abs(r[2](b)-r[2](a)) / Math.max(1, Math.abs(r[2](a))); return rel < .03 ? '' : dlt>0 ? 'gap-ok' : 'gap-low'; };
   return wrap(`${head}
     ${P?`<div class="findings"><h3>What the games showed</h3><ul class="list-plain">${findings.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+    ${feelPanel(d, P)}
     <div><h3>Win rate by table</h3><p class="muted small" style="margin:2px 0 8px">1-on-1 is against that deck alone; 3- and 4-player is every game with that deck at the table (the other seats are other kinds of decks). Green beats a fair share (50%, 33%, 25%), amber falls short.${A?' The small number is with your plan.':''}</p>
       <div class="tbl-wrap"><table><thead><tr><th>Opponent</th><th class="r">1-on-1</th><th class="r">3 players</th><th class="r">4 players</th></tr></thead><tbody>
         ${OPP_KEYS.map(k=>`<tr><td><b>${esc(OPP_TYPES[k].name)}</b><div class="muted small">${esc(OPP_TYPES[k].blurb)}</div><div class="small">Answers in your deck: <b class="num">${(P.answers||{})[k]||0}</b> <span class="muted">(${esc(OPP_ANSWERS[k].say)})</span></div></td>${[2,3,4].map(n=>cell(P.types[k][n], n, A?A.types[k][n]:null)).join('')}</tr>`).join('')}
@@ -6566,7 +6673,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date
