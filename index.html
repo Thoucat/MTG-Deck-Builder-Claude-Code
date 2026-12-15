@@ -5,8 +5,8 @@
 <style>
 /* Layout: workbench — deck rail on the left, deck sheet in the middle, Claude chat docked right on wide screens */
 :root{
-  --bg:#f3f4f1; --panel:#ffffff; --sunk:#e8eae5; --line:#d5d9d0; --fg:#1b201d; --muted:#5d6660;
-  --accent:#1f6f66; --accent-fg:#ffffff; --accent-soft:#d6ebe7; --accent-2:#b5652a;
+  --bg:#f4f3f7; --panel:#ffffff; --sunk:#e9e7ef; --line:#d8d5e0; --fg:#1c1a22; --muted:#5f5b6b;
+  --accent:#5a3ea6; --accent-fg:#ffffff; --accent-soft:#e8e2f6; --accent-2:#9a6a12;
   --good:#2f7d3b; --warn:#a86a00; --bad:#b2352c; --good-soft:#dcefdc; --warn-soft:#f6e8c8; --bad-soft:#f5d9d6;
   --mana-w:#efe6c6; --mana-u:#9cc3e6; --mana-b:#a99c9a; --mana-r:#eb9f82; --mana-g:#9fcfa6; --mana-c:#cfcdc8; --pip-fg:#1b201d;
   --f-display:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;
@@ -15,14 +15,14 @@
   --r:8px;
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#121614; --panel:#1a1f1c; --sunk:#232a26; --line:#2f3732; --fg:#e7ebe6; --muted:#9aa49d;
-  --accent:#52b3a6; --accent-fg:#0d1513; --accent-soft:#1d3632; --accent-2:#e09155;
+  --bg:#131219; --panel:#1b1a23; --sunk:#24222e; --line:#322f3d; --fg:#e9e7ef; --muted:#a19db0;
+  --accent:#b49cf5; --accent-fg:#15111f; --accent-soft:#2c2545; --accent-2:#e2b24a;
   --good:#6cc07a; --warn:#e0aa45; --bad:#ec7b70; --good-soft:#1f3322; --warn-soft:#3a2f17; --bad-soft:#3d2220;
   --mana-w:#d9cfa8; --mana-u:#6f9fcc; --mana-b:#8a7e7c; --mana-r:#cf7f62; --mana-g:#79b282; --mana-c:#a9a7a2; --pip-fg:#121614;
   color-scheme:dark}}
 :root[data-theme="dark"]{
-  --bg:#121614; --panel:#1a1f1c; --sunk:#232a26; --line:#2f3732; --fg:#e7ebe6; --muted:#9aa49d;
-  --accent:#52b3a6; --accent-fg:#0d1513; --accent-soft:#1d3632; --accent-2:#e09155;
+  --bg:#131219; --panel:#1b1a23; --sunk:#24222e; --line:#322f3d; --fg:#e9e7ef; --muted:#a19db0;
+  --accent:#b49cf5; --accent-fg:#15111f; --accent-soft:#2c2545; --accent-2:#e2b24a;
   --good:#6cc07a; --warn:#e0aa45; --bad:#ec7b70; --good-soft:#1f3322; --warn-soft:#3a2f17; --bad-soft:#3d2220;
   --mana-w:#d9cfa8; --mana-u:#6f9fcc; --mana-b:#8a7e7c; --mana-r:#cf7f62; --mana-g:#79b282; --mana-c:#a9a7a2; --pip-fg:#121614;
   color-scheme:dark}
@@ -51,7 +51,23 @@ button{cursor:pointer}
 .hlink{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:10px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}.hlink:hover{border-color:var(--accent)}.hlink:focus-visible{outline:2px solid var(--accent)}.hlink[disabled]{opacity:.55;cursor:default}
 .hlink>span:last-child{display:flex;flex-direction:column;min-width:0}.hic{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;background:var(--sunk);color:var(--accent);font-size:16px;font-weight:700}
 .brand{display:flex;align-items:center;gap:10px}
-.brand svg{flex:none}
+.brand svg,.brand .logo{flex:none}.brand .logo{border-radius:50%;box-shadow:0 0 0 1.5px #c9962e,0 0 10px color-mix(in srgb,#b49cf5 55%,transparent)}
+.apphero{position:relative;isolation:isolate;overflow:hidden;border-radius:16px;display:flex;align-items:flex-end;padding:22px;color:#f4f1fb;background:#120e1a url(img/brand-art.webp) right center/cover no-repeat;min-height:190px;border:1px solid var(--line)}
+.apphero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(14,10,22,.75) 0%,rgba(14,10,22,.3) 40%,rgba(14,10,22,0) 65%)}
+@media (max-width:600px){.apphero::before{background:linear-gradient(0deg,rgba(14,10,22,.92) 0%,rgba(14,10,22,.6) 55%,rgba(14,10,22,.1) 100%)}}
+button.brand{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;cursor:pointer;border-radius:10px;text-align:left}.brand[data-act]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.lhero{min-height:360px;padding:34px;align-items:center}.lhero h1{font-size:clamp(34px,5.4vw,60px);max-width:16ch}.lhero::before{background:linear-gradient(90deg,rgba(14,10,22,.9) 0%,rgba(14,10,22,.75) 40%,rgba(14,10,22,.1) 75%)}.lhero p{font-size:16px;max-width:44ch;margin-top:10px}
+.lhero .cta{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.lhero .btn:not(.primary){background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.3);color:#fff}
+.lstats{display:flex;gap:22px;flex-wrap:wrap;margin-top:20px}.lstats b{display:block;font-family:var(--f-display);font-size:24px;color:#e2c46e}.lstats span{font-size:12px;color:#cfc7e2}
+.lfeat{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.lcard{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:8px;padding:0 0 16px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow:hidden;transition:transform .15s,border-color .15s}
+.lcard:hover{border-color:var(--accent);transform:translateY(-2px)}.lcard:focus-visible{outline:2px solid var(--accent)}
+.lcard svg{display:block;width:100%;height:auto}.lcard b{font-size:17px;padding:4px 16px 0}.lcard span{padding:0 16px;color:var(--muted);font-size:14px;line-height:1.5}
+.lsteps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;counter-reset:ls;list-style:none;margin:0;padding:0}
+.lsteps li{counter-increment:ls;display:flex;gap:12px;align-items:flex-start}.lsteps li::before{content:counter(ls);flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:700;color:#2a1d05;background:linear-gradient(135deg,#f3d77a,#c9962e);box-shadow:0 0 0 3px var(--accent-soft)}
+.lsteps p{margin:0;line-height:1.5}
+@media (max-width:600px){.lhero{min-height:420px;padding:22px;align-items:flex-end}}
+.apphero h1{color:#fff;font-size:clamp(30px,4.4vw,44px);line-height:1;margin:0}.apphero .eyebrow{color:#e2c46e}.apphero p{margin:6px 0 0;color:#ddd6ee;max-width:46ch}
 .brand b{font-family:var(--f-display);font-size:21px;font-weight:700;letter-spacing:.02em;line-height:1}
 .brand small{display:block;color:var(--muted);font-size:11.5px}
 .nav{display:flex;flex-direction:column;gap:2px}
@@ -2435,18 +2451,18 @@ function sizePill(st){ return `<span class="pill ${st.total===100?'good':'bad'} 
 const claudeOff = () => S.sampleState==='none' || S.sampleState==='denied';
 const legalBad = st => st.checks.some(c=>c.s==='bad');
 
-// app name and logo (an original ring drawing in the spirit of Sol Ring)
+// app name and logo (Sol Ring art by Mike Bierek, Commander 2021, via Scryfall)
 const APP_NAME = 'Ringforge', APP_SUB = 'Commander deck forge';
-const LOGO = `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><defs><linearGradient id="lg-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d77a"/><stop offset=".5" stop-color="#c9962e"/><stop offset="1" stop-color="#8a5f17"/></linearGradient><radialGradient id="lg-glow"><stop offset=".45" stop-color="#f5c542" stop-opacity=".45"/><stop offset="1" stop-color="#f5c542" stop-opacity="0"/></radialGradient></defs><circle cx="15" cy="15" r="14.5" fill="url(#lg-glow)"/><circle cx="15" cy="15" r="8.4" fill="none" stroke="#6b4710" stroke-width="5.6"/><circle cx="15" cy="15" r="8.4" fill="none" stroke="url(#lg-ring)" stroke-width="4.2"/><path d="M8.9 10.6a8.4 8.4 0 0 1 4.6-3.6" fill="none" stroke="#fff6d5" stroke-width="1.2" stroke-linecap="round"/></svg>`;
+const LOGO = `<img class="logo" src="img/brand-logo.webp" width="34" height="34" alt="">`;
 function renderRail(){
   const v=S.view;
   const decks = S.decks.map(d=>`<button data-act="go" data-v="deck:${esc(d.id)}" aria-current="${v==='deck:'+d.id}" title="${esc(d.name)}"><span class="ic ini">${esc(d.name.replace(/[^A-Za-z0-9 ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?')}</span><span class="t">${esc(d.name)}</span>${pips(ciOf(d))}</button>`).join('');
   document.querySelector('.shell').classList.toggle('rail-min', !!S.railMin);
   $('#rail').innerHTML = `<button class="railtog" data-act="rail-tog" aria-expanded="${!S.railMin}" aria-label="${S.railMin?'Expand the menu':'Collapse the menu'}" title="${S.railMin?'Expand the menu':'Collapse the menu'}">${S.railMin?'»':'«'}</button>
-    <div class="brand">
+    <button type="button" class="brand" data-act="go" data-v="landing" title="About ${APP_NAME}" aria-current="${v==='landing'}">
       ${LOGO}
       <div><b>${APP_NAME}</b><small>${APP_SUB}</small></div>
-    </div>
+    </button>
     <div class="sect"><div class="eyebrow">Library</div><nav class="nav">
       <button data-act="go" data-v="home" aria-current="${v==='home'}" title="Home"><span class="ic">⌂</span><span class="t">Home</span></button>
       <button data-act="go" data-v="health" aria-current="${v==='health'}" title="Health check"><span class="ic">✚</span><span class="t">Health check</span>${(()=>{ if (S.loading||dbStatus!=='ok') return ''; const n=S.decks.filter(d=>deckHealth(d).some(i=>i.s==='bad'||i.s==='warn')).length; return n?`<span class="pill warn" style="padding:0 7px">${n}</span>`:'<span class="pill good" style="padding:0 7px">✓</span>'; })()}</button>
@@ -2502,6 +2518,37 @@ function homeLinks(){
     ${L('go','patch','✎','Patch notes', hasNews()?'New: see what changed':'Every update, newest first')}
   </div>`;
 }
+// Landing page: what the app is, with original spot illustrations in the Sol Ring palette
+const ILLO = (() => {
+  const bg = id => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b2047"/><stop offset="1" stop-color="#14101f"/></linearGradient><radialGradient id="${id}g" cx=".7" cy=".35" r=".6"><stop offset="0" stop-color="#b49cf5" stop-opacity=".45"/><stop offset="1" stop-color="#b49cf5" stop-opacity="0"/></radialGradient></defs><rect width="320" height="150" fill="url(#${id})"/><rect width="320" height="150" fill="url(#${id}g)"/>${[[28,22],[290,30],[250,120],[60,118],[180,16],[140,132]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="1.2" fill="#fff" opacity=".6"/>`).join('')}`;
+  const card = (x, y, r, fill='#3a2d5e', stroke='#c9962e') => `<g transform="translate(${x} ${y}) rotate(${r})"><rect x="-26" y="-36" width="52" height="72" rx="5" fill="${fill}" stroke="${stroke}" stroke-width="2"/><rect x="-20" y="-29" width="40" height="28" rx="2" fill="#5a4790"/><rect x="-20" y="4" width="40" height="3" rx="1.5" fill="#cfc7e2" opacity=".7"/><rect x="-20" y="11" width="28" height="3" rx="1.5" fill="#cfc7e2" opacity=".5"/></g>`;
+  const svg = (id, inner) => `<svg viewBox="0 0 320 150" role="img" aria-hidden="true">${bg(id)}${inner}</svg>`;
+  return {
+    plan: svg('il1', `${card(110,78,-8)}${card(210,74,7,'#3a2d5e','#b49cf5')}<path d="M140 60 C160 44 176 44 190 56" fill="none" stroke="#e2c46e" stroke-width="3" stroke-linecap="round"/><path d="M186 48 l6 8 -10 2" fill="none" stroke="#e2c46e" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><path d="M182 98 C164 112 148 112 134 100" fill="none" stroke="#b49cf5" stroke-width="3" stroke-linecap="round"/><path d="M138 108 l-6 -8 10 -2" fill="none" stroke="#b49cf5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`),
+    play: svg('il2', `<g stroke="#5a4790" stroke-width="1">${[40,70,100].map(y=>`<line x1="40" y1="${y}" x2="280" y2="${y}"/>`).join('')}</g><polyline points="40,118 80,104 120,108 160,82 200,74 240,52 280,40" fill="none" stroke="#e2c46e" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/><polyline points="40,122 80,118 120,112 160,110 200,100 240,96 280,90" fill="none" stroke="#b49cf5" stroke-width="2.5" stroke-dasharray="5 6" stroke-linecap="round"/><g transform="translate(70 46) rotate(-12)"><rect x="-15" y="-15" width="30" height="30" rx="6" fill="#efe9fb"/><circle cx="-6" cy="-6" r="3" fill="#2b2047"/><circle cx="6" cy="6" r="3" fill="#2b2047"/><circle cx="6" cy="-6" r="3" fill="#2b2047"/><circle cx="-6" cy="6" r="3" fill="#2b2047"/></g><circle cx="280" cy="40" r="6" fill="#e2c46e"/>`),
+    build: svg('il3', `${card(118,76,-14,'#2f2550','#5a4790')}${card(160,70,0)}${card(202,76,14,'#2f2550','#5a4790')}<circle cx="160" cy="62" r="17" fill="none" stroke="#e2c46e" stroke-width="5"/><circle cx="160" cy="62" r="17" fill="none" stroke="#fff6d5" stroke-width="1" opacity=".6"/><g stroke="#e2c46e" stroke-width="2" stroke-linecap="round" opacity=".8">${[0,60,120,180,240,300].map(a=>`<line x1="160" y1="30" x2="160" y2="24" transform="rotate(${a} 160 62)"/>`).join('')}</g>`),
+    coll: svg('il4', `${[0,1,2,3].map(i=>`<rect x="${70+i*8}" y="${38+i*6}" width="60" height="80" rx="5" fill="${i===3?'#3a2d5e':'#2f2550'}" stroke="${i===3?'#c9962e':'#5a4790'}" stroke-width="2"/>`).join('')}<g transform="translate(150 40)">${[0,1,2,3].map(i=>`<rect x="40" y="${i*20}" width="120" height="12" rx="6" fill="#2f2550"/><rect x="40" y="${i*20}" width="${[96,70,108,44][i]}" height="12" rx="6" fill="${i%2?'#b49cf5':'#e2c46e'}"/>`).join('')}</g>`),
+  };
+})();
+function landingHtml(first){
+  const nOpp = typeof OPP_KEYS!=='undefined' ? OPP_KEYS.length : 19;
+  const feat = (k, v, title, text) => `<button type="button" class="lcard" data-act="${first&&v==='home'?'gjump':'go'}" data-v="${first&&v==='home'?'import-panel':v}">${ILLO[k]}<b>${title}</b><span>${text}</span></button>`;
+  return `<div class="apphero lhero"><div><div class="eyebrow">${APP_NAME} · ${APP_SUB}</div><h1>Forge Commander decks that win</h1>
+      <p>Paste a decklist and get a plan of swaps, letter grades for every job your deck does, and thousands of playtest games against the tables you actually face.</p>
+      <div class="cta">${first?`<button class="btn primary" data-act="gjump" data-v="import-panel">Paste a decklist</button>`:`<button class="btn primary" data-act="go" data-v="home">Go to your decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn" data-act="go" data-v="guide">Read the guide</button></div>
+      <div class="lstats"><div><b>3,000</b><span>games per playtest</span></div><div><b>${nOpp}</b><span>opponent archetypes</span></div><div><b>~1,000</b><span>commanders with EDHREC data</span></div></div></div></div>
+    <div class="lfeat">
+      ${feat('plan', 'home', 'A plan for every deck', 'Swaps that raise the win rate, from your own cards first, each with the reason that matters most.')}
+      ${feat('play', 'home', 'Playtest before you play', `Simulated 2-, 3- and 4-player games against ${nOpp} kinds of opponents, with how you win and how you lose.`)}
+      ${feat('build', 'build', 'Build from your collection', 'Ranked commanders you can build today, with fun, complexity, power and the cost to finish.')}
+      ${feat('coll', 'collection', 'Track every card', 'Where every copy lives: spare, in a deck, or wanted by a plan. One shopping list for the rest.')}
+    </div>
+    <section class="panel gsec" style="max-width:none"><h2>How it works</h2><ol class="lsteps">
+      <li><p><b>Add a deck.</b> Paste a list from Moxfield, Archidekt, ManaBox or Arena, with the commander under a “Commander” heading.</p></li>
+      <li><p><b>Add your collection</b> (optional) on the Card tracker, so suggestions use cards you already own.</p></li>
+      <li><p><b>Follow the plan.</b> Swap, skip or lock cards, ask Claude about the deck, and watch the grades move.</p></li></ol></section>`;
+}
+function renderLanding(){ $('#view').innerHTML = `${dbBanner()}${landingHtml(!S.decks.length)}`; }
 function renderHome(){
   const cards = (dbStatus==='ok' ? S.decks.slice().sort((a,b)=>(b.cards.cmd.length?liveRatings(b).power:0)-(a.cards.cmd.length?liveRatings(a).power:0)) : S.decks).map(d=>{ const st=deckStatus(d); const open=d.suggestions.filter(s=>s.status==='open').length; const a=d.analysis;
     const nm = dbStatus==='ok' ? nextMove(d) : null; const lp = dbStatus==='ok'&&d.cards.cmd.length ? r1(liveRatings(d).power) : null; const sr = d.simReport;
@@ -2514,16 +2561,12 @@ function renderHome(){
     </button>`; }).join('');
   setTimeout(()=>fillTileImages(),0);
   $('#view').innerHTML = `${dbBanner()}
-    <div class="row"><div><div class="eyebrow">${APP_NAME}</div><h1>Home</h1></div><span class="spacer"></span>${S.bulk?'':`<button class="btn" data-act="analyze-all" ${claudeOff()||dbStatus!=='ok'||!S.decks.length?'disabled':''} title="${esc(claudeOff()?'Claude isn’t available here':(()=>{ const n=S.decks.filter(d=>d.cards.cmd.length).length, st=S.decks.filter(d=>d.cards.cmd.length && (!d.analysis || deckStatus(d).stale)).length; return `${st?`${st} changed since analysis · `:''}about ${Math.max(1, Math.round((S.prefs.anaMs||150000)*n/60000))} min for ${n}`; })())}">Analyze all decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn primary" data-act="new-deck">+ New deck</button></div>
+    ${S.decks.length?'':landingHtml(true)}
+    ${!S.decks.length?'':`<div class="apphero"><div><div class="eyebrow">Commander deck forge</div><h1>${APP_NAME}</h1><p>Tune every deck you own, playtest it, and build new ones from your collection.</p></div></div>`}
+    <div class="row"><span class="spacer"></span>${S.bulk?'':`<button class="btn" data-act="analyze-all" ${claudeOff()||dbStatus!=='ok'||!S.decks.length?'disabled':''} title="${esc(claudeOff()?'Claude isn’t available here':(()=>{ const n=S.decks.filter(d=>d.cards.cmd.length).length, st=S.decks.filter(d=>d.cards.cmd.length && (!d.analysis || deckStatus(d).stale)).length; return `${st?`${st} changed since analysis · `:''}about ${Math.max(1, Math.round((S.prefs.anaMs||150000)*n/60000))} min for ${n}`; })())}">Analyze all decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn primary" data-act="new-deck">+ New deck</button></div>
     ${S.bulk?bulkBar():''}${S.bulkMsg&&!S.bulk?`<p class="${S.bulkErr?'err':'muted'} small" style="margin:0">${esc(S.bulkMsg)}</p>`:''}
     ${S.loadErr?`<p class="err">${esc(S.loadErr)}</p>`:''}
-    ${S.decks.length?`<div class="row" style="align-items:baseline"><h2 style="margin:0">Your decks</h2><span class="muted small">Strongest first by power grade. Open one for its plan, curve and playtest.</span></div><div class="deck-grid">${cards}</div>`:`<div class="panel welcome"><div class="eyebrow">Welcome</div><h2>Build better Commander decks</h2>
-      <ol class="steps">
-        <li><b>Paste a decklist</b> below (from Moxfield, Archidekt, ManaBox or Arena). That’s all you need: suggestions, ratings, a mana check and a 3,000-game playtest come from the deck alone.</li>
-        <li><b>Optional: import your collection</b> on the <button class="linkbtn" data-act="go" data-v="collection">Card tracker</button> page (a ManaBox CSV, or any list). Then suggestions can use cards you already own.</li>
-      </ol>
-      <p style="margin:0"><button class="linkbtn" data-act="go" data-v="guide">Read the guide</button> for a tour of everything ${APP_NAME} does.</p>
-      <p class="muted small" style="margin:0">${S.readOnly?'This page was shared with you to view or comment, so your decks and collection are kept in this browser only. Come back in the same browser to find them.':'Your decks and collection are saved privately to your account. Nobody else can see them, including whoever shared this page with you.'}</p></div>`}
+    ${S.decks.length?`<div class="row" style="align-items:baseline"><h2 style="margin:0">Your decks</h2><span class="muted small">Strongest first by power grade. Open one for its plan, curve and playtest.</span></div><div class="deck-grid">${cards}</div>`:`<p class="muted small" style="margin:0">${S.readOnly?'This page was shared with you to view or comment, so your decks and collection are kept in this browser only. Come back in the same browser to find them.':'Your decks and collection are saved privately to your account. Nobody else can see them, including whoever shared this page with you.'}</p>`}
     ${homeLinks()}
     ${(()=>{ const c=cardOfTheDay(); if (!c) return ''; setTimeout(()=>fillTileImages(),0); return `<div class="panel cotd"><button type="button" class="ptcard cardlink" data-card="${esc(c.i.name)}" data-img="${esc(norm(c.i.name))}"><span class="ptname">${esc(c.i.name)}</span><span class="ptmeta">${c.i.cost?syms(c.i.cost):''}</span></button>
       <div style="flex:1;min-width:240px"><div class="eyebrow">Card of the day · a spare from your collection</div><h2>${cl(c.i.name)} ${priceTag(c.i.price)}</h2>
@@ -5989,6 +6032,7 @@ function renderRaw(){
   if (S.view==='guide') renderGuide();
   else if (S.view==='patch') renderPatch();
   else if (S.view==='settings') renderSettings();
+  else if (S.view==='landing') renderLanding();
   else if (S.view==='build') renderBuild();
   else if (S.view==='collection') renderCollection();
   else if (S.view==='health') renderHealth();

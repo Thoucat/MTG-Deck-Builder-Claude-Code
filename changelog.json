@@ -1,11 +1,12 @@
 [
  {
   "date": "2026-12-15",
-  "title": "A new name, Patch notes and Settings",
+  "title": "Ringforge: a new name, look and landing page",
   "items": [
-   "Spellbook is now Ringforge, with a new ring logo.",
-   "What's new moved out of the Guide & FAQ into its own Patch notes page, at the bottom of the menu, with a New badge when there's an update you haven't read.",
-   "A new Settings page, next to it, gathers the options for the whole app: automatic re-analysis, playtest-backed swaps, counting deck cards as owned, the menu size, and where your data is saved. Each deck's own Settings tab keeps its name, notes, target bracket and locked cards."
+   "Spellbook is now Ringforge, with Sol Ring art (Mike Bierek, Commander 2021) as its logo and a purple-and-gold look in light and dark mode.",
+   "A new landing page shows what the app does, with illustrations and a quick how-it-works. New users see it on Home; anyone can open it by clicking the logo.",
+   "What's new moved out of the Guide & FAQ into its own Patch notes page, at the bottom of the menu, with a New badge for updates you haven't read.",
+   "A new Settings page next to it gathers the options for the whole app. Each deck's own Settings tab keeps its name, notes, target bracket and locked cards."
   ]
  },
  {
