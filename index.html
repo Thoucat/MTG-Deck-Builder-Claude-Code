@@ -315,6 +315,12 @@ td.wrap{white-space:normal;min-width:140px}
 .msg ul,.msg ol{margin:4px 0 6px;padding-left:18px}
 .msg code{font-family:var(--f-mono);font-size:12px}
 .msg .tool{font-size:12px;color:var(--accent);font-weight:600;margin-top:4px}
+.cpacts{display:flex;flex-direction:column;gap:5px;margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.cpact{display:flex;align-items:baseline;gap:6px;font-size:12.5px;flex-wrap:wrap}
+.cpact .cptxt{flex:1 1 160px;min-width:0}
+.cpact .cpmark{font-weight:700;color:var(--accent);width:1em;flex:none}
+.cpact.fail .cpmark{color:var(--warn,#b45309)} .cpact.undone .cptxt,.cpact.no .cptxt{text-decoration:line-through;opacity:.7}
+.cpperm{display:flex;align-items:center;gap:5px;color:var(--muted);white-space:nowrap}
 .chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 10px}
 .chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 10px;font-size:12.5px}
 .chip:hover{border-color:var(--accent);color:var(--accent)}
@@ -2174,7 +2180,7 @@ function planContext(d){
   if (dbStatus!=='ok' || !d.cards.cmd.length) return land;
   const p = pathOf(d); const pn = (d.analysis?.directions||[]).find(x=>x.id===p)?.name;
   const {loose} = planRows(d); const rows = planRows(d).rows.filter(IN_PLAN);
-  let t = land + `\nCURRENT PLAN in the player's Plan tab (core fixes${pn?` + ${pn}`:''}); never recommend keeping a card it cuts without saying you disagree with the plan:\n` + (rows.length ? rows.map(r=>`- add ${r.s.card}${r.rp?` replacing ${r.rp.name}`:''}${r.s.source==='review'?' (Hall of Fame pick)':''}`).join('\n') : '- (empty)') + '\n';
+  let t = land + `\nCURRENT PLAN in the player's Plan tab (core fixes${pn?` + ${pn}`:''}); never recommend keeping a card it cuts without saying you disagree with the plan:\n` + (rows.length ? rows.map(r=>`- add ${r.s.card}${r.rp?` replacing ${r.rp.name}`:''}${r.s.source==='review'?' (Hall of Fame pick)':r.picked?' (the player\'s pick)':''}`).join('\n') : '- (empty)') + '\n';
   if (loose.length) t += `Extra cuts: ${loose.map(x=>x.card).join(', ')}\n`;
   const done = d.suggestions.filter(x=>x.status!=='open').slice(-12);
   if (done.length) t += `RECENTLY APPLIED OR DISMISSED (oldest first): ${done.map(x=>`${x.status==='applied'?(x.swapped?`swapped in ${x.card} for ${x.swapped}`:`${x.kind==='add'?'added':'cut'} ${x.card}`):(x.maybe?`${x.card} to maybeboard`:`dismissed ${x.kind} ${x.card}`)}`).join('; ')}\n`;
@@ -2245,6 +2251,107 @@ Reply with JSON only: {"verdict":"defend"|"concede","reply":"2-4 sentences to th
   st.busy=false; render();
 }
 
+/* chat plan changes: Claude can add swaps, change a swap's cut, take swaps out, skip cards and lock cards from the chat.
+   Each change shows under Claude's reply with Undo, or with Apply when the player wants to be asked first (S.prefs.chatPlan==='ask'). */
+const CP_KINDS = ['add','change_cut','remove','skip','lock','unlock','cut'];
+const cpAsk = () => S.prefs.chatPlan==='ask';
+function cpText(a){
+  const c = a.card, r = a.replaces;
+  return a.action==='add' ? (r ? `Add ${c}, cutting ${r}` : `Add ${c}`) : a.action==='change_cut' ? `Cut ${r} for ${c} instead` : a.action==='remove' ? `Take ${c} out of the plan` : a.action==='skip' ? `Skip ${c} for this deck` : a.action==='lock' ? `Lock ${c} so nothing cuts it` : a.action==='unlock' ? `Unlock ${c}` : `Cut ${c}`;
+}
+// the open suggestion for a card, made real when the planner added it on its own (great fits)
+function cpSugg(d, name, kind){
+  const k = norm(name);
+  let s = d.suggestions.find(x=>x.status==='open' && x.kind===kind && norm(x.card)===k); if (s) return s;
+  const r = planRows(d).rows.find(x=>x.s.kind===kind && norm(x.s.card)===k); if (!r) return null;
+  if (!r.s.transient && d.suggestions.includes(r.s)) return r.s;
+  const ns = {...r.s, id:uid6(), replaces: r.rp ? r.rp.name : null, repSrc: r.rp ? 'auto' : null, addOnly: r.s.autoAdd ? undefined : r.s.addOnly}; delete ns.transient; delete ns.autoAdd; d.suggestions.push(ns); return ns;
+}
+function cpLanded(d, name){ const r = planRows(d).rows.find(x=>norm(x.s.card)===norm(name));
+  if (r && IN_PLAN(r)) return {ok:true, text:`in the plan${r.rp?`, replacing ${r.rp.name}`:''}`};
+  if (r && r.conf==='more') return {ok:true, text:'in the plan, under Next in line'};
+  return {ok:false, text:`couldn’t go in the plan${r && r.note ? ': '+r.note : ': nothing in the deck can make room for it'}`}; }
+// one change; returns {ok, note} and leaves what Undo needs on a.prev
+function cpDo(d, a){
+  const before = new Map(d.suggestions.map(x=>[x.id, JSON.stringify(x)])); const likes0 = JSON.stringify(d.likes||{keep:[],avoid:[]});
+  const main = n => d.cards.main.find(c=>norm(c.name)===norm(n||''));
+  const fail = note => ({ok:false, note});
+  let res;
+  const run = () => {
+    const i = card(a.card); if (!i) return fail(`${a.card} isn’t a card the app knows`);
+    if (a.action==='add' || a.action==='change_cut'){
+      if ([...i.ci].some(ch=>!ciOf(d).has(ch))) return fail(`${i.name} is outside this deck’s colors`);
+      if (i.flags.includes('B')) return fail(`${i.name} is banned in Commander`);
+      if (a.action==='add' && !isBasic(i.name) && [...d.cards.cmd,...d.cards.main].some(c=>norm(c.name)===norm(i.name))) return fail(`${i.name} is already in the deck`);
+      const cut = a.replaces ? main(a.replaces) : null;
+      if (a.replaces && !cut) return fail(`${a.replaces} isn’t in the deck`);
+      if (cut && keepSet(d).has(norm(cut.name))) return fail(`${cut.name} is locked`);
+      let s = a.action==='change_cut' ? cpSugg(d, i.name, 'add') : null;
+      if (a.action==='change_cut'){ if (!s) return fail(`${i.name} isn’t in the plan`); if (!cut) return fail('No card to cut was named'); }
+      else {
+        // you asked for it in the chat: an earlier skip of this card no longer holds
+        if (d.likes && d.likes.avoid) d.likes.avoid = d.likes.avoid.filter(x=>norm(x.name)!==norm(i.name));
+        d.suggestions = d.suggestions.filter(x=>!(x.kind==='add' && norm(x.card)===norm(i.name) && (x.status==='open' || isUserDecline(x))) || isBasic(i.name));
+        s = {id:uid6(), kind:'add', card:i.name, qty:1, category:i.tags.find(t=>CATS.includes(t)&&t!=='land')||(i.ptype==='land'?'mana':'synergy'), direction:'chat', reason:String(a.reason||'Recommended in your chat about this deck.'), source:'chat', status:'open'};
+        if (!cut && deckStatus(d).total<100) s.addOnly = true;
+        d.suggestions.unshift(s);
+      }
+      if (a.firm!==false) s.picked = true;
+      if (cut){ s.replaces = cut.name; s.repSrc = 'user'; s.swapWhyFor = cut.name; s.swapWhy = String(a.swap_reason||a.reason||''); delete s.addOnly; }
+      if (a.reason && a.action==='change_cut') s.reason = String(a.reason);
+      dedupeSuggestions(d); ensurePairs(d);
+      const l = cpLanded(d, i.name); return {ok:l.ok, note:`${i.name} is ${l.text}`};
+    }
+    if (a.action==='cut'){
+      const m = main(i.name); if (!m) return fail(`${i.name} isn’t in the deck`); if (keepSet(d).has(norm(m.name))) return fail(`${m.name} is locked`);
+      let s = d.suggestions.find(x=>x.status==='open' && x.kind==='cut' && norm(x.card)===norm(m.name));
+      if (!s){ s = {id:uid6(), kind:'cut', card:m.name, qty:1, category:'synergy', direction:'chat', reason:String(a.reason||'Recommended in your chat about this deck.'), source:'chat', status:'open'}; d.suggestions.unshift(s); }
+      if (a.firm!==false) s.picked = true; dedupeSuggestions(d); ensurePairs(d);
+      return {ok:true, note:`Cutting ${m.name} is in the plan`};
+    }
+    if (a.action==='remove' || a.action==='skip'){
+      const s = cpSugg(d, i.name, 'add') || (a.action==='remove' ? cpSugg(d, i.name, 'cut') : null);
+      if (a.action==='skip') remember(d, 'avoid', i.name, String(a.reason||'Skipped in the chat'));
+      if (!s){ if (a.action==='skip'){ applyPrefs(d); return {ok:true, note:`${i.name} won’t be suggested for this deck`}; } return fail(`${i.name} isn’t in the plan`); }
+      s.status = 'dismissed'; if (s.kind==='add') s.declined = true; s.dropNote = a.action==='skip' ? 'You asked not to see this (in the chat)' : 'You took it out of the plan in the chat';
+      applyPrefs(d); dedupeSuggestions(d); ensurePairs(d);
+      return {ok:true, note: s.kind==='cut' ? `Cutting ${s.card} is out of the plan` : a.action==='skip' ? `${i.name} is out of the plan and won’t be suggested again` : `${i.name} is out of the plan`};
+    }
+    if (a.action==='lock' || a.action==='unlock'){
+      const inDeck = [...d.cards.cmd,...d.cards.main].some(c=>norm(c.name)===norm(i.name));
+      if (a.action==='lock'){ if (!inDeck) return fail(`${i.name} isn’t in the deck`); if (!isLocked(d, i.name)) toggleLock(d, i.name); if (a.reason){ const k = d.likes.keep.find(x=>norm(x.name)===norm(i.name)); if (k && (!k.why || k.why==='locked')) k.why = String(a.reason); } }
+      else if (isLocked(d, i.name)) toggleLock(d, i.name); else return fail(`${i.name} isn’t locked`);
+      PLAN_CACHE.clear(); applyPrefs(d); dedupeSuggestions(d); ensurePairs(d);
+      return {ok:true, note: a.action==='lock' ? `${i.name} is locked: no swap will cut it` : `${i.name} is unlocked`};
+    }
+    return fail('Unknown change');
+  };
+  try{ res = run(); }catch(e){ res = fail('Something went wrong making that change'); }
+  const changed = [], added = [];
+  for (const x of d.suggestions){ const j = before.get(x.id); if (j===undefined) added.push(x.id); else if (j!==JSON.stringify(x)) changed.push(JSON.parse(j)); }
+  for (const [id, j] of before) if (!d.suggestions.some(x=>x.id===id)) changed.push(JSON.parse(j));
+  a.prev = {sugg:changed, added, likes:likes0, order:[...before.keys()]};
+  return res;
+}
+function cpUndo(d, a){
+  const p = a.prev; if (!p) return false;
+  const byId = new Map(d.suggestions.map(x=>[x.id,x])); for (const id of p.added||[]) byId.delete(id); for (const x of p.sugg||[]) byId.set(x.id, x);
+  const order = p.order||[]; const list = order.filter(id=>byId.has(id)).map(id=>byId.get(id)); for (const [id,x] of byId) if (!order.includes(id)) list.push(x); d.suggestions = list;
+  // only the lock, unlock or skip this change made goes back, so later preferences stay
+  const L0 = JSON.parse(p.likes||'{"keep":[],"avoid":[]}'); d.likes = d.likes || {keep:[], avoid:[]};
+  for (const k of ['keep','avoid']){ const was = L0[k]||[], now = d.likes[k]||[]; const n = norm(a.card||'');
+    const w = was.find(x=>norm(x.name)===n), h = now.find(x=>norm(x.name)===n);
+    if (h && !w) d.likes[k] = now.filter(x=>x!==h); else if (w && !h) d.likes[k] = [...now, w]; }
+  PLAN_CACHE.clear(); dedupeSuggestions(d); ensurePairs(d);
+  delete a.prev; return true;
+}
+function cpActs(m){
+  if (!m.acts || !m.acts.length) return '';
+  const open = m.acts.filter(a=>a.st==='ask');
+  return `<div class="cpacts">${m.acts.map((a,i)=>`<div class="cpact ${a.st}"><span class="cpmark" aria-hidden="true">${a.st==='done'?'✓':a.st==='fail'?'!':a.st==='ask'?'＋':'↶'}</span><span class="cptxt">${esc(cpText(a))}${a.note&&a.st!=='ask'?`<span class="muted"> · ${esc(a.st==='undone'?'undone':a.note)}</span>`:''}${a.st==='ask'&&a.why?`<span class="muted"> · ${esc(a.why)}</span>`:''}</span>${a.st==='done'&&a.prev?`<button class="linkbtn small" data-act="cp-undo" data-m="${esc(m.id)}" data-i="${i}">Undo</button>`:a.st==='ask'?`<button class="btn sm primary" data-act="cp-apply" data-m="${esc(m.id)}" data-i="${i}">Apply</button><button class="linkbtn small" data-act="cp-no" data-m="${esc(m.id)}" data-i="${i}">No thanks</button>`:a.st==='undone'||a.st==='no'?`<button class="linkbtn small" data-act="cp-apply" data-m="${esc(m.id)}" data-i="${i}">${a.st==='undone'?'Redo':'Apply'}</button>`:''}</div>`).join('')}${open.length>1?`<div class="row" style="gap:6px"><button class="btn sm" data-act="cp-apply" data-m="${esc(m.id)}" data-i="all">Apply all ${open.length}</button></div>`:''}</div>`;
+}
+function cpLabel(list){ const t = list.map(cpText); return 'Chat: ' + (t.length>2 ? `${t.slice(0,2).join('; ')} and ${t.length-2} more` : t.join('; ')); }
+
 /* chat */
 async function sendChat(d, text){ await edhReady(d);
   text = text.trim(); if (!text || S.chatBusy) return;
@@ -2254,10 +2361,15 @@ async function sendChat(d, text){ await edhReady(d);
   render(); scrollChat();
   loadTexts();
   const a = d.analysis;
-  const ctx = `You are a friendly, expert Commander (EDH) deck-building coach chatting with a player about one of their decks. The goal is a better all-around deck, not one built to counter specific friends. Be concrete and concise: short paragraphs or bullet lists, card names in **bold**. Avoid taking cards out of the player's other decks; prefer spare cards from their collection, or suggest buying a second copy of cheap cards. Before recommending a card, use search_cards to check whether the player owns it, that it fits the color identity, and its price tier. Use card_text when you are unsure what a card does (new cards especially). When you recommend an add, say which card in the deck it should replace. When you recommend specific adds or cuts, also call suggest_changes (with "replaces" and "swap_reason" on each add) so they land in the player's Plan tab.
+  const ctx = `You are a friendly, expert Commander (EDH) deck-building coach chatting with a player about one of their decks. The goal is a better all-around deck, not one built to counter specific friends. Be concrete and concise: short paragraphs or bullet lists, card names in **bold**. Avoid taking cards out of the player's other decks; prefer spare cards from their collection, or suggest buying a second copy of cheap cards. Before recommending a card, use search_cards to check whether the player owns it, that it fits the color identity, and its price tier. Use card_text when you are unsure what a card does (new cards especially). When you recommend an add, say which card in the deck it should replace.
+CHANGING THE PLAN: you can change the player's Plan tab with update_plan. ${cpAsk()?'The player asked to approve each change: your changes show under your reply with an Apply button and nothing changes until they press it.':'The player gave you permission to change the plan: your changes apply at once and show under your reply with an Undo button.'}
+- When you recommend specific adds or cuts, call update_plan with them ("add" with "replaces" and "swap_reason"; "cut" for a straight cut).
+- Adjust the plan to the conversation: when the player asks for a swap, agrees to one, wants a different card cut, wants a swap gone, doesn't want a card, or wants to keep a card, make that change ("change_cut", "remove", "skip", "lock", "unlock").
+- "firm": true when the player asked for or agreed to the change; the plan then keeps it as their pick even when the planner rates it lower. false for your own unprompted ideas, which the planner weighs against its other swaps.
+- The tool says where each change landed (a card may not fit, for example over the target bracket). Tell the player plainly what changed, and never claim a change that the tool says failed.
 
 ${deckContext(d,false)}
-DECK SIZE: ${deckStatus(d).total}/100.${deckStatus(d).total<100?` The deck is ${100-deckStatus(d).total} card${100-deckStatus(d).total===1?'':'s'} short: when the player asks what to add, recommend adds that cut nothing (add_only in suggest_changes).`:''}
+DECK SIZE: ${deckStatus(d).total}/100.${deckStatus(d).total<100?` The deck is ${100-deckStatus(d).total} card${100-deckStatus(d).total===1?'':'s'} short: when the player asks what to add, recommend adds that cut nothing (an update_plan "add" with no "replaces").`:''}
 RECENT CHANGES BY THE PLAYER (oldest first): ${(d.history||[]).slice(-8).map(h=>h.label).join('; ') || 'none recorded'}
 LIVE RATINGS (Claude's last rating adjusted for changes since): ${RATE_KEYS.map(([k,l])=>`${l} ${r1(liveRatings(d)[k])}`).join(', ')}.
 When asked what to add, call best_fits first: it ranks cards for this deck from its themes, gaps, curve and popularity. Judge the top ones yourself before recommending; popularity alone isn't fit.
@@ -2292,17 +2404,24 @@ ${a ? `LATEST ANALYSIS: ${a.archetype}. ${a.summary} ${a.identity}\nWeaknesses: 
         return list.slice(0, Math.min(40, q.limit||25)).map(f=>`${f.c.name} | ${f.c.cost||'—'} | ${f.c.main} | ${f.own} | ${'$'.repeat(f.c.price)||'?'} | ${f.why.join('; ')||'popular in these colors'}${f.planned?' | already in the plan':''}`).join('\n') || 'No cards found.'; }},
     {name:'card_text', description:'Get the exact rules text of up to 10 cards.', inputSchema:{type:'object',properties:{names:{type:'array',items:{type:'string'}}},required:['names']},
       execute: async ({names}) => { await loadTexts(); return (names||[]).slice(0,10).map(n=>{ const c=card(n); const t=TEXTS&&TEXTS.get(norm(c?c.name:n)); return c ? `${c.name} ${c.cost} — ${c.type}\n${t||''}` : `${n}: not found`; }).join('\n\n'); }},
-    {name:'suggest_changes', description:'Put recommended adds and cuts into the player\'s Plan tab for them to apply.', inputSchema:{type:'object',properties:{suggestions:{type:'array',items:{type:'object',properties:{kind:{type:'string',enum:['add','cut']},card:{type:'string'},qty:{type:'integer'},category:{type:'string',enum:CATS},reason:{type:'string'},replaces:{type:'string',description:'adds only: the decklist card this add should replace'},add_only:{type:'boolean',description:'adds only: true when the card goes in without cutting anything (the deck is short of 100)'},swap_reason:{type:'string',description:'adds only: one sentence on why this add is better in that slot'}},required:['kind','card','reason']}}},required:['suggestions']},
-      execute:(inp)=>{ let n=0; const bad=[];
-        const dupes=[];
-        for (const x of (inp.suggestions||[])){ if(!x||!x.card) continue;
-          const ex = d.suggestions.find(y=>y.status==='open' && y.kind===(x.kind==='cut'?'cut':'add') && norm(y.card)===norm(x.card));
-          if (ex){ if (!inDir(ex,'chat')) ex.dirs=[...dirsOf(ex),'chat'];
-            if (ex.kind==='add' && (x.add_only || (!x.replaces && deckStatus(d).total<100))){ ex.addOnly=true; ex.replaces=null; ex.repSrc=null; n++; continue; }   // already planned as a swap: make it a straight add
-            if (!ex.replaces && x.replaces) { ex.replaces=String(x.replaces); checkRep(d,ex); } dupes.push(x.card); continue; } const s={id:uid6(),kind:x.kind==='cut'?'cut':'add',card:String(x.card),qty:Math.max(1,parseInt(x.qty,10)||1),category:CATS.includes(x.category)?x.category:'synergy',direction:'chat',reason:String(x.reason||''),source:'chat',status:'open',replaces:x.kind!=='cut'&&x.replaces&&!x.add_only?String(x.replaces):null,swapWhy:x.kind!=='cut'&&x.swap_reason?String(x.swap_reason):''}; if (s.kind==='add' && (x.add_only || (!x.replaces && deckStatus(d).total<100))) s.addOnly=true; if (validSugg(d,s)){ checkRep(d,s); d.suggestions.push(s); n++; } else bad.push(x.card); }
-        dedupeSuggestions(d); ensurePairs(d);
-        reply.tools.push(`Added ${n} suggestion${n===1?'':'s'} to the Plan`); saveDeck(d); renderChatOnly(d);
-        return `Added ${n}.` + (dupes.length?` Already in the list (tagged as also from chat, not added again): ${dupes.join(', ')}.`:'') + (bad.length?` Rejected (not found, outside color identity, banned, already in the deck, or not in the deck for cuts): ${bad.join(', ')}.`:''); }}
+    {name:'update_plan', description:'Change the player\'s Plan tab: add a swap, change which card a planned add cuts, take a swap out, skip a card for good, lock or unlock a deck card, or plan a straight cut. Returns where each change landed.',
+      inputSchema:{type:'object',properties:{changes:{type:'array',items:{type:'object',properties:{
+        action:{type:'string',enum:CP_KINDS,description:'add: put a card in the plan (with replaces). change_cut: a planned add cuts a different card (card = the add, replaces = the new cut). remove: take a planned add or cut out of the plan. skip: take it out and never suggest it for this deck again. lock: a deck card no swap may cut. unlock: undo a lock. cut: plan a straight cut'},
+        card:{type:'string',description:'the card the change is about (for change_cut, the planned add)'},
+        replaces:{type:'string',description:'add and change_cut: the decklist card to cut'},
+        reason:{type:'string',description:'one or two sentences on why, shown in the Plan tab'},
+        swap_reason:{type:'string',description:'add and change_cut: one sentence on why the add is better than the card it cuts'},
+        firm:{type:'boolean',description:'true when the player asked for or agreed to this change'}},required:['action','card']}}},required:['changes']},
+      execute:(inp)=>{
+        const list = (inp.changes||[]).filter(x=>x && CP_KINDS.includes(x.action) && x.card).slice(0,12).map(x=>({action:x.action, card:String(x.card), replaces:x.replaces?String(x.replaces):'', reason:String(x.reason||''), swap_reason:String(x.swap_reason||''), firm:x.firm!==false, why:String(x.swap_reason||x.reason||'').slice(0,160)}));
+        if (!list.length) return 'No changes given.';
+        if (!reply.id) reply.id = uid6(); reply.acts = reply.acts || [];
+        if (cpAsk()){ for (const a of list){ a.st='ask'; reply.acts.push(a); } renderChatOnly(d); saveDeck(d);
+          return `Shown to the player with an Apply button; nothing changed yet: ${list.map(cpText).join('; ')}. Tell them to press Apply on the ones they want.`; }
+        const snap = undoSnap(d); const out = [];
+        for (const a of list){ const r = cpDo(d, a); a.st = r.ok ? 'done' : 'fail'; a.note = r.note; if (!r.ok) delete a.prev; reply.acts.push(a); out.push(`${cpText(a)}: ${r.ok?'done':'FAILED'}. ${r.note}.`); }
+        undoRecord(d, snap, cpLabel(list.filter(a=>a.st==='done'))); saveDeck(d); renderChatOnly(d); softRender();
+        return out.join('\n'); }}
   ];
   const opts = {cache:false, tools, onText:({text})=>{ reply.content=text; renderChatOnly(d); }};
   try{
@@ -2313,7 +2432,8 @@ ${a ? `LATEST ANALYSIS: ${a.archetype}. ${a.summary} ${a.identity}\nWeaknesses: 
   }catch(e){ reply.content=''; reply.err = sampleErr(e); }
   delete reply.pending; S.chatBusy=false;
   if (!reply.content && !reply.err) reply.err='No answer came back. Try again.';
-  if (reply.err){ d.chat.pop(); d.chat.pop(); S.chatDraft=text; S.chatErr=reply.err; }
+  if (reply.err && reply.acts && reply.acts.length){ reply.content = 'The reply was cut off, but these changes were made:'; S.chatErr=reply.err; delete reply.err; }
+  else if (reply.err){ d.chat.pop(); d.chat.pop(); S.chatDraft=text; S.chatErr=reply.err; }
   if (!reply.tools.length) delete reply.tools;
   saveDeck(d); render(); scrollChat();
 }
@@ -2385,7 +2505,7 @@ function queueRetarget(d){
 }
 
 /* ---------- undo: every change to a deck can be taken back, newest first; the history is saved with the deck ---------- */
-const UNDO_ACTS = new Set(['revive','revive-now','revive-all','lock','cons-swap','cons-plan','cons-add','plan-keep','trim-cut','trim-maybe','trim-all','gf-swap','gf-dismiss','gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','land-plan','land-plan-all','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext']);
+const UNDO_ACTS = new Set(['cp-apply','cp-undo','revive','revive-now','revive-all','lock','cons-swap','cons-plan','cons-add','plan-keep','trim-cut','trim-maybe','trim-all','gf-swap','gf-dismiss','gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','land-plan','land-plan-all','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext']);
 function undoSnap(d){ return {cards:JSON.stringify(d.cards), sugg:new Map(d.suggestions.map(x=>[x.id, JSON.stringify(x)])), ids:d.suggestions.map(x=>x.id), likes:JSON.stringify(d.likes||null), maybeRep:JSON.stringify(d.maybeRep||{}), review:JSON.stringify(d.review||null), path:d.path||null, curveProfile:d.curveProfile||null, recFrom:d.recFrom||null, games:JSON.stringify(d.games||[]), bracket:d.bracket, powerGoal:d.powerGoal||null, goalBr:goalBr(d), sig:d.analysis?d.analysis.sig:null}; }
 function undoRecord(d, b, label){
   const e = {at:Date.now(), label:String(label||'Last change').slice(0,160)}; let any=false;
@@ -3448,7 +3568,7 @@ function renderGuide(){
       <p>It reports how the deck usually wins and loses, its best and worst matchups, how it recovers from board wipes, mulligans, and which cards it wins more with. Each swap in your plan is also playtested on its own. Its weaknesses feed straight into the suggestions: if Voltron players beat you, cheap instant removal moves up; if wide boards overrun you, board wipes do. Log your real games and it calibrates to your table.</p>`)}
     ${sec('build', 'Build a deck', `<p>Pick a commander, or let the app rank commanders by how much of their most-played cards you already own. Each commander shows a Fun gauge and a Complexity meter (rules of thumb from its themes, colors, abilities and popularity) and, worked out on its own from a deck built with your cards, its power, estimated bracket, a quick playtest win rate and the cost to finish. Press <b>How it plays</b> for its game plan turn by turn, what each of its themes means, why it scored as it did, and a full 3,000-game playtest. Filter by colors, deck type, themes, complexity, bracket, fun, power, win rate, cost and coverage (pick several in each group), or sort by any of them. For any commander you get three 100-card builds: <b>From your collection</b>, a <b>Bracket 3 build</b> with only the upgrades it takes to reach bracket 3 strength, and <b>No budget</b>. Each shows power, bracket, cards owned and what you’d need to buy. Commanders with Partner or a Background let you pick the second commander. One click turns a build into a deck.</p>`)}
     ${sec('coll', 'Card tracker', `<p>Every card you own and where each copy is: spare, in a deck, or needed by a plan. Add cards with the quick-add box or any card’s popup, paste a list, or upload a ManaBox CSV. The shopping list collects every card your plans need that you don’t own.</p>`)}
-    ${sec('claude', 'Ask Claude', `<p>Press <b>✦ Ask Claude</b> on any deck to chat about it. Claude sees the deck, the plan, the playtest and your notes, can search cards and suggest swaps that go straight into the plan. <b>Re-analyze</b> runs the whole check: Claude reads the deck, the playtest runs, Claude checks the plan, and the playtest runs again on the result. A progress bar shows how far along it is and about how long is left. <b>Analyze all decks</b> on Home does the same for every deck, one after another. A new deck you import or build is analyzed on its own, once, as soon as it has 100 recognized cards. When you change three or more cards, the deck is re-analyzed on its own a minute and a half later (at most every 10 minutes); you can turn that off in Settings, at the bottom of the menu. Each analysis uses Claude, so it counts toward your Claude usage.</p>`)}
+    ${sec('claude', 'Ask Claude', `<p>Press <b>✦ Ask Claude</b> on any deck to chat about it. Claude sees the deck, the plan, the playtest and your notes, can search cards and change your plan for you: add swaps, change what a swap cuts, take swaps out, skip cards and lock the ones you love. Each change shows under Claude’s reply with Undo. Turn off <b>Claude edits the plan</b> at the top of the chat if you’d rather press Apply on each change yourself. <b>Re-analyze</b> runs the whole check: Claude reads the deck, the playtest runs, Claude checks the plan, and the playtest runs again on the result. A progress bar shows how far along it is and about how long is left. <b>Analyze all decks</b> on Home does the same for every deck, one after another. A new deck you import or build is analyzed on its own, once, as soon as it has 100 recognized cards. When you change three or more cards, the deck is re-analyzed on its own a minute and a half later (at most every 10 minutes); you can turn that off in Settings, at the bottom of the menu. Each analysis uses Claude, so it counts toward your Claude usage.</p>`)}
     ${sec('faq', 'FAQ', FAQ.map(([q,a])=>`<details class="faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join(''))}`;
 }
 // Patch notes: every changelog.json entry, newest first (opening it clears the New badge)
@@ -6000,13 +6120,13 @@ function md(s){
   close(); return out;
 }
 function chatMsgs(d){
-  if (!d.chat.length) return `<div class="muted" style="font-size:13px">Ask anything about this deck: how to close out games, what to cut, which playstyle suits it, which cards from your collection fit. Recommended changes land in the Plan tab.</div>`;
-  return d.chat.map(m=>`<div class="msg ${m.role}">${m.role==='user'?esc(m.content).replace(/\n/g,'<br>'):(m.content?md(m.content):'<span class="working"><span class="spin"></span>Thinking…</span>')}${(m.tools||[]).map(t=>`<div class="tool">↳ ${esc(t)}</div>`).join('')}</div>`).join('');
+  if (!d.chat.length) return `<div class="muted" style="font-size:13px">Ask anything about this deck: how to close out games, what to cut, which playstyle suits it, which cards from your collection fit. Claude can change the Plan tab for you: add swaps, change what a swap cuts, take swaps out, skip cards or lock the ones you love. Each change shows here with Undo.</div>`;
+  return d.chat.map(m=>`<div class="msg ${m.role}">${m.role==='user'?esc(m.content).replace(/\n/g,'<br>'):(m.content?md(m.content):'<span class="working"><span class="spin"></span>Thinking…</span>')}${(m.tools||[]).map(t=>`<div class="tool">↳ ${esc(t)}</div>`).join('')}${cpActs(m)}</div>`).join('');
 }
 function chatInner(d){
   const dis = claudeOff();
   const chips = ['How can this deck close out games?','What should I cut first?','Which playstyle fits this commander best?','How do I recover after a board wipe?'];
-  return `<div class="chat-head"><h3>Ask Claude</h3><span class="spacer"></span>${d.chat.length?'<button class="btn sm ghost" data-act="chat-clear">Clear</button>':''}</div>
+  return `<div class="chat-head"><h3>Ask Claude</h3><span class="spacer"></span><label class="small cpperm" title="Claude can add swaps, change cuts, take swaps out, skip and lock cards. With this off, each change waits for your Apply."><input type="checkbox" id="chat-plan" ${cpAsk()?'':'checked'}> Claude edits the plan</label>${d.chat.length?'<button class="btn sm ghost" data-act="chat-clear">Clear</button>':''}</div>
     <div class="msgs" id="msgs" aria-live="polite">${chatMsgs(d)}</div>
     ${S.chatErr?`<p class="err" style="margin:0;padding:0 14px 8px">${esc(S.chatErr)}</p>`:''}
     ${d.chat.length<3?`<div class="chips">${chips.map(c=>`<button class="chip" data-act="chip" data-q="${esc(c)}" ${dis||S.chatBusy?'disabled':''}>${esc(c)}</button>`).join('')}</div>`:''}
@@ -6062,6 +6182,12 @@ document.addEventListener('click', e => {
     if (r){ const ns = {...r.s, id:uid6(), transient:undefined, replaces: r.rp ? r.rp.name : null, repSrc: r.rp ? 'auto' : null, addOnly: r.s.autoAdd ? undefined : r.s.addOnly}; delete ns.transient; delete ns.autoAdd; d.suggestions.push(ns); b.dataset.id = ns.id; } }
   switch(act){
     case 'undo': if (d) doUndo(d); break;
+    case 'cp-apply': case 'cp-undo': case 'cp-no': { const m = d && d.chat.find(x=>x.id===b.dataset.m); if (!m || !m.acts) break;
+      const list = b.dataset.i==='all' ? m.acts.filter(a=>a.st==='ask') : [m.acts[+b.dataset.i]].filter(Boolean);
+      if (act==='cp-no'){ for (const a of list) a.st='no'; saveDeck(d); renderChatOnly(d); break; }
+      if (act==='cp-undo'){ for (const a of list) if (a.st==='done' && cpUndo(d, a)){ a.st='undone'; } saveDeck(d); render(); toast(`Undone: ${list.map(cpText).join('; ')}`); break; }
+      const notes = []; for (const a of list){ const r = cpDo(d, a); a.st = r.ok ? 'done' : 'fail'; a.note = r.note; if (!r.ok) delete a.prev; notes.push(r.note); }
+      saveDeck(d); render(); toast(list.length===1 ? notes[0] : `Applied ${list.filter(a=>a.st==='done').length} of ${list.length} changes`, false, list.length===1?'':notes.join('. ')); break; }
     case 'target': S.targetOpen=!S.targetOpen; render(); { const el=document.getElementById('target-panel'); if (el && S.targetOpen) el.scrollIntoView({block:'nearest'}); } break;
     case 'dock-min': S.dockMin = true; S.dockOpen = false; render(); break;
     case 'dock-open': S.dockMin = false; S.dockOpen = true; render(); break;
@@ -6292,6 +6418,7 @@ function importColl(text, replace){
 }
 document.addEventListener('change', e => {
   if (e.target.id==='proven-own'){ S.prefs.provenOwn = e.target.checked; savePrefs(); PLAN_CACHE.clear(); render(); toast(e.target.checked?'Swaps from your collection now need the playtest to back them up':'Swaps from your collection are shown on the planner’s rating alone'); return; }
+  if (e.target.id==='chat-plan'){ S.prefs.chatPlan = e.target.checked ? 'auto' : 'ask'; savePrefs(); toast(e.target.checked?'Claude changes the plan from the chat; each change has Undo':'Claude’s plan changes now wait for your Apply'); return; }
   if (e.target.id==='auto-ana'){ S.prefs.autoAna = e.target.checked; savePrefs(); toast(e.target.checked?'Decks re-analyze on their own after bigger changes':'Auto re-analyze is off: use Re-analyze when you want a fresh read'); for (const d of S.decks) if (e.target.checked) scheduleAuto(d); else clearTimeout(AUTO_T[d.id]); return; }
   const t=e.target, d=curDeck();
   if (t.id==='coll-file' && t.files && t.files[0]){ const r=new FileReader(); r.onload=()=>importColl(String(r.result), !S.collection.size); r.readAsText(t.files[0]); t.value=''; return; }
@@ -6352,7 +6479,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, render, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date
