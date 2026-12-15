@@ -356,6 +356,20 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .cardlink{all:unset;cursor:pointer;color:inherit;font-weight:inherit;border-bottom:1px dotted var(--muted)}
 .cardlink:hover{color:var(--accent);border-bottom-color:var(--accent)}
 .cardlink:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.ndwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;align-items:start}
+@media (max-width:900px){.ndwrap{grid-template-columns:minmax(0,1fr)}}
+.ndstep{display:flex;flex-direction:column;gap:10px}.ndstep h2{margin:0}.ndstep.later{opacity:.75}
+.ndstep input[type=search]{width:100%;font-size:16px;padding:10px 12px}
+.ndres{display:flex;flex-direction:column;gap:6px}
+.ndopt{display:flex;align-items:center;gap:10px;width:100%;padding:6px 10px 6px 6px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit;text-align:left;cursor:pointer}
+.ndopt:hover,.ndopt:focus-visible{border-color:var(--accent)}.ndopt .pill{flex:none}
+.ndthumb{flex:none;width:40px;aspect-ratio:488/680;border-radius:4px;background:var(--sunk) center/cover;overflow:hidden}
+.ndthumb.noimg{font-size:7px;padding:2px;display:flex;flex-direction:column;justify-content:space-between}
+.ndtxt{flex:1;min-width:0;display:flex;flex-direction:column}.ndtxt b,.ndtxt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ndpicked{display:flex;gap:14px;align-items:flex-start}
+.ndbig{flex:none;width:120px;aspect-ratio:488/680;border-radius:8px;background:var(--sunk) center/cover;cursor:pointer;overflow:hidden}
+.ndcheck{display:flex;flex-direction:column;gap:6px}
+#nd-text{min-height:260px}
 .modal-back{position:fixed;inset:0;z-index:30;background:rgba(10,14,12,.55);display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:max(24px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 24px max(16px,env(safe-area-inset-left,0px))}
 .modal{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:12px;width:min(820px,100%);display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;padding:20px;position:relative;box-shadow:0 20px 50px rgba(0,0,0,.35)}
 .modal .x{position:absolute;top:10px;right:10px}
@@ -924,6 +938,7 @@ function parseDeckText(text){
     if (/^(deck|main|mainboard|main deck|companion)$/.test(h)){ sec='main'; continue; }
     if (/^(about|name\s.*)$/.test(h) || line.startsWith('//') || line.startsWith('#')) continue;
     let target = sec;
+    if (/\*CMDR\*|\[\s*Commander\b/i.test(line)) target = 'cmd';
     if (/^SB:\s*/i.test(line)){ target='maybe'; line=line.replace(/^SB:\s*/i,''); }
     const m = line.match(/^(\d+)\s*x?\s+(.+)$/i);
     const q = m ? parseInt(m[1],10) : 1;
@@ -1090,6 +1105,7 @@ function ingest(coll, prefs, decks){
   if (coll && coll.undo && Array.isArray(coll.undo.items)) S.collUndo = coll.undo;
   if (coll && coll.items){ S.collection=new Map(); for (const [n,q] of coll.items){ const k=norm(n); const e=S.collection.get(k); if(e) e.q+=q; else S.collection.set(k,{name:n,q}); } S.collectionAt=coll.at||0; }
   if (prefs) S.prefs = {...S.prefs, ...prefs};
+  if (S.prefs.anaMs > ANA_MS_MAX) delete S.prefs.anaMs;   // learned from a run that sat in a background tab; start over
   S.decks = decks.map(fixDeck).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
 }
 const withTimeout = (p,ms) => Promise.race([p, new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
@@ -1184,7 +1200,7 @@ function deckStatus(d){
   const cmdOk = d.cards.cmd.length && d.cards.cmd.every(c=>{ const i=card(c.name); return i && (i.flags.includes('C') || /Background/.test(i.type) || /Legendary.*(Vehicle|Spacecraft)/.test(i.main)); });
   const checks = [];
   checks.push(total===100 ? {s:'ok',t:'100 cards including the commander'} : {s:'bad',t:`${total} of 100 cards (${total<100?`${100-total} short`:`${total-100} over`})`});
-  if (!d.cards.cmd.length) checks.push({s:'bad',t:'No commander set. Put it under a “Commander” heading in the list.'});
+  if (!d.cards.cmd.length) checks.push({s:'bad',t:'No commander set. Pick it at the top of the Decklist tab.'});
   else if (!cmdOk) checks.push({s:'warn',t:`${d.cards.cmd.map(c=>c.name).join(' & ')} may not be able to be your commander`});
   if (outCI.length) checks.push({s:'bad',t:`Outside the commander’s colors: ${outCI.join(', ')}`});
   if (banned.length) checks.push({s:'bad',t:`Banned in Commander: ${banned.join(', ')}`});
@@ -1595,12 +1611,22 @@ Rules:
 }
 // Re-analyze, the whole way: Claude's read and ideas, a playtest of the new plan, Claude's check of every swap, and a final playtest.
 // One button (and Analyze all decks) runs it; it also runs on its own after bigger changes when auto re-analyze is on.
+// Time the page was in a background tab doesn't count toward how long an analysis takes: the browser slows hidden tabs down,
+// and one run left behind a sleeping laptop once taught the estimate that an analysis takes over an hour.
+let HID_MS = 0, HID_AT = document.hidden ? Date.now() : null;
+document.addEventListener('visibilitychange', ()=>{ if (document.hidden){ if (HID_AT==null) HID_AT = Date.now(); } else if (HID_AT!=null){ HID_MS += Date.now() - HID_AT; HID_AT = null; } });
+const activeNow = () => Date.now() - HID_MS - (HID_AT!=null ? Date.now() - HID_AT : 0);
+// yield to the page between chunks of work; a message is not slowed down in a hidden tab the way setTimeout is
+const yieldUI = () => new Promise(r=>{ const ch = new MessageChannel(); ch.port1.onmessage = ()=>{ ch.port1.close(); r(); }; ch.port2.postMessage(0); });
+const ANA_MS0 = 180000, ANA_MS_MAX = 600000;
+const anaAvg = () => { const v = S.prefs.anaMs; return v>0 ? Math.min(ANA_MS_MAX, Math.max(60000, v)) : ANA_MS0; };
 const PIPE = {prep:[0,0.03], play1:[0.03,0.12], claude:[0.15,0.5], play2:[0.65,0.08], check:[0.73,0.22], play3:[0.95,0.05]};
 function setProg(d, stage, x, text){
   const b = S.busy[d.id] || (S.busy[d.id] = {start:Date.now()}); const [o, w] = PIPE[stage] || [0,0];
+  if (b.act0==null) b.act0 = activeNow();
   b.stage = stage; b.frac = Math.max(b.frac||0, Math.min(0.99, o + w*Math.max(0, Math.min(1, x)))); if (text) b.text = text;
-  const el = Date.now() - b.start, avg = S.prefs.anaMs || 150000;
-  const total = b.frac < 0.15 ? Math.max(avg, el+5000) : (el/b.frac)*0.6 + Math.max(avg, el)*0.4;
+  const el = activeNow() - b.act0, avg = anaAvg();
+  const total = b.frac < 0.15 ? Math.max(avg, el+5000) : (el/b.frac)*0.7 + Math.max(avg, el)*0.3;
   b.left = Math.max(5000, total - el); updateBusy(d); if (S.bulk && S.bulk.d===d) updateBulk();
 }
 async function simStage(d, stage, text){
@@ -1612,7 +1638,7 @@ async function simStage(d, stage, text){
 const fmtLeft = ms => ms < 60000 ? `about ${Math.max(5, Math.round(ms/5000)*5)} s left` : `about ${Math.round(ms/60000)} min left`;
 async function fullAnalyze(d, opt={}){
   if (S.busy[d.id] && !S.busy[d.id].err) return null;
-  S.busy[d.id] = {start:Date.now(), frac:0, auto:!!opt.auto, first:!!opt.first}; if (!opt.quiet) render();
+  S.busy[d.id] = {start:Date.now(), act0:activeNow(), frac:0, auto:!!opt.auto, first:!!opt.first}; if (!opt.quiet) render();
   const out = await analyze(d, true);
   if (!out || !S.decks.includes(d)){ if (S.busy[d.id] && !S.busy[d.id].err) delete S.busy[d.id]; render(); return null; }
   const gone = () => { if (S.decks.includes(d)) return false; delete S.busy[d.id]; render(); return true; };   // deleted while it ran
@@ -1629,7 +1655,7 @@ async function fullAnalyze(d, opt={}){
   d.autoAt = Date.now(); saveDeck(d);
   for (const t0 = Date.now(); Date.now() - t0 < 90000 && S.decks.includes(d) && (S.simRunning[d.id] || S.simTimer[d.id]); ){ setProg(d, 'play3', 0.9, 'Finishing the playtest…'); await new Promise(r=>setTimeout(r, 400)); }
   if (gone()) return null;
-  const took = Date.now() - S.busy[d.id].start; S.prefs.anaMs = Math.round((S.prefs.anaMs||took)*0.5 + took*0.5); savePrefs();
+  const took = Math.min(ANA_MS_MAX, activeNow() - S.busy[d.id].act0); S.prefs.anaMs = Math.round(anaAvg()*0.5 + took*0.5); savePrefs();
   delete S.busy[d.id];
   if (!opt.quiet){ render(); toast(opt.first ? `${d.name} has 100 cards, so Claude analyzed it: the plan is ready` : opt.auto ? `${d.name} was re-analyzed after your changes` : `Analysis updated${out.dropped?`: ${out.dropped} illegal suggestion${out.dropped===1?'':'s'} removed`:''}${log?` · plan check: ${log.kept} kept, ${log.upgraded} upgraded, ${log.dropped} dropped, ${log.added} added`:''}`); }
   return {out, log};
@@ -2550,6 +2576,122 @@ function newDeck(text){
   S.decks.unshift(d); saveDeck(d); S.view='deck:'+d.id; S.tab = text ? 'status' : 'list'; S.confirmDelete=false; render();
 }
 
+/* ---------- new deck: pick the commander, then add the other 99 ---------- */
+let CMD_NAMES = null;
+const cmdNames = () => CMD_NAMES || (CMD_NAMES = cardNames().filter(n=>{ const c=card(n); return c && c.flags.includes('C') && !c.flags.includes('B'); }));
+const sq = x => String(x).toLowerCase().replace(/[’‘]/g,"'").replace(/[^a-z0-9' ]+/g,' ').replace(/\s+/g,' ').trim();
+// commanders matching what you typed: names that start with it first, then a word that starts with it, then anywhere; yours before others, popular before obscure
+function cmdSearch(q, n=8){
+  q = sq(q); if (q.length < 2) return [];
+  const out = [];
+  for (const nm of cmdNames()){ const l = sq(nm); const at = l.indexOf(q); if (at < 0) continue;
+    const c = card(nm); out.push({nm, sc:(at===0?0:l[at-1]===' '?1:2)*10 - (ownInfo(nm,null).owned?5:0) + Math.min(4.9, (c.rank||99999)/5000)}); }
+  return out.sort((a,b)=>a.sc-b.sc).slice(0, n).map(x=>x.nm);
+}
+// commanders in your collection that no deck of yours leads yet
+function ownedCmds(n=8){
+  const led = new Set(S.decks.flatMap(d=>d.cards.cmd.map(c=>norm(c.name))));
+  return [...S.collection.values()].map(e=>card(e.name)).filter(c=>c && c.flags.includes('C') && !c.flags.includes('B') && !led.has(norm(c.name))).sort((a,b)=>(a.rank||99999)-(b.rank||99999)).slice(0, n).map(c=>c.name);
+}
+function cmdOpt(name, act, extra){ const c = card(name); if (!c) return ''; const k = norm(c.name); const o = ownInfo(c.name, null);
+  return `<button type="button" class="ndopt" data-act="${act}" data-n="${esc(c.name)}"${extra||''}><span class="ndthumb" data-img="${esc(k)}"></span><span class="ndtxt"><b>${esc(c.name)}</b><span class="muted small">${esc(c.type)}</span></span>${pips(new Set(c.ci))}${o.owned?'<span class="pill good">You own it</span>':''}</button>`; }
+function cmdResults(q, act){ const ms = cmdSearch(q); setTimeout(()=>fillTileImages(), 0);
+  if (sq(q).length < 2) return '';
+  return ms.length ? ms.map(n=>cmdOpt(n, act)).join('') : `<p class="muted small" style="margin:4px 0">No commander matches “${esc(q)}”. Only cards that can lead a Commander deck are listed.</p>`; }
+// what the pasted list holds, measured against the commander you picked
+function ndCheck(){
+  const N = S.nd; const p = parseDeckText(N.text||''); const cmds = [N.cmd, N.partner].filter(Boolean).map(norm);
+  const main = [...p.cmd, ...p.main].filter(c=>!cmds.includes(norm(c.name)));
+  const dropped = [...p.cmd, ...p.main].filter(c=>cmds.includes(norm(c.name))).map(c=>c.name);
+  const ci = new Set([N.cmd, N.partner].filter(Boolean).flatMap(n=>card(n)?[...card(n).ci]:[]));
+  const unknown = main.filter(c=>!card(c.name)).map(c=>c.name);
+  const off = N.cmd ? main.filter(c=>{ const i=card(c.name); return i && [...i.ci].some(ch=>!ci.has(ch)); }).map(c=>c.name) : [];
+  // no commander yet: the legal commanders in the list whose colors cover the whole list
+  let cands = [];
+  if (!N.cmd){ const all = new Set(main.flatMap(c=>card(c.name)?[...card(c.name).ci]:[]));
+    cands = [...p.cmd, ...p.main].map(c=>card(c.name)).filter(c=>c && c.flags.includes('C') && [...all].every(ch=>c.ci.includes(ch))).map(c=>c.name); }
+  return {p, main, dropped, unknown, off, cands, total: sum(main.map(c=>c.q)), need: 100 - [N.cmd, N.partner].filter(Boolean).length, listCmd: p.cmd.map(c=>c.name)};
+}
+function ndCheckHtml(){
+  const N = S.nd; if (!(N.text||'').trim()) return `<p class="muted small" style="margin:0">Paste the list from Moxfield, Archidekt, ManaBox, Arena or a text file. Quantities, set codes and section headings are fine; your commander is left out of the count on its own.</p>`;
+  const x = ndCheck(); const items = [];
+  const cls = x.total===x.need && !x.unknown.length && !x.off.length ? 'good' : x.total > x.need || x.unknown.length || x.off.length ? 'warn' : '';
+  items.push(`<span class="pill ${cls} num">${x.total} of ${x.need} cards</span>${x.total===x.need?'':x.total<x.need?` <span class="muted small">${x.need-x.total} open slot${x.need-x.total===1?'':'s'}: you can fill ${x.need-x.total===1?'it':'them'} with suggestions after</span>`:` <span class="small">${x.total-x.need} too many</span>`}`);
+  if (x.dropped.length) items.push(`<span class="small muted">${esc(x.dropped.join(' & '))} is your commander, so it isn’t counted in the ${x.need}.</span>`);
+  if (x.unknown.length) items.push(`<span class="small"><b>Not recognized (${x.unknown.length}):</b> ${esc(x.unknown.slice(0,6).join(', '))}${x.unknown.length>6?'…':''}. Check the spelling.</span>`);
+  if (x.off.length) items.push(`<span class="small"><b>Outside your commander’s colors (${x.off.length}):</b> ${esc(x.off.slice(0,6).join(', '))}${x.off.length>6?'…':''}</span>`);
+  if (!N.cmd && x.cands.length) items.push(`<div class="small"><b>Is one of these your commander?</b><div class="ndres" style="margin-top:6px">${x.cands.slice(0,4).map(n=>cmdOpt(n, 'nd-pick')).join('')}</div></div>`);
+  setTimeout(()=>fillTileImages(), 0);
+  return items.map(h=>`<div>${h}</div>`).join('');
+}
+function renderNew(){
+  const N = S.nd || (S.nd = {cmd:null, partner:null, q:'', text:''}); const c = N.cmd && card(N.cmd);
+  const pk = c && TEXTS ? partnerKind(c.name) : null; const popts = pk ? partnerOptions(c.name) : [];
+  const own = ownedCmds(5); setTimeout(()=>fillTileImages(), 0);
+  const step1 = c ? `<div class="ndpicked"><span class="ndbig cardlink" data-card="${esc(c.name)}" data-img="${esc(norm(c.name))}"></span><div style="flex:1;min-width:0">
+        <div class="row" style="gap:8px"><h3 style="margin:0">${cl(c.name)}</h3>${pips(new Set([...c.ci, ...(N.partner&&card(N.partner)?[...card(N.partner).ci]:[])]))}</div>
+        <div class="muted small">${esc(c.type)}${c.rank?` · EDHREC rank ${c.rank.toLocaleString()}`:''}</div>
+        ${popts.length?`<label class="small row" style="gap:8px;margin-top:8px">${esc({partner:'Partner', with:'Partner with', background:'Background', friends:'Friends forever partner', companion:'Doctor'}[pk.k])} (optional): <select id="nd-partner"><option value="">None</option>${popts.map(o=>`<option ${N.partner===o.name?'selected':''}>${esc(o.name)}</option>`).join('')}</select></label>`:''}
+        <button class="btn sm ghost" data-act="nd-change" style="margin-top:8px">Change commander</button></div></div>`
+    : `<form id="nd-form" autocomplete="off" role="search" style="display:flex;flex-direction:column;gap:8px"><input id="nd-q" type="search" value="${esc(N.q||'')}" placeholder="Start typing a name, e.g. Locust God" aria-label="Search for your commander" aria-controls="nd-res" autofocus></form>
+      <div class="ndres" id="nd-res" aria-live="polite">${cmdResults(N.q||'', 'nd-pick')}</div>
+      ${own.length?`<div id="nd-own"${sq(N.q||'').length>=2?' hidden':''}><div class="eyebrow" style="margin-bottom:6px">Commanders in your collection</div><div class="ndres">${own.map(n=>cmdOpt(n, 'nd-pick')).join('')}</div></div>`:''}`;
+  $('#view').innerHTML = `${dbBanner()}
+    <div class="row"><div><div class="eyebrow">New deck</div><h1>Add a deck</h1></div><span class="spacer"></span><button class="btn ghost" data-act="go" data-v="home">Cancel</button></div>
+    <div class="ndwrap">
+      <section class="panel ndstep${c?' done':''}"><div class="eyebrow">Step 1</div><h2>Who is your commander?</h2>${step1}</section>
+      <section class="panel ndstep${c?'':' later'}"><div class="eyebrow">Step 2</div><h2>Add the other ${N.partner?98:99}</h2>
+        <textarea class="list" id="nd-text" spellcheck="false" placeholder="1 Sol Ring&#10;1 Arcane Signet&#10;1 Counterspell&#10;…&#10;&#10;Pasting a whole Moxfield or Archidekt export is fine: it finds the commander in it.">${esc(N.text||'')}</textarea>
+        <div id="nd-check" class="ndcheck">${ndCheckHtml()}</div>
+        <div class="row">
+          <button class="btn primary" data-act="nd-create" ${c?'':'disabled'}>${c?((N.text||'').trim()?'Create deck':'Create with just the commander'):'Pick a commander first'}</button>
+          ${c?`<button class="btn" data-act="nd-build" title="Build a deck makes a full list from your collection">Build the 99 from my collection</button>`:''}
+        </div>
+        <p class="muted small" style="margin:0">${c?'With all 100 cards in, Claude analyzes the deck on its own (a few minutes). With fewer, the deck opens with the best cards to fill the open slots.':'Already have the full list? Paste it here and the commander is picked from it.'}</p>
+      </section>
+    </div>`;
+}
+function ndPick(name){
+  const c = card(name); if (!c) return; const N = S.nd || (S.nd = {text:''});
+  N.cmd = c.name; N.partner = null; N.q = '';
+  loadTexts().then(()=>{ if (S.view==='new') render(); });
+  render(); const t = document.getElementById('nd-text'); if (t && !(N.text||'').trim()) t.focus();
+}
+// a pasted list that names its commander picks it, unless you already chose one
+function ndAutoPick(){
+  const N = S.nd; if (!N || N.cmd) return false; const x = ndCheck();
+  const lc = x.listCmd.map(card).filter(c=>c && (c.flags.includes('C') || /Background/.test(c.type)));
+  if (lc.length){ N.cmd = lc[0].name; N.partner = lc[1] ? lc[1].name : null; loadTexts().then(()=>{ if (S.view==='new') render(); }); return true; }
+  if (x.cands.length===1 && x.total>=60){ N.cmd = x.cands[0]; return true; }
+  const first = x.p.main[0] && card(x.p.main[0].name);   // lists that start with the commander, as many exports do
+  if (first && first.flags.includes('C') && x.cands.includes(first.name)){ N.cmd = first.name; return true; }
+  return false;
+}
+function ndCreate(){
+  const N = S.nd; if (!N || !N.cmd) return; const x = ndCheck();
+  const line = c => `${c.q} ${c.name}`;
+  const text = `Commander\n1 ${N.cmd}${N.partner?`\n1 ${N.partner}`:''}\n\nDeck\n${x.main.map(line).join('\n')}${x.p.maybe.length?`\n\nMaybeboard\n${x.p.maybe.map(line).join('\n')}`:''}`;
+  S.nd = null; newDeck(text);
+}
+function setCommander(d, name){
+  const c = card(name); if (!c) return; const before = d.name;
+  removeFrom(d.cards.main, c.name, 1); if (!d.cards.cmd.some(x=>norm(x.name)===norm(c.name))) d.cards.cmd.push({name:c.name, q:1});
+  if (before==='New deck') d.name = d.cards.cmd.map(x=>x.name.split(',')[0]).join(' & ');
+  applyPrefs(d); dedupeSuggestions(d); ensurePairs(d); saveDeck(d); render(); toast(`${c.name} is the commander`);
+}
+// a deck with no commander: pick it from the cards in the list, or search
+function cmdPickPanel(d){
+  if (d.cards.cmd.length || dbStatus!=='ok') return '';
+  const all = new Set(d.cards.main.flatMap(c=>card(c.name)?[...card(c.name).ci]:[])); const covers = c => [...all].every(ch=>c.ci.includes(ch));
+  // the ones whose colors cover the whole list first, then in list order (people often paste the commander first)
+  const inList = d.cards.main.map(c=>card(c.name)).filter(c=>c && c.flags.includes('C') && !c.flags.includes('B')).map((c,i)=>({c, i})).sort((a,b)=>(covers(b.c)?1:0)-(covers(a.c)?1:0) || a.i-b.i).slice(0,6).map(x=>x.c.name);
+  setTimeout(()=>fillTileImages(), 0);
+  return `<div class="panel ndstep" style="display:flex;flex-direction:column;gap:10px"><div class="eyebrow">This deck has no commander</div><h3 style="margin:0">Who is the commander?</h3>
+    ${inList.length?`<div class="small muted">From your list:</div><div class="ndres">${inList.map(n=>cmdOpt(n, 'set-cmd')).join('')}</div>`:''}
+    <form id="ndc-form" autocomplete="off" role="search"><input id="ndc-q" type="search" placeholder="Or search any commander" aria-label="Search for the commander" aria-controls="ndc-res"></form>
+    <div class="ndres" id="ndc-res" aria-live="polite"></div></div>`;
+}
+
 /* ---------- render helpers ---------- */
 const curDeck = () => S.view.startsWith('deck:') ? S.decks.find(d=>d.id===S.view.slice(5)) : null;
 function pips(set){ const ks='WUBRG'.split('').filter(c=>set.has(c)); if(!ks.length) return '<span class="pips"><span class="pip C" title="Colorless">C</span></span>'; return '<span class="pips">'+ks.map(k=>`<span class="pip ${k}" title="${{W:'White',U:'Blue',B:'Black',R:'Red',G:'Green'}[k]}">${k}</span>`).join('')+'</span>'; }
@@ -2574,7 +2716,7 @@ function renderRail(){
       <button data-act="go" data-v="guide" aria-current="${v==='guide'}" title="Guide & FAQ"><span class="ic">?</span><span class="t">Guide & FAQ</span>${hasNews()?'<span class="pill acc" style="padding:0 7px">New</span>':''}</button>
     </nav></div>
     <div class="sect"><div class="eyebrow">Decks</div><nav class="nav">${decks}
-      <button data-act="new-deck" title="New deck"><span class="ic" style="color:var(--accent)">+</span><span class="t" style="color:var(--accent);font-weight:600">New deck</span></button></nav></div>
+      <button data-act="new-deck" title="New deck" aria-current="${v==='new'}"><span class="ic" style="color:var(--accent)">+</span><span class="t" style="color:var(--accent);font-weight:600">New deck</span></button></nav></div>
     <div class="store-note">${S.store==='db'?'Saved to your account. Only you can see it.':S.store==='local'?(S.readOnly?'Saved in this browser only, because this page was shared with you to view.':'Saved in this browser only.'):''}<br>Card data from Scryfall, ${DATA_DATE.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}.</div>`;
 }
 
@@ -2607,7 +2749,7 @@ function homeLinks(){
   const swaps = ok ? sum(S.decks.map(d=>d.cards.cmd.length&&(d.suggestions.length||EDH)?planRows(d).rows.filter(IN_PLAN).length:0)) : 0;
   const buy = ok ? shoppingItems(null).length : 0; let spare = 0; for (const c of S.collection.values()) if (spareOf(c.name)>0) spare++;
   const stale = S.decks.filter(d=>d.cards.cmd.length && (!d.analysis || deckStatus(d).stale)).length;
-  const per = S.prefs.anaMs || 150000; const n = S.decks.filter(d=>d.cards.cmd.length).length;
+  const per = anaAvg(); const n = S.decks.filter(d=>d.cards.cmd.length).length;
   const L = (act, v, ic, title, sub, extra='') => `<button type="button" class="hlink" data-act="${act}"${v?` data-v="${esc(v)}"`:''} ${extra}><span class="hic">${ic}</span><span><b>${title}</b><span class="muted small">${sub}</span></span></button>`;
   return `<div class="hlinks" role="group" aria-label="Shortcuts">
     ${L('go','health','✚','Health check', sick?`${sick} deck${sick===1?' needs':'s need'} attention`:'Every deck looks fine')}
@@ -2628,7 +2770,7 @@ function renderHome(){
     </button>`; }).join('');
   setTimeout(()=>fillTileImages(),0);
   $('#view').innerHTML = `${dbBanner()}
-    <div class="row"><div><div class="eyebrow">Spellbook</div><h1>Home</h1></div><span class="spacer"></span>${S.bulk?'':`<button class="btn" data-act="analyze-all" ${claudeOff()||dbStatus!=='ok'||!S.decks.length?'disabled':''} title="${esc(claudeOff()?'Claude isn’t available here':(()=>{ const n=S.decks.filter(d=>d.cards.cmd.length).length, st=S.decks.filter(d=>d.cards.cmd.length && (!d.analysis || deckStatus(d).stale)).length; return `${st?`${st} changed since analysis · `:''}about ${Math.max(1, Math.round((S.prefs.anaMs||150000)*n/60000))} min for ${n}`; })())}">Analyze all decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn primary" data-act="new-deck">+ New deck</button></div>
+    <div class="row"><div><div class="eyebrow">Spellbook</div><h1>Home</h1></div><span class="spacer"></span>${S.bulk?'':`<button class="btn" data-act="analyze-all" ${claudeOff()||dbStatus!=='ok'||!S.decks.length?'disabled':''} title="${esc(claudeOff()?'Claude isn’t available here':(()=>{ const n=S.decks.filter(d=>d.cards.cmd.length).length, st=S.decks.filter(d=>d.cards.cmd.length && (!d.analysis || deckStatus(d).stale)).length; return `${st?`${st} changed since analysis · `:''}about ${Math.max(1, Math.round(anaAvg()*n/60000))} min for ${n}`; })())}">Analyze all decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn primary" data-act="new-deck">+ New deck</button></div>
     ${S.bulk?bulkBar():''}${S.bulkMsg&&!S.bulk?`<p class="${S.bulkErr?'err':'muted'} small" style="margin:0">${esc(S.bulkMsg)}</p>`:''}
     ${S.loadErr?`<p class="err">${esc(S.loadErr)}</p>`:''}
     ${S.decks.length?`<div class="row" style="align-items:baseline"><h2 style="margin:0">Your decks</h2><span class="muted small">Strongest first by power grade. Open one for its plan, curve and playtest.</span></div><div class="deck-grid">${cards}</div>`:`<div class="panel welcome"><div class="eyebrow">Welcome</div><h2>Build better Commander decks</h2>
@@ -2645,7 +2787,7 @@ function renderHome(){
         <div class="cotd-fits">${(c.fits.some(f=>f.e.verdict==='strong'||f.e.verdict==='good')?c.fits.filter(f=>f.e.verdict==='strong'||f.e.verdict==='good'):c.fits.slice(0,1)).map(x=>{ const e=x.e; const [vl, vc]=CONS_V[e.verdict]; return `<div class="cotd-fit"><div class="row" style="gap:6px"><b>${esc(x.d.name)}</b><span class="pill ${vc}">${vl}</span></div>
           <p class="small" style="margin:2px 0">${esc(e.addWhy)}${e.cut&&!e.open&&e.verdict!=='no'?` It would replace <b>${esc(e.cut.i.name)}</b>: ${esc(e.cutWhy)}`:e.verdict==='no'?` ${esc(e.sum)}`:''}</p>
           <div class="row" style="gap:6px">${e.verdict!=='no'&&e.cut&&!e.open?`<button class="btn sm primary" data-act="cotd-swap" data-v="${esc(x.d.id)}" data-n="${esc(c.i.name)}" data-r="${esc(e.cut.i.name)}">Swap it in</button>`:''}<button class="btn sm" data-act="cotd-open" data-v="${esc(x.d.id)}" data-n="${esc(c.i.name)}">Look closer</button></div></div>`; }).join('')}</div></div></div>`; })()}
-    <div class="panel" id="import-panel"><h3>Import a deck</h3><p class="muted" style="margin:4px 0 10px">Paste a decklist with a “Commander” or “// COMMANDER” heading. Set codes and foil marks are ignored.</p>
+    <div class="panel" id="import-panel"><h3>Import a deck</h3><p class="muted" style="margin:4px 0 10px">Paste a whole decklist. Set codes and foil marks are ignored. If the list doesn’t say which card is the commander, you pick it next. Or start with <button class="linkbtn" data-act="new-deck">+ New deck</button> to pick the commander first.</p>
       <textarea class="list" id="quick-import" style="min-height:140px" placeholder="// COMMANDER&#10;1 Karlov of the Ghost Council&#10;&#10;1 Sol Ring&#10;…"></textarea>
       <div class="row" style="margin-top:10px"><button class="btn primary" data-act="quick-import">Create deck from list</button></div></div>`;
 }
@@ -2729,13 +2871,15 @@ async function tagCards(names, onProg){
   const sample = await getSample(); if (!sample) throw {code:'not_granted'};
   await loadTexts(); const list = untagged(names); if (!list.length) return 0;
   S.tagDoc = S.tagDoc || {v:1, map:{}}; let done = 0;
-  for (let i=0; i<list.length; i+=60){
-    const batch = list.slice(i, i+60);
+  // batches go out three at a time instead of one after another: a new deck's ~90 cards used to take two full Claude replies in a row
+  const batches = []; for (let i=0; i<list.length; i+=40) batches.push(list.slice(i, i+40));
+  let next = 0; const lane = async () => { while (next < batches.length){ const batch = batches[next++];
     const lines = batch.map(n=>{ const c=card(n); return `${c.name} | ${c.cost||'—'} | ${c.type} | ${(TEXTS.get(norm(c.name))||'').replace(/\n+/g,' ').slice(0,300)}`; }).join('\n');
     const res = await sample.json(`Tag each Magic: The Gathering card with the jobs it does in a Commander deck. Use only these tags:\n${Object.entries(TAG_HELP).map(([k,v])=>`- ${k}: ${v}`).join('\n')}\nTag what the card is mainly played for, not every word in its text (a creature that happens to gain 1 life once is not "lifegain"; a mana rock is "ramp"; a land that only taps for mana is just "land"). 0 to 4 tags per card.\n\nCARDS (name | cost | type | rules text):\n${lines}\n\nReply with JSON only: {"Exact card name": ["tag", ...], ...}`, {modelTier:'default', cache:false});
     for (const n of batch){ const t = res && (res[n] || res[card(n).name]); if (Array.isArray(t)) S.tagDoc.map[norm(n)] = t.map(String).filter(x=>TAG_HELP[x]).slice(0,4); }
     done += batch.length; if (onProg) onProg(done, list.length);
-  }
+  } };
+  await Promise.all([lane(), lane(), lane()]);
   S.tagDoc.at = Date.now(); persist('tags', ()=>S.tagDoc); applyTags(); return done;
 }
 async function runTagging(names, label){
@@ -2873,7 +3017,7 @@ async function analyzeAll(only){
 }
 // one progress bar for the whole run: finished decks plus how far the current one is
 function bulkFrac(){ const B = S.bulk; if (!B) return 0; const cur = B.d && S.busy[B.d.id] ? S.busy[B.d.id].frac||0 : 0; return Math.min(0.99, ((B.i-1) + cur) / B.n); }
-function bulkLeft(){ const B = S.bulk; if (!B) return 0; const per = S.prefs.anaMs || 150000; const cur = B.d && S.busy[B.d.id]; return (cur && cur.left!=null ? cur.left : per) + per*(B.n - B.i); }
+function bulkLeft(){ const B = S.bulk; if (!B) return 0; const per = anaAvg(); const cur = B.d && S.busy[B.d.id]; return (cur && cur.left!=null ? cur.left : per) + per*(B.n - B.i); }
 function bulkBar(){ const B = S.bulk; if (!B) return ''; const cur = B.d && S.busy[B.d.id];
   return `<div class="progbox"><div class="row" style="gap:8px"><span class="spin"></span><span id="bulk-text" style="flex:1">${esc(B.name||'')} (${B.i} of ${B.n}): ${esc(cur&&cur.text||'starting…')}</span><span class="muted small" id="bulk-eta">${fmtLeft(bulkLeft())}</span></div><div class="pbar"><i id="bulk-bar" style="width:${(bulkFrac()*100).toFixed(1)}%"></i></div></div>`; }
 function updateBulk(){ const B=S.bulk; if (!B) return; const cur = B.d && S.busy[B.d.id]; const t=$('#bulk-text'), e=$('#bulk-eta'), b=$('#bulk-bar');
@@ -3320,7 +3464,7 @@ async function estimateList(names){
     try{ await edhReady(d); const r = assemble(d, 'owned'); const q = await bfSim(d, r, BF_QUICK, null, 4242);
       S.bEst[n] = {power:r.power, bracket:r.bracket, gc:r.gc, cost:r.cost[2], buy:r.buy.length, win:q.win, turn:q.turn}; }
     catch(e){ S.bEst[n] = {power:0, cost:0, buy:0, err:true}; }
-    S.bEstBusy.i++; if (S.bEstBusy.i % 3 === 0) softRender(); await new Promise(r=>setTimeout(r, 0)); }
+    S.bEstBusy.i++; if (S.bEstBusy.i % 3 === 0) softRender(); await yieldUI(); }
   S.bEstBusy = null; bEstSave(); softRender();
 }
 // a full playtest of a listed commander's collection build: 1,000 games at each table size
@@ -3477,7 +3621,7 @@ const FAQ = [
   ['Why are prices shown as $ to $$$$?', 'Scryfall prices change daily, so the app keeps rough tiers: $ under $1, $$ up to $5, $$$ up to $20, $$$$ more. Cost estimates in Build a deck use typical prices for each tier; hover them for the range.'],
   ['Will it suggest expensive cards?', 'Yes, when they raise the win rate. The plan has no budget or power limit. It always shows the best swaps with cards you already own first, then Worth buying: the cards to buy that help most, with their price. Buy only what you want.'],
   ['My commander isn’t in the EDHREC snapshot.', 'The app still works: suggestions come from the best cards in your colors and your deck’s gaps. On the Plan tab you can ask Claude for a list of cards popular with your commander, and the weekly update adds more commanders over time.'],
-  ['Can I import from Moxfield, Archidekt or ManaBox?', 'Yes. Export your deck as text and paste it into New deck (Commander heading first). For your collection, paste a list or upload a ManaBox CSV on the Card tracker. Every deck can also be exported back to Moxfield, Archidekt, ManaBox or plain text from its Decklist tab.'],
+  ['Can I import from Moxfield, Archidekt or ManaBox?', 'Yes. Export your deck as text and paste it into step 2 of + New deck: a Moxfield or Archidekt export names its commander, and a plain list lets you pick it in step 1. For your collection, paste a list or upload a ManaBox CSV on the Card tracker. Every deck can also be exported back to Moxfield, Archidekt, ManaBox or plain text from its Decklist tab.'],
   ['Do I need to re-analyze after every change?', 'No. The plan and the grades update as soon as you change a card. A deck you import or build is analyzed on its own, once, as soon as it has 100 cards that are all recognized. Claude’s read of the deck is refreshed on its own once three or more cards have changed (after a minute and a half without edits, at most every 10 minutes), or whenever you press Re-analyze. Analyze all decks on Home runs the same full check on every deck, and each deck’s plan updates from it.'],
   ['Does Claude remember my decks between chats?', 'Claude reads your deck, plan, playtest and notes each time you analyze or chat, so it always works from the current state. The chat history for each deck is kept with the deck.'],
   ['Can I use it on my phone?', 'Yes, every page works on a phone. Open the link in your phone’s browser and sign in with the same account to see your decks.'],
@@ -3491,7 +3635,7 @@ function renderGuide(){
     <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Help</div><h1>Guide & FAQ</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">What Spellbook does, how to get the most out of it, and answers to common questions.</p></div></div>
     <nav class="gtoc panel" aria-label="Guide sections">${[['start','Getting started'],['home','Home'],['deck','Your deck page'],['plan','The plan and suggestions'],['play','Playtest'],['build','Build a deck'],['coll','Card tracker'],['claude','Ask Claude'],['news','What’s new'],['faq','FAQ']].map(([k,l])=>`<a href="#g-${k}" data-act="gjump" data-v="g-${k}">${l}</a>`).join('')}</nav>
     ${sec('start', 'Getting started', `<ol class="steps">
-      <li><b>Add a deck.</b> Press <b>+ New deck</b> and paste a decklist from Moxfield, Archidekt, ManaBox or Arena, with the commander under a “Commander” heading. That’s all you need.</li>
+      <li><b>Add a deck.</b> Press <b>+ New deck</b>, search for your commander, then paste the other 99 from Moxfield, Archidekt, ManaBox, Arena or a text file. The page counts the cards and flags any it doesn’t recognize as you paste. That’s all you need.</li>
       <li><b>Add your collection (optional).</b> On the <b>Card tracker</b>, type cards into the add box or paste a list / upload a ManaBox CSV. Suggestions then prefer cards you own, and Build a deck ranks commanders by what you have.</li>
       <li><b>Pick where suggestions come from</b> in a deck’s Settings: your collection first, only cards you own, the best cards overall, or what’s popular with your commander.</li>
       <li><b>Open the deck</b> and follow the <b>Next step</b> bar at the bottom: it always points at the most useful thing to do.</li></ol>`)}
@@ -3622,7 +3766,7 @@ function renderDeck(d){
 
 function nextMove(d){
   const st = deckStatus(d);
-  if (!d.cards.cmd.length) return {t:'Set a commander: put it under a “Commander” heading in the decklist.', act:'tab', tab:'list', label:'Open decklist'};
+  if (!d.cards.cmd.length) return {t:'Pick this deck’s commander: it decides the colors, the suggestions and the playtest.', act:'tab', tab:'list', label:'Pick the commander'};
   if (st.outCI.length || st.banned.length || st.dupes.length) return {t:`Fix the decklist: ${[...st.outCI, ...st.banned, ...st.dupes].slice(0,3).join(', ')} can’t be in this deck.`, act:'tab', tab:'list', label:'Open decklist'};
   if (st.total < 100){ const r = dbStatus==='ok' ? planRows(d).rows.find(x=>!x.rp && IN_PLAN(x)) : null; if (r) return {t:`Your deck has ${st.total} cards. Best card for the open slot: ${r.s.card}. ${r.addWhy}`, act:'apply', id:r.s.id, label:`Add ${r.s.card}`};
     const f = dbStatus==='ok' ? greatFits(d)[0] : null; return f ? {t:`Your deck has ${st.total} cards. Best card for the open slot: ${f.c.name} (${f.why[0]||'top pick'}).`, act:'gf-add', n:f.c.name, label:`Add ${f.c.name}`} : {t:`Your deck has ${st.total} cards.`, act:'tab', tab:'sugg', label:'Open plan'}; }
@@ -5208,7 +5352,7 @@ async function podSim(names, cmdName, s, perSize, onProgress, opts){
       const r = opts.seed!=null ? makeRng(opts.seed + (gi++)*7919) : rnd;   // same seed, same game: compares two versions of a deck on identical shuffles
       const types = n===1 && !mix ? [OPP_KEYS[i % OPP_KEYS.length]] : oppPick(n, r, mix);
       games.push(podGame(lib, cmd, hooks, n, types, s, r, false));
-      if (++done % 250 === 0){ if (onProgress) onProgress(done/(3*perSize)); await new Promise(r=>setTimeout(r,0)); }
+      if (++done % 250 === 0){ if (onProgress) onProgress(done/(3*perSize)); await yieldUI(); }
     }
   }
   const answers = Object.fromEntries(OPP_KEYS.map(k=>[k, lib.filter(c=>!c.land && OPP_ANSWERS[k].has(c)).length]));
@@ -5369,7 +5513,7 @@ async function runSimRaw(d, quiet){ await edhReady(d);
   const prev = S.sim[d.id];
   if (quiet && prev && !prev.busy) prev.refreshing = true; else S.sim[d.id] = {busy:true, prog:0};
   if (!quiet) render();
-  await loadTexts(); await new Promise(r=>setTimeout(r,20));
+  await loadTexts(); await yieldUI();
   const cmd = d.cards.cmd[0] ? d.cards.cmd[0].name : '';
   // only the plan changed: keep the deck's own results (so the plan built from them stays put) and play just the planned versions
   const keepNow = quiet && simFresh(d) && prev && prev.pods && prev.sig===deckSig(d);
@@ -6071,7 +6215,7 @@ function tabListBody(d, st){
       <div class="row"><h3 style="flex:1">Changes since you imported</h3>${diff.add.length||diff.cut.length?`<button class="btn sm" data-act="changes-copy">Copy changes</button>`:''}<button class="btn sm ghost" data-act="orig-reset" title="Use this once you've updated your physical deck or Moxfield list">I’ve updated my real deck</button></div>
       ${diff.add.length||diff.cut.length ? `<div class="grid2"><div><div class="eyebrow" style="color:var(--bad)">Out (${sum(diff.cut.map(c=>c.q))})</div>${diff.cut.map(c=>`<div class="small">−${c.q} ${cl(c.name)}</div>`).join('')||'<span class="muted small">Nothing</span>'}</div><div><div class="eyebrow" style="color:var(--good)">In (${sum(diff.add.map(c=>c.q))})</div>${diff.add.map(c=>`<div class="small">+${c.q} ${cl(c.name)}</div>`).join('')||'<span class="muted small">Nothing</span>'}</div></div>` : '<p class="muted small" style="margin:0">No changes yet. As you make swaps, they’re listed here so you can update your physical deck or your list on Moxfield.</p>'}
     </div>` : '';
-  return diffPanel + tabListRaw(d, st);
+  return cmdPickPanel(d) + diffPanel + tabListRaw(d, st);
 }
 function versionStats(cards){ const L = localScores(cards); return {power: r1(L.s.power), lands:L.counts.lands, avg:Math.round(L.counts.avg*100)/100, ramp:L.counts.ramp, draw:L.counts.draw, removal:L.counts.removal+L.counts.interaction}; }
 function saveVersion(d, name){
@@ -6186,6 +6330,7 @@ function renderRaw(){
   else if (S.view==='build') renderBuild();
   else if (S.view==='collection') renderCollection();
   else if (S.view==='health') renderHealth();
+  else if (S.view==='new') renderNew();
   else if (d) renderDeck(d);
   else { S.view='home'; renderHome(); }
   if (keepId){ const el=document.getElementById(keepId); if(el && el!==document.activeElement){ el.focus(); try{ if(selS!=null) el.setSelectionRange(selS,selE); }catch(e){} } }
@@ -6239,8 +6384,16 @@ document.addEventListener('click', e => {
     case 'chat-toggle': S.chatOpen = !S.chatOpen; try{ localStorage.setItem('lab.chatOpen', S.chatOpen?'1':'0'); }catch(e){} render(); if (S.chatOpen) setTimeout(()=>{ const ci=$('#chat-in'); if (ci) ci.focus(); scrollChat(); }, 60); break;
     case 'hist-tog': S.f.show = S.f.show==='all' ? 'open' : 'all'; render(); break;
     case 'goto-dir': S.tab='sugg'; S.pathPicker=true; render(); break;
-    case 'new-deck': newDeck(''); break;
-    case 'quick-import': { const t=$('#quick-import').value; if(!t.trim()){ toast('Paste a decklist first'); return; } newDeck(t); break; }
+    case 'new-deck': S.nd = {cmd:null, partner:null, q:'', text:''}; S.view='new'; render(); window.scrollTo(0,0); setTimeout(()=>{ const q=document.getElementById('nd-q'); if (q) q.focus(); }, 30); break;
+    case 'nd-pick': ndPick(b.dataset.n); break;
+    case 'nd-change': S.nd.cmd = null; S.nd.partner = null; render(); setTimeout(()=>{ const q=document.getElementById('nd-q'); if (q) q.focus(); }, 30); break;
+    case 'nd-create': ndCreate(); break;
+    case 'nd-build': { const N = S.nd; if (N && N.cmd){ S.nd = null; startBuild(N.cmd, N.partner || undefined); window.scrollTo(0,0); } break; }
+    case 'quick-import': { const t=$('#quick-import').value; if(!t.trim()){ toast('Paste a decklist first'); return; }
+      // no commander named in the list: open the new-deck page with the list in, so it can be picked
+      S.nd = {cmd:null, partner:null, q:'', text:t}; ndAutoPick(); if (S.nd.cmd && dbStatus==='ok'){ ndCreate(); break; }
+      if (dbStatus!=='ok'){ S.nd = null; newDeck(t); break; }
+      S.view='new'; render(); window.scrollTo(0,0); break; }
     case 'analyze': if (d) fullAnalyze(d); break;
     case 'apply': { const s=sg(); if(s && applySugg(d,s,false)){ saveDeck(d); render(); toast(`${s.kind==='add'?'Added':'Cut'} ${s.card}`); } break; }
     case 'swap': { const s=sg(); if(!s) break; const rn=b.dataset.r || (repFor(d,s)||{}).name; if(!rn){ toast('Choose a card to replace first'); break; }
@@ -6388,6 +6541,7 @@ document.addEventListener('click', e => {
     case 'plan-keep': { const s=d.suggestions.find(x=>x.id===b.dataset.id); if (!s) return; s.picked=true; if (b.dataset.r && norm(b.dataset.r)!==norm(s.replaces||'')){ s.replaces=b.dataset.r; s.repSrc='user'; } saveDeck(d); render(); planToast(d, s.card); break; }
     case 'ask-popular': if (!S.popBusy[d.id]){ S.popBusy[d.id]=true; render(); askPopular(d).then(x=>{ delete S.popBusy[d.id]; render(); toast(`${x.cards.length} popular picks for ${d.cards.cmd[0].name}`); }).catch(e=>{ delete S.popBusy[d.id]; render(); toast(sampleErr(e)); }); } break;
     case 'gf-claude': if (!(S.fitBusy[d.id]&&!S.fitBusy[d.id].err)){ S.fitBusy[d.id]={}; render(); askFits(d).then(fp=>{ delete S.fitBusy[d.id]; render(); if (fp) toast(`Claude picked ${fp.picks.length} card${fp.picks.length===1?'':'s'}`); }).catch(e=>{ S.fitBusy[d.id]={err:sampleErr(e)}; render(); }); } break;
+    case 'set-cmd': setCommander(d, b.dataset.n); break;
     case 'list-save': { d.cards=parseDeckText($('#deck-text').value); applyPrefs(d); dedupeSuggestions(d); ensurePairs(d); saveDeck(d); render(); toast('List updated'); break; }
     case 'list-copy': { const t=deckToText(d); navigator.clipboard.writeText(t).then(()=>toast('List copied')).catch(()=>{ const ta=$('#deck-text'); if(ta){ ta.focus(); ta.select(); } toast('Press Ctrl+C or ⌘C to copy'); }); break; }
     case 'delete': S.confirmDelete=true; render(); break;
@@ -6465,6 +6619,7 @@ document.addEventListener('change', e => {
   if (t.id==='bf-own'){ S.bf.own = t.checked; S.bf.limit=12; render(); return; }
   if (t.id==='bf-spares'){ S.bf.sparesOnly = !t.checked; if (S.build && S.build.cmd) startBuild(S.build.cmd); else render(); return; }
   if (t.id==='bf-mine'){ S.bf.mine = t.checked; S.bf.limit=12; render(); return; }
+  if (t.id==='nd-partner' && S.nd){ S.nd.partner = t.value || null; render(); return; }
   if (t.id==='cmp-with' && d){ S.cmpWith[d.id] = t.value; render(); return; }
   const fit = {'fit-tag':'tag','fit-type':'type','fit-src':'src','fit-sort':'sort'};
   if (fit[t.id]){ S.fit[fit[t.id]]=t.value; S.fit.limit=8; render(); return; }
@@ -6491,6 +6646,17 @@ document.addEventListener('input', e => {
     out.sort((a,b)=>(a.name.toLowerCase().startsWith(q)?0:1)-(b.name.toLowerCase().startsWith(q)?0:1) || (a.rank||99999)-(b.rank||99999));
     dl.innerHTML = out.slice(0,15).map(c=>`<option value="${esc(c.name)}"></option>`).join(''); }
 });
+// new deck: search as you type, and check the pasted list as you go, without redrawing the page under your cursor
+let ND_T = null;
+document.addEventListener('input', e => { const t = e.target;
+  if (t.id==='nd-q' && S.nd){ S.nd.q = t.value; const r = document.getElementById('nd-res'); if (r) r.innerHTML = cmdResults(t.value, 'nd-pick'); const o = document.getElementById('nd-own'); if (o) o.hidden = sq(t.value).length >= 2; return; }
+  if (t.id==='ndc-q'){ const r = document.getElementById('ndc-res'); if (r) r.innerHTML = cmdResults(t.value, 'set-cmd'); return; }
+  if (t.id==='nd-text' && S.nd){ S.nd.text = t.value; clearTimeout(ND_T); ND_T = setTimeout(()=>{ if (S.view!=='new' || !S.nd) return;
+    if (ndAutoPick()){ render(); return; }
+    const c = document.getElementById('nd-check'); if (c) c.innerHTML = ndCheckHtml();
+    const btn = document.querySelector('[data-act=nd-create]'); if (btn && S.nd.cmd) btn.textContent = S.nd.text.trim() ? 'Create deck' : 'Create with just the commander'; }, 250); }
+});
+document.addEventListener('submit', e => { if (e.target.id==='nd-form' || e.target.id==='ndc-form'){ e.preventDefault(); const first = e.target.parentElement.querySelector('.ndres .ndopt'); if (first) first.click(); return; } });
 document.addEventListener('submit', e => { if (e.target.id==='maybe-form'){ e.preventDefault(); const d=curDeck(); const v=$('#maybe-in').value.trim(); if(!d||!v) return; const c=card(v);
     if (!c){ toast(`“${v}” isn’t in the Commander card database`); return; }
     if ([...c.ci].some(ch=>!ciOf(d).has(ch))){ toast(`${c.name} is outside this commander’s colors`); return; }
@@ -6507,7 +6673,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, render, feelStats, playFeel, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date
