@@ -1,5 +1,17 @@
 [
  {
+  "date": "2026-12-15",
+  "title": "Build a deck: how it plays, fun and complexity, filters",
+  "items": [
+   "Power, estimated bracket, a quick playtest win rate and the cost to finish now appear on their own for every commander on the page. No more Estimate power button.",
+   "Each commander has a Fun gauge and a Complexity meter, from its themes, colors, abilities and popularity.",
+   "How it plays opens the deck's game plan (early game, mid game, how it wins, what to watch out for), the commander's text, what each of its themes means and why it got its fun and complexity scores.",
+   "Run a full 3,000-game playtest for any commander from How it plays, or playtest the three builds side by side once you press Build.",
+   "New filters, each taking several picks: deck type, themes, number of colors, complexity and bracket, plus fun, 4-player win rate and cost to finish. Colors can match exactly, within or including your picks. New sorts: most fun, easiest, most complex and playtest win rate.",
+   "A Welcome section at the top explains how the page works; hide it once you know."
+  ]
+ },
+ {
   "date": "2026-12-14",
   "title": "Commander update of December 14",
   "items": [

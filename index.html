@@ -628,6 +628,38 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .bstats div{display:flex;flex-direction:column} .bstats b{font:700 22px var(--f-display)} .bstats span{font-size:11.5px;color:var(--muted);line-height:1.25}
 .bcols{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px 18px}
 .blist li{font-size:13px;padding:1px 0}
+/* ---------- Build a deck: welcome, filters, gauges, how it plays ---------- */
+.bwelcome{display:flex;flex-direction:column;gap:6px;border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.bsteps{margin:4px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px;max-width:90ch;line-height:1.5}
+.bfbox{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.frow{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.flabel{font-size:12px;font-weight:600;color:var(--muted);min-width:78px}
+.fsep{width:10px}
+.fchip{all:unset;cursor:pointer;font-size:12.5px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--fg);line-height:1.3}
+.fchip .muted{font-size:11px}
+.fchip.on{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)} .fchip.on .muted{color:inherit;opacity:.8}
+.fchip:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.fsel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:3px 6px;color:var(--fg);font:inherit;font-size:12.5px}
+.cmdrow{flex-direction:column;align-items:stretch}
+.cmdrow.open{border-color:color-mix(in srgb,var(--accent) 50%,var(--line))}
+.cmdtop{display:flex;gap:12px;align-items:center}
+.cmdbtns{display:flex;flex-direction:column;gap:6px;align-items:stretch}
+.gauges{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:4px}
+.gauge{display:inline-flex;align-items:center;gap:6px;font-size:12px}
+.gauge .g-l{color:var(--muted);min-width:66px}
+.gauge .g-bar{width:80px;height:6px;border-radius:999px;background:var(--sunk);overflow:hidden}
+.gauge .g-bar i{display:block;height:100%;border-radius:999px}
+.gauge.fun .g-bar i{background:var(--accent-2)} .gauge.cx .g-bar i{background:var(--accent)}
+.bstat-line{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:3px}
+.howplay{display:flex;flex-direction:column;gap:10px;padding:10px 4px 4px;border-top:1px solid var(--line);margin-top:8px}
+.hp-plan{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px 14px;margin:0}
+.hp-plan dt{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)} .hp-plan dd{margin:2px 0 0;font-size:13px;line-height:1.45}
+.hp-themes li{font-size:13px;padding:2px 0;line-height:1.45}
+.cmdtext{margin:2px 0 0;padding:6px 10px;border-left:3px solid var(--line);color:var(--fg);max-width:80ch}
+.hp-why{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px 18px;font-size:13px}
+.hp-why ul{margin:3px 0 0} .hp-why li{padding:1px 0} .hp-why .up{color:var(--good);font-weight:700} .hp-why .down{color:var(--bad);font-weight:700}
+.hp-sim{display:flex;flex-direction:column;gap:6px}
+@media (max-width:600px){.cmdtop{flex-wrap:wrap}.cmdbtns{flex-direction:row;width:100%}.cmdbtns .btn{flex:1}.flabel{min-width:100%}}
 
 /* ---------- v38: three builds, guide ---------- */
 .bgrid.three{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -933,7 +965,7 @@ const S = {
   busy:{}, chatBusy:false, chatDraft:'', chatErr:null, sampleState:'unknown', limits:null,
   collFilter:'', confirmDelete:false, sim:{}, revBusy:{}, retarget:{}, targetOpen:false, simEx:{}, simRunning:{}, simTimer:{}, pathBusy:{}, pathTimer:{}, popBusy:{}, swapBusy:{}, tagBusy:null, pb:{}, pt:{}, lastLegal:{}, maybeSkip:{}, whyOpen:new Set(), deepBusy:{},
   f:{dir:'all',cat:'all',type:'all',own:'all',price:'all',show:'open'},
-  fit:{tag:'all',type:'all',src:'all',sort:'fit',limit:8}, fitBusy:{}, gfSkip:{}, bench:{}, smart:{}, odds:{cat:'ramp', k:1, turn:3, draw:false, card:''}, cmpWith:{}, cmpText:{}, listView:'visual', groupBy:'type', editOpen:false, build:null, bf:{colors:new Set(), own:false, limit:12, mine:false, sparesOnly:false, minCov:0, minPow:0, sort:'fit'}, bEst:{}, bEstKey:'', bEstBusy:null, qaddLog:[], cons:{}, chatOpen:(()=>{ try{ return localStorage.getItem('lab.chatOpen')==='1'; }catch(e){ return false; } })()
+  fit:{tag:'all',type:'all',src:'all',sort:'fit',limit:8}, fitBusy:{}, gfSkip:{}, bench:{}, smart:{}, odds:{cat:'ramp', k:1, turn:3, draw:false, card:''}, cmpWith:{}, cmpText:{}, listView:'visual', groupBy:'type', editOpen:false, build:null, bf:{colors:new Set(), cmode:'exact', ncol:new Set(), types:new Set(), themes:new Set(), cx:new Set(), brs:new Set(), open:new Set(), allThemes:false, own:false, limit:12, mine:false, sparesOnly:false, minCov:0, minPow:0, minFun:0, minWin:0, maxCost:0, sort:'fit'}, bEst:{}, bEstKey:'', bEstBusy:null, bSim:{}, qaddLog:[], cons:{}, chatOpen:(()=>{ try{ return localStorage.getItem('lab.chatOpen')==='1'; }catch(e){ return false; } })()
 };
 function blankDeck(){ return {id:uid6(), name:'New deck', strategy:'', bracket:3, budget:2, ownedOnly:false, cards:{cmd:[],main:[],maybe:[]}, analysis:null, suggestions:[], chat:[], updatedAt:Date.now()}; }
 // a saved playtest report this version can read: every opponent type present, with the fields the app uses
@@ -2741,8 +2773,10 @@ function ownedMap(){ const fromDecks = S.prefs.decksOwned!==false && !(S.view===
 const ownedQ = n => (ownedMap().get(norm(n))||{}).q || 0;
 const ownedIn = n => (ownedMap().get(norm(n))||{}).decks || [];
 // commanders ranked by how much of their most-played cards you already own
+let FITS_KEY = '', FITS = [];
 function cmdFits(){
   if (!TOPS || dbStatus!=='ok') return [];
+  ownedMap(); const fk = OWN_KEY + '|' + TOPS.at + '|' + S.decks.map(d=>d.cards.cmd.map(c=>c.name).join('+')).join(','); if (fk===FITS_KEY) return FITS;
   const res = [];
   for (const [k, [name, decks, cards, themes]] of Object.entries(TOPS.cmd)){
     const c = card(name); if (!c || c.flags.includes('B') || !c.flags.includes('C')) continue;
@@ -2752,7 +2786,7 @@ function cmdFits(){
     const mine = S.decks.some(d=>d.cards.cmd.some(x=>norm(x.name)===norm(name)));
     res.push({name, c, decks, themes, cov, n, m, own, mine, sc: cov + (own ? 0.12 : 0) + 0.03*Math.log10(decks+1)});
   }
-  return res.sort((a,b)=>b.sc-a.sc);
+  FITS_KEY = fk; FITS = res.sort((a,b)=>b.sc-a.sc); return FITS;
 }
 const PRICE_RANGE = {0:[0.25,1], 1:[0.25,1], 2:[1,5], 3:[5,20], 4:[20,60]};
 const BUILD_JOBS = ['ramp','draw','removal','sweeper','protection','recursion','finisher'];
@@ -2857,6 +2891,7 @@ function buildSummary(d, r, label, sub){
   const fromDecks = [...r.pick, ...r.nonbasic].filter(c=>ownedQ(c.name)>0 && !((S.collection.get(norm(c.name))||{}).q>0)).length;
   return `<div class="bsum ${S.build.view===r.mode?'on':''}"><div class="eyebrow">${label}</div><p class="muted small" style="margin:0">${sub}</p>
     <div class="bstats"><div><b class="pgrade ${gradeCls(PGR(r.power))}" title="${r.power.toFixed(1)} of 10">${PGR(r.power)}</b><span>power grade · ${r.power.toFixed(1)}</span></div><div title="${esc(r.bracketWhy.join(', '))}"><b class="num">~${r.bracket}</b><span>bracket${r.bracket<3&&r.power>=B3_POWER-0.2?' on paper (no Game Changers); plays like a 3':''}</span></div><div><b class="num">${r.owned}</b><span>of ${r.pick.length+r.nonbasic.length} nonbasic cards owned${fromDecks?` (${fromDecks} in your other decks)`:''}</span></div><div title="${r.buy.length?`Somewhere between ${usdRange(r.cost)}, from Scryfall’s price tiers`:''}"><b class="num">${r.buy.length?usd(r.cost):'$0'}</b><span>${r.buy.length} to buy</span></div></div>
+    ${S.build.sim&&S.build.sim[r.mode]?`<p class="small" style="margin:0" title="${(S.build.sim[r.mode].games||0).toLocaleString()} playtest games${S.build.sim[r.mode].turn?`; usually wins around turn ${S.build.sim[r.mode].turn}`:''}">Playtest wins: 1-on-1 <b>${S.build.sim[r.mode].win[2]}%</b> · 3p <b>${S.build.sim[r.mode].win[3]}%</b> · 4p <b>${S.build.sim[r.mode].win[4]}%</b></p>`:''}
     <div class="row"><button class="btn sm ${S.build.view===r.mode?'':'ghost'}" data-act="build-view" data-v="${r.mode}" aria-pressed="${S.build.view===r.mode}">See the list</button><button class="btn sm primary" data-act="build-create" data-v="${r.mode}">Create this deck</button>${r.buy.length?`<button class="btn sm ghost" data-act="build-shop" data-v="${r.mode}">Copy shopping list</button>`:''}</div></div>`;
 }
 function buildPanel(){
@@ -2880,6 +2915,9 @@ function buildPanel(){
     <p class="small" style="margin:0">${b3.upgrades && b3.power >= B3_POWER-0.2 ? `<b>Cost to reach bracket 3:</b> ${usd(b3.cost)} for ${b3.buy.length} card${b3.buy.length===1?'':'s'} (${usdRange(b3.cost)}), taking power from ${o.power.toFixed(1)} to ${b3.power.toFixed(1)}.`
       : o.power >= B3_POWER-0.2 ? `<b>Already at bracket 3 strength</b> (power ${o.power.toFixed(1)}).${o.buy.length?` Cost to finish: ${usd(o.cost)} for the ${o.buy.length} card${o.buy.length===1?'':'s'} your collection is missing.`:' Nothing to buy.'}`
       : `<b>Doesn’t reach bracket 3 with cards under $20.</b> ${b3.upgrades?`${b3.buy.length} card${b3.buy.length===1?'':'s'} (${usd(b3.cost)}) take it from ${o.power.toFixed(1)} to ${b3.power.toFixed(1)}, `:`Your collection build is at ${o.power.toFixed(1)}, `}short of the ${B3_POWER} that bracket 3 decks usually play at. Pricier staples or a different commander would get there.`}</p>
+    <div class="row" style="gap:10px">${B.simBusy?`<div class="working"><span class="spin"></span><span id="bsim-builds">Playtesting the builds…</span></div>`:`<button class="btn sm" data-act="bf-simbuilds">${B.sim?'Playtest the three builds again':'Playtest the three builds'}</button>`}<button class="btn sm ghost" data-act="bf-buildhow" aria-expanded="${!!B.howOpen}">How it plays ${B.howOpen?'▴':'▾'}</button>
+      ${B.sim&&!B.simBusy?`<span class="muted small">600 games per table size each, against decks like the ones at your table. An even share is 50%, 33% and 25%.</span>`:''}</div>
+    ${B.howOpen?howPanel(cmdFits().find(y=>y.name===B.cmd) || {name:B.cmd, c:card(B.cmd), decks:(edh&&edh.decks)||0, themes:[]}, false):''}
     <label class="small"><input type="checkbox" id="bf-spares" ${S.bf.sparesOnly?'':'checked'}> Use cards that are in my other decks (you’d move them or get second copies)</label>
     <div class="row small" style="gap:10px"><b>${r.mode==='b3'?'Bracket 3 build':'From your collection'}:</b><span class="muted">${r.lands} lands (${r.nonbasic.length} nonbasic) · ${BUILD_JOBS.map(t=>`${LABEL[t].toLowerCase()} ${r.roles[t]||0}`).join(' · ')} · avg mana value ${r.avg.toFixed(2)} · ${r.gc} Game Changer${r.gc===1?'':'s'}</span></div>
     <div class="bcols">${grp.map(([l, cs])=>`<div><div class="eyebrow">${esc(l)} (${cs.length})</div><ul class="list-plain blist">${cs.map(row).join('')}</ul></div>`).join('')}
@@ -2887,51 +2925,401 @@ function buildPanel(){
     <p class="muted small" style="margin:0">Once created, the deck gets everything your other decks have: the scorecard, the playtest, Claude’s analysis and a checked plan to keep improving it.</p>
   </div>`;
 }
-// power and cost-to-finish estimates for a list of commanders, built in the background a few at a time
+/* ---------- Build a deck: how each commander plays, fun and complexity, filters ---------- */
+// What each EDHREC theme means: [deck type (a playtest archetype), complexity nudge, fun nudge, what it does in a game]
+// Complexity and fun are rules of thumb: + means more to track / more lively, − means simpler / harder on the table.
+const THEME_INFO = {
+  'Tokens':['tokens',0,1,'Makes lots of small creature tokens, then pumps them for a big attack or sacrifices them for value.'],
+  'Go Wide':['tokens',0,1,'Floods the board with many small creatures and wins with one big team pump.'],
+  'Aggro':['aggro',-0.5,0.5,'Puts creatures down early and attacks every turn, trying to kill before slower decks get going.'],
+  '+1/+1 Counters':['midrange',0.5,0.5,'Grows creatures with +1/+1 counters; many cards double or move counters, so a board snowballs.'],
+  'Combo':['combo',2,0,'Assembles two or three cards that win on the spot or make infinite value. Strong, but you need to know your lines.'],
+  'Ramp':['ramp',-0.5,0.5,'Plays extra lands and mana early to cast big spells turns ahead of everyone else.'],
+  'Artifacts':['artifacts',1,0.5,'Fills the board with artifacts that make mana, draw cards and feed artifact payoffs.'],
+  'Control':['control',2,-0.5,'Answers what others do with removal, counterspells and wipes, then wins late with a few big threats.'],
+  'Lifegain':['midrange',0,0.5,'Gains life in small bits and turns each gain into counters, cards or damage.'],
+  'Reanimator':['reanimator',1.5,1,'Puts huge creatures in the graveyard on purpose, then brings them back for cheap.'],
+  'Aristocrats':['aristo',1.5,1,'Sacrifices its own creatures for value; every death drains opponents a little.'],
+  'Burn':['slug',0,0.5,'Deals direct damage to players and creatures, often from many small sources.'],
+  'Voltron':['voltron',0,0.5,'Suits up one creature (usually the commander) with equipment and auras and wins with commander damage.'],
+  'Spellslinger':['spells',1.5,0.5,'Casts lots of instants and sorceries; each spell triggers payoffs that draw, copy or make tokens.'],
+  'Lands Matter':['lands',1.5,0.5,'Plays extra lands, recurs them from the graveyard and gets value from lands entering.'],
+  'Equipment':['voltron',0.5,0.5,'Uses equipment to make creatures much stronger; payoffs make equipping cheap or free.'],
+  'Card Draw':['midrange',0.5,0.5,'Draws lots of cards and turns each extra card into value.'],
+  'Blink':['midrange',1.5,1,'Flickers creatures out and back in to reuse their enter-the-battlefield effects over and over.'],
+  'Landfall':['lands',0.5,1,'Gets a bonus (tokens, damage, mana) every time a land enters, so extra land drops snowball.'],
+  'Discard':['control',1,-0.5,'Makes opponents (or you) discard cards, and punishes empty hands.'],
+  'Sacrifice':['aristo',1,0.5,'Sacrifices permanents for value and makes others sacrifice theirs.'],
+  'Treasure':['artifacts',0.5,0.5,'Makes Treasure tokens for burst mana and sacrifices them for payoffs.'],
+  'Graveyard':['reanimator',1.5,0.5,'Uses the graveyard as a second hand: fills it, then casts or returns cards from it.'],
+  'Flying':['aggro',0,0,'Attacks in the air with evasive creatures that are hard to block.'],
+  'Clones':['theft',1,1,'Copies the best creatures on the table, yours or theirs.'],
+  'Extra Combats':['aggro',0.5,1.5,'Attacks more than once a turn, so one good board can end the game in a single turn.'],
+  'Theft':['theft',1,1.5,'Steals opponents’ creatures and spells and uses them against them.'],
+  'Group Slug':['slug',0.5,0,'Damages everyone a bit every turn and lets the table’s own actions hurt them.'],
+  'Mill':['mill',0.5,-0.5,'Puts cards from libraries into graveyards until someone can’t draw.'],
+  'Legends':['midrange',0.5,0.5,'Plays many legendary creatures and the cards that reward them.'],
+  'Historic':['midrange',0.5,0.5,'Rewards casting artifacts, legends and sagas.'],
+  'Enchantress':['enchant',0.5,0.5,'Draws a card for every enchantment cast, building a hard-to-attack board.'],
+  'Stax':['stax',2,-2,'Taxes and lock pieces that slow everyone down while your deck is built to keep working.'],
+  'Wheels':['slug',1,0.5,'Makes everyone discard their hand and draw seven, punishing each card drawn.'],
+  'Big Mana':['ramp',0,0.5,'Makes huge amounts of mana and spends it on game-ending X spells and big threats.'],
+  'Storm':['combo',3,0.5,'Chains many cheap spells in one turn and wins with a spell that counts them.'],
+  'Infect':['aggro',0.5,-0.5,'Kills with poison counters: ten infect damage beats any life total.'],
+  'Group Hug':['midrange',0.5,1,'Gives everyone cards and mana to make friends, then wins with the deck built to use it best.'],
+  'Auras':['voltron',0.5,0.5,'Puts auras on creatures to make one or two unstoppable threats.'],
+  'Stompy':['ramp',-1,0.5,'Ramps into big, beefy creatures and attacks with them.'],
+  'Self-Mill':['reanimator',1,0.5,'Mills itself on purpose to fuel the graveyard.'],
+  'Lifedrain':['aristo',0.5,0.5,'Drains each opponent a little at a time from many sources.'],
+  'Proliferate':['midrange',1,0,'Adds one more of every counter on the board at once: +1/+1, loyalty, poison and more.'],
+  'Pillow Fort':['enchant',1,-1,'Makes attacking you too costly, then wins slowly behind the wall.'],
+  'Food':['midrange',0.5,0.5,'Makes Food tokens for life and sacrifices them for value.'],
+  'Forced Combat':['slug',1,1,'Forces opponents to attack each other instead of you.'],
+  'Exile':['control',1,0,'Plays cards from exile or exiles opponents’ stuff for good.'],
+  'Midrange':['midrange',0.5,0.5,'Solid creatures, some removal and card advantage: no single trick, just good cards.'],
+  'Chaos':['slug',1.5,1.5,'Random, swingy effects that shake up the table every turn. Hard to plan, rarely boring.'],
+  'Planeswalkers':['walkers',1.5,0.5,'Plays many planeswalkers and protects them while their abilities pile up value.'],
+  'Superfriends':['walkers',1.5,0.5,'Plays many planeswalkers and protects them while their abilities pile up value.'],
+  '-1/-1 Counters':['aristo',1,0,'Puts -1/-1 counters on creatures to shrink and kill them.'],
+  'Earthbending':['lands',1,1,'Animates lands into creatures and gets value when they die or return.'],
+  'ETB':['midrange',1,0.5,'Gets value whenever creatures enter the battlefield.'],
+  'Cascade':['midrange',0,1.5,'Every big spell casts a free random spell too: lots of free value and surprises.'],
+  'Toughness Matters':['midrange',0.5,0,'Big-butt creatures that attack or deal damage using their toughness.'],
+  'Lurrus Companion':['reanimator',1,0,'Built around cheap permanents so they can be recast from the graveyard.'],
+  'Hatebears':['stax',1,-1,'Cheap creatures with lock effects that hurt opponents’ strategies.'],
+  'Self-Damage':['slug',0.5,0.5,'Pays life on purpose for power, then wins before it runs out.'],
+  'Defenders':['midrange',0.5,0.5,'Uses walls and defenders as attackers or mana engines.'],
+  'X Spells':['ramp',0.5,0.5,'Ramps hard and casts huge X spells that scale with mana.'],
+  'Affinity':['artifacts',1,0.5,'Makes spells cheaper for each artifact, letting you dump your hand fast.'],
+  'Flash':['control',1.5,0.5,'Plays creatures and spells at instant speed, on other players’ turns.'],
+  'Spell Copy':['spells',1.5,1,'Copies instants and sorceries for double the effect.'],
+  'Annihilator':['ramp',0,0,'Cheats out huge Eldrazi whose attacks make opponents sacrifice permanents.'],
+  'Tap / Untap':['midrange',1.5,0.5,'Taps and untaps permanents for repeated value and mana.'],
+  'Vehicles':['artifacts',1,0.5,'Crews vehicles with small creatures to attack with big artifact bodies.'],
+  'Populate':['tokens',0.5,0.5,'Copies the best token over and over.'],
+  'Toolbox':['midrange',1.5,0.5,'Tutors up the right answer for each situation from a deck full of one-ofs.'],
+  'Extra Turns':['combo',1.5,-1,'Takes extra turns; chaining them can win but leaves others waiting.'],
+  'Devotion':['midrange',0.5,0,'Counts colored mana symbols on your permanents to power big effects.'],
+  'Attack Triggers':['aggro',0.5,0.5,'Gets value every time creatures attack.'],
+  'Land Destruction':['stax',1,-2.5,'Destroys lands so nobody can cast spells. Effective, and few tables enjoy it.'],
+  'Cycling':['spells',0.5,0.5,'Cycles cards for value and triggers.'],
+  'Monarch':['midrange',0.5,1,'Becomes the monarch for an extra card every turn and fights to keep it.'],
+  'Dredge':['reanimator',1.5,0.5,'Replaces draws with milling, then plays from the graveyard.'],
+  'Anthems':['tokens',0,0.5,'Makes every creature bigger with global pumps.'],
+  'Activated Abilities':['combo',1.5,0.5,'Uses permanents’ activated abilities again and again, sometimes infinitely.'],
+  'Cantrips':['spells',1,0.5,'Plays cheap spells that replace themselves.'],
+  'Bounce':['control',1,0,'Returns permanents to hand to replay them or slow opponents.'],
+  'Prowess':['spells',1,0.5,'Creatures get bigger whenever you cast a noncreature spell.'],
+  'Unblockable':['aggro',0,0,'Attacks with creatures that can’t be blocked.'],
+  'Clues':['artifacts',0.5,0.5,'Makes Clue tokens and draws cards from them.'],
+  'Ninjutsu':['aggro',1.5,1,'Swaps unblocked attackers for ninjas that steal cards.'],
+  'Counters Matter':['midrange',1,0.5,'Uses all kinds of counters: +1/+1, loyalty, charge and more.'],
+  'Tempo':['control',1.5,0,'Cheap threats plus bounce and counters to stay one step ahead.'],
+  'Counterspells':['control',2,-0.5,'Holds up mana to counter what matters.'],
+  'Fight':['midrange',0,0.5,'Big creatures fight other creatures to remove them.'],
+  'Experience Counters':['midrange',0.5,0.5,'Earns experience counters that make the commander stronger every turn.'],
+  'Haste':['aggro',-0.5,0.5,'Creatures attack the turn they arrive.'],
+  'Topdeck':['midrange',1,0.5,'Manipulates and plays from the top of the library.'],
+  'Modified Creatures':['voltron',0.5,0.5,'Rewards creatures with equipment, auras or counters on them.'],
+  'Foretell':['spells',1,0.5,'Exiles cards face down early to cast them cheaply later.'],
+  'Mutate':['midrange',1.5,1,'Stacks mutating creatures on top of each other for combined abilities.'],
+  'Connive':['spells',1,0.5,'Draws and discards to grow creatures.'],
+  'Cheerios':['combo',1.5,0,'Casts many zero-cost equipment to trigger draw and combo payoffs.'],
+  'Aikido':['control',1.5,0.5,'Turns opponents’ removal and damage back on them.'],
+  'Fling':['slug',0.5,1,'Throws creatures at players for big damage.'],
+  'Explore':['midrange',0.5,0.5,'Explores to get lands or bigger creatures each turn.'],
+  'Indestructible':['midrange',0,0.5,'Makes threats indestructible so wipes miss them.'],
+  'Politics':['midrange',1.5,1.5,'Makes deals with the table and rewards everyone, steering who gets attacked.'],
+  'Coin Flip':['slug',0.5,1.5,'Flips coins for random swings.'],
+  'Die Roll':['slug',0.5,1.5,'Rolls dice for random bonuses.'],
+  'Flashback':['spells',1,0.5,'Casts spells a second time from the graveyard.'],
+  'Adventures':['midrange',1,0.5,'Plays adventure cards twice: the spell, then the creature.'],
+  'Good Stuff':['midrange',0,0.5,'No narrow theme: just the strongest cards in its colors.'],
+  'Impulse Draw':['spells',1,0.5,'Exiles cards from the library to play this turn.'],
+  'Sneak Attack':['reanimator',1,1,'Puts huge creatures into play without casting them.'],
+  'Turbo Fog':['control',1.5,-1.5,'Fogs every attack while it builds to a slow win.'],
+  'Polymorph':['combo',1.5,1,'Turns tokens into random big creatures from the library.'],
+  'Plot':['spells',1,0.5,'Plots cards to cast for free on a later turn.'],
+  'Land Animation':['lands',1,0.5,'Turns lands into creatures.'],
+  'Discover':['midrange',0.5,1,'Discovers free spells off the top of the library.'],
+  'Morph':['midrange',1.5,1,'Plays creatures face down and flips them at the right time.'],
+  'Dungeon':['midrange',1,1,'Ventures through dungeons for small rewards.'],
+  'Suspend':['spells',1,0.5,'Suspends cards to cast them for free a few turns later.'],
+  'The Ring':['midrange',1,0.5,'Has the Ring tempt you to make a Ring-bearer stronger.'],
+  'Birthing Pod':['combo',1.5,0.5,'Sacrifices creatures to fetch the next one up the curve.'],
+  'Pingers':['control',0.5,0.5,'Uses creatures that deal 1 damage at a time.'],
+  'Stun':['control',1,0,'Keeps opponents’ creatures tapped with stun counters.'],
+  'Crime':['midrange',0.5,0.5,'Rewards targeting opponents with spells and abilities.'],
+  'Myriad':['tokens',0.5,1,'Creates copies attacking each opponent.'],
+  'Extra Upkeeps':['combo',1.5,0.5,'Gets extra upkeep triggers.'],
+  'Charge Counters':['artifacts',1,0,'Builds charge counters for big effects.'],
+  'Ad Nauseam':['combo',2.5,0,'Draws its whole deck with life as fuel and wins on the spot.'],
+  'Shadowborn Apostles':['combo',1,0.5,'Runs dozens of copies of one card to fetch demons.'],
+  'Persistent Petitioners':['mill',0.5,0.5,'Runs dozens of copies of one card that mill opponents.'],
+  'Rat Colony':['tribal',0,0.5,'Runs dozens of Rat Colonies that all grow together.'],
+  'Eggs':['combo',2.5,-0.5,'Loops cheap artifacts that sacrifice themselves for a long combo turn.'],
+  'Tron':['ramp',0.5,0,'Assembles the three Urza lands for huge mana.'],
+  'Keywords':['midrange',0.5,0.5,'Collects keyword abilities on creatures for payoffs that count them.'],
+  'Triggered Abilities':['midrange',1.5,0.5,'Doubles or copies triggered abilities.'],
+  'Warp':['spells',1,0.5,'Casts creatures cheap for a turn, then again later.'],
+  'Spacecraft':['artifacts',1,0.5,'Stations spacecraft with creatures to turn them on.'],
+  'Mutants':['midrange',0.5,0.5,'Uses rad counters and mutant creatures.'],
+  'Rad Counters':['mill',0.5,0.5,'Puts rad counters on players to mill them and lose life.'],
+  'Hand Size':['midrange',0.5,0,'Cares about the number of cards in hand.'],
+  'Zoo':['aggro',-0.5,0.5,'Efficient creatures of many types.'],
+  'Weenies':['aggro',-0.5,0.5,'Many cheap creatures that attack early.'],
+  'Landwalk':['aggro',0,0,'Unblockable attackers through landwalk.'],
+  'Gods':['midrange',0.5,0.5,'Plays indestructible Theros gods.'],
+  'Evoke':['midrange',1,0.5,'Evokes elementals for their effects, then blinks or recurs them.'],
+  'Color Hack':['combo',1,0.5,'Changes colors and creature types for odd synergies.'],
+  'Arcane':['spells',1,0.5,'Splices arcane spells onto each other.'],
+  'Modular':['artifacts',1,0.5,'Moves +1/+1 counters between artifact creatures.'],
+  'Dragon\'s Approach':['slug',0.5,1,'Runs many copies of one burn spell to fetch dragons.'],
+  'Villains':['midrange',0.5,0.5,'Plays villain-themed creatures.'],
+  'Unnatural':['combo',1,0.5,'Unusual, rules-bending effects.'],
+  'Waterbending':['spells',1,0.5,'Taps artifacts and creatures to help pay for spells.'],
+  'Airbending':['control',1,0.5,'Exiles permanents temporarily to reuse or tempo them.'],
+  'Firebending':['aggro',0.5,0.5,'Attacks for extra mana that turns into more spells.'],
+  'Outlaws':['midrange',0.5,0.5,'Rewards assassins, mercenaries, pirates, rogues and warlocks.'],
+  'Multicolor Matters':['midrange',0.5,0.5,'Rewards casting multicolored spells.'],
+  'Sagas':['enchant',0.5,0.5,'Plays sagas and resets them for repeated chapter effects.'],
+  'Keruga Companion':['midrange',0,0,'Built with only cards of mana value 3 or more, so Keruga draws a lot.'],
+  'Kaheera Companion':['tribal',0,0,'Only cats, elementals, nightmares, dinosaurs and beasts.'],
+  'Obosh Companion':['midrange',0,0,'Only odd mana value cards.'],
+  'Umori Companion':['midrange',0,0,'All nonland cards share one card type.'],
+  'Deathtouch':['control',0.5,0.5,'Uses deathtouch creatures and pingers to kill anything they touch.'],
+  'Sea Creatures':['ramp',0,1,'Krakens, leviathans, octopuses and serpents: huge sea monsters.'],
+  'Reach':['midrange',0,0,'Creatures with reach that hold off flyers.'],
+  'Amass':['tokens',0.5,0.5,'Grows one Army token bigger and bigger.'],
+  'Scry':['spells',0.5,0.5,'Scrys often to set up draws and trigger payoffs.'],
+  'Surveil':['reanimator',1,0.5,'Surveils to fill the graveyard and trigger payoffs.'],
+  'Devoid':['ramp',0.5,0.5,'Colorless Eldrazi spells and their payoffs.'],
+  'Gyruda Companion':['reanimator',0.5,0.5,'Only even mana value cards, stealing creatures from milled cards.'],
+};
+// How each deck type usually plays a game; the same archetypes the playtest uses for opponents
+const TYPE_PLAY = {
+  aggro:{early:'Creatures from turn one or two, attacking every turn.', mid:'Keeps the pressure on and picks off whoever is weakest.', win:'Combat damage before slower decks set up.', weak:'Board wipes and lifegain; it runs out of gas if the game goes long.', enjoy:'You like attacking, quick decisions and short games.'},
+  midrange:{early:'Ramp and a solid creature or two.', mid:'Trades removal for threats and draws extra cards.', win:'Outgrinds the table with better cards over a longer game.', weak:'Fast combo and decks that go much bigger.', enjoy:'You like flexible decks with a bit of everything.'},
+  control:{early:'Few threats; holds up removal and counterspells.', mid:'Answers the biggest threat on the table and wipes the board when it’s behind.', win:'A few hard-to-answer finishers once everyone is out of cards.', weak:'Several opponents attacking at once; you can’t answer everyone.', enjoy:'You like reacting, reading the table and long games.'},
+  ramp:{early:'Extra lands and mana rocks.', mid:'Lands threats turns before anyone else can.', win:'Huge creatures or X spells nobody can match.', weak:'Early aggression and spot removal on its big threats.', enjoy:'You like big splashy spells.'},
+  combo:{early:'Draws and digs for its pieces.', mid:'Protects itself and waits for a window.', win:'Assembles a combo that wins on the spot.', weak:'Counterspells, instant-speed removal and graveyard hate.', enjoy:'You like puzzles and planning a winning turn.'},
+  stax:{early:'Lock pieces that tax or slow everyone.', mid:'Breaks parity with cards that dodge its own locks.', win:'A small threat that wins while nobody can do much.', weak:'Artifact and enchantment removal; the table often teams up on it.', enjoy:'You like control and a slow, grinding game. Many tables don’t.'},
+  voltron:{early:'Gets the commander out fast.', mid:'Equips or enchants it into a huge, protected threat.', win:'21 commander damage, often in two or three hits.', weak:'Removal, bounce and chump blockers; losing the commander hurts a lot.', enjoy:'You like one big hero and simple, direct attacks.'},
+  aristo:{early:'Cheap creatures and sacrifice outlets.', mid:'Sets up drain triggers so every death hurts the table.', win:'Drains everyone out, often with a sacrifice loop.', weak:'Graveyard hate and exile; aggressive decks before the engine starts.', enjoy:'You like engines and lots of small triggers.'},
+  spells:{early:'Cheap card draw and interaction.', mid:'Chains spells for value and builds up payoffs.', win:'A big turn of copied spells, tokens or burn.', weak:'Taxes on spells and fast aggro.', enjoy:'You like instants, sorceries and big spell turns.'},
+  tokens:{early:'Token makers.', mid:'Doubles the board and adds anthems.', win:'An overrun turn with a huge team.', weak:'Board wipes, which hit every token at once.', enjoy:'You like big boards and alpha strikes.'},
+  tribal:{early:'Creatures of one type, then lords that pump them.', mid:'The board snowballs as each new creature makes the others better.', win:'An alpha strike with a pumped team.', weak:'Board wipes and decks that block well.', enjoy:'You like a flavorful theme and creatures working together.'},
+  reanimator:{early:'Fills the graveyard with big creatures.', mid:'Brings them back for cheap, turns ahead of schedule.', win:'Huge threats out of the graveyard, again and again.', weak:'Graveyard hate (exile, Rest in Peace).', enjoy:'You like cheating out big creatures.'},
+  artifacts:{early:'Mana rocks and cheap artifacts.', mid:'Artifact payoffs draw cards and make tokens.', win:'A big artifact board or an artifact combo.', weak:'Artifact wipes and removal.', enjoy:'You like engines and lots of permanents.'},
+  enchant:{early:'Enchantments that draw cards as you cast more.', mid:'Builds a sticky board that makes attacking you costly.', win:'Voltron, tokens or a slow drain behind its defenses.', weak:'Enchantment wipes and fast combo.', enjoy:'You like building a board that is hard to remove.'},
+  lands:{early:'Extra land drops and fetch lands.', mid:'Every land drop triggers tokens, damage or mana.', win:'A huge landfall turn or land creatures.', weak:'Land hate and graveyard hate.', enjoy:'You like doing a lot on every land drop.'},
+  theft:{early:'Ramp and interaction.', mid:'Steals or copies the best things opponents play.', win:'Turns the table’s own threats against them.', weak:'Decks with weak creatures give it nothing to steal.', enjoy:'You like using other people’s cards.'},
+  mill:{early:'Mill engines and protection.', mid:'Mills big chunks of every library.', win:'Opponents run out of cards to draw.', weak:'Graveyard decks that use the milled cards, and shuffle effects.', enjoy:'You like an unusual win. Graveyard decks will thank you.'},
+  walkers:{early:'Ramp and defense.', mid:'Planeswalkers pile up loyalty and value.', win:'Ultimates, or a board the walkers built.', weak:'Aggro that attacks the walkers down.', enjoy:'You like value engines and protecting them.'},
+  slug:{early:'Effects that ping or tax everyone.', mid:'Wheels and punisher cards make the whole table lose life.', win:'Everyone burns out together, with you last.', weak:'Lifegain and fast aggro.', enjoy:'You like chaos and making everyone suffer a little.'},
+};
+const BF_TYPE_ORDER = ['aggro','tokens','tribal','voltron','midrange','ramp','control','spells','combo','aristo','reanimator','artifacts','enchant','lands','stax','theft','mill','walkers','slug'];
+let TRIBES = null;
+function themeTribe(theme){
+  if (!TRIBES){ TRIBES = new Set(); for (const c of CARDS.values()){ const m = /Creature[^—]*—\s*(.+)$/.exec(c.type||''); if (m) for (const w of m[1].split(/\s+/)) TRIBES.add(w.toLowerCase()); } }
+  const t = theme.toLowerCase(); for (const v of [t, t.replace(/ves$/,'f'), t.replace(/ies$/,'y'), t.replace(/ies$/,'ie'), t.replace(/es$/,''), t.replace(/s$/,'')]) if (!/\s/.test(v) && TRIBES.has(v)) return v;
+  return null; }
+// a theme with its deck type and one-line explanation, typal themes included
+function themeInfo(th){
+  const x = THEME_INFO[th]; if (x) return {type:x[0], c:x[1], f:x[2], say:x[3]};
+  if (themeTribe(th)) return {type:'tribal', c:0, f:0.5, say:`Typal ${th}: built around ${th}, with lords and payoffs that reward playing many of them.`};
+  return {type:null, c:0.5, f:0, say:`A ${th.toLowerCase()} theme: EDHREC players often build this commander around it.`}; }
+const CX_LABEL = x => x <= 4 ? 'Easy' : x <= 6.5 ? 'Medium' : 'Complex';
+const CX_KEY = x => x <= 4 ? 'easy' : x <= 6.5 ? 'medium' : 'complex';
+const FUN_LABEL = x => x >= 7.5 ? 'A blast' : x >= 6 ? 'Fun' : x >= 4.5 ? 'Steady' : 'Grindy';
+// Deck types, fun and complexity for a commander, from its EDHREC themes, colors, popularity and its own text
+const PROF = new Map();
+function cmdProfile(x){
+  const ck = x.name + (TEXTS ? '|t' : ''); if (PROF.has(ck)) return PROF.get(ck);
+  const themes = x.themes || []; const info = themes.map(th=>({th, ...themeInfo(th)}));
+  const types = []; for (const i of info) if (i.type && !types.includes(i.type)) types.push(i.type); if (!types.length) types.push('midrange');
+  const W = [1, 0.8, 0.6, 0.5, 0.4]; const cxW = [], funW = [];
+  let cx = 3.4, fun = 4.2;
+  info.slice(0, 5).forEach((i, k)=>{ cx += W[k]*i.c; fun += W[k]*i.f;
+    if (Math.abs(i.c) >= 1) cxW.push([W[k]*i.c, `${i.th}: ${i.c>0?'more to plan and track':'straightforward to play'}`]);
+    if (Math.abs(i.f) >= 1) funW.push([W[k]*i.f, `${i.th}: ${i.f>0?'big, eventful turns':'can be tough on the table'}`]); });
+  const ci = [...(x.c.ci||'')].filter(ch=>'WUBRG'.includes(ch)).length; if (ci >= 3){ cx += 0.4*(ci-2); cxW.push([0.4*(ci-2), `${ci} colors: a trickier mana base`]); } if (ci <= 1){ cx -= 0.4; cxW.push([-0.4, ci ? 'One color: simple mana' : 'Colorless: simple mana']); }
+  const t = TEXTS ? (TEXTS.get(norm(x.name)) || '').replace(/\([^)]*\)/g, '') : '';
+  if (t){ const lines = t.split('\n').filter(l=>l.trim() && !/^(Flying|Vigilance|Trample|Haste|Deathtouch|Lifelink|Menace|Reach|First strike|Partner|Ward)/i.test(l.trim())).length;
+    const acts = (t.match(/:\s/g)||[]).length, trig = (t.match(/\b(whenever|at the beginning)\b/gi)||[]).length, odd = /\b(copy|choose one|exile the top|you may cast|for each|instead|venture|vote|coin|roll)\b/i.test(t);
+    const tc = Math.min(1.6, 0.3*Math.max(0, lines-1) + 0.25*acts + (odd ? 0.35 : 0)); cx += tc; if (tc >= 0.6) cxW.push([tc, 'The commander has several abilities to juggle']);
+    if (trig){ fun += Math.min(0.8, 0.4*trig); funW.push([Math.min(0.8, 0.4*trig), 'The commander triggers often, so something happens every turn']); }
+    if (!trig && !acts && lines <= 1){ fun -= 0.4; } }
+  const pop = Math.max(-0.8, Math.min(1, 0.7*(Math.log10((x.decks||0)+1) - 3.3))); fun += pop; if (pop >= 0.5) funW.push([pop, `Popular: ${(x.decks||0).toLocaleString()} decks on EDHREC`]); if (pop <= -0.5) funW.push([pop, 'Few people build it, so there’s less to learn from']);
+  const cl10 = v => Math.max(1, Math.min(10, Math.round(v*10)/10));
+  const p = {types, info, cx:cl10(cx), fun:cl10(fun), cxWhy:cxW.sort((a,b)=>Math.abs(b[0])-Math.abs(a[0])).slice(0,3).map(w=>[w[0]>0?'+':'−', w[1]]), funWhy:funW.sort((a,b)=>Math.abs(b[0])-Math.abs(a[0])).slice(0,3).map(w=>[w[0]>0?'+':'−', w[1]])};
+  PROF.set(ck, p); return p; }
+function gauge(v, label, kind){ const n = Math.round(v); return `<span class="gauge ${kind}" title="${esc(label)}: ${v.toFixed(1)} of 10" aria-label="${esc(label)} ${v.toFixed(1)} of 10"><span class="g-l">${kind==='fun'?'Fun':'Complexity'}</span><span class="g-bar"><i style="width:${n*10}%"></i></span><b>${kind==='fun'?FUN_LABEL(v):CX_LABEL(v)}</b></span>`; }
+// A throwaway deck for estimates and playtests of a commander you haven't built yet
+function bfDeck(name, partner){ const c0 = card(name); const c1 = partner ? card(partner) : null; const cmds = [{name:c0.name, q:1}, ...(c1 ? [{name:c1.name, q:1}] : [])];
+  return {id:'est-'+cmds.map(c=>norm(c.name)).join('-').replace(/[^a-z0-9-]/g,''), name:cmds.map(c=>c.name.split(',')[0]).join(' & '), cards:{cmd:cmds, main:[], maybe:[]}, suggestions:[], bracket:3, budget:3, likes:{keep:[], avoid:[]}}; }
+const libNames = main => main.flatMap(c=>Array(c.q).fill(c.name));
+const bfStrength = () => (0.55 + 0.065*TABLE_POWER) * calibration().k;   // your usual table, as the Playtest tab plays it
+const BF_QUICK = 150;   // games per table size for the automatic estimate (about 0.1 s a commander)
+// one playtest of a built list, boiled down to what the page shows
+async function bfSim(d, r, perSize, onProgress, seed){
+  const P = await podSim(libNames(r.main), d.cards.cmd[0].name, bfStrength(), perSize, onProgress, {noExamples:true, partner:d.cards.cmd[1] ? d.cards.cmd[1].name : undefined, ...(seed!=null ? {seed} : {})});
+  const sz = k => Math.round(P.sizes[k].win); const how = Object.entries(P.sizes[4].how).sort((a,b)=>b[1]-a[1])[0];
+  const ty = OPP_KEYS.map(k=>[k, P.types[k].all]).filter(x=>x[1]!=null).map(([k,v])=>[k, Math.round(v)]).sort((a,b)=>b[1]-a[1]);
+  return {win:{2:sz(2), 3:sz(3), 4:sz(4)}, turn:P.sizes[4].medWin || P.sizes[2].medWin, how: how && how[1] > 0 ? how[0] : '', best:ty.slice(0,3), worst:ty.slice(-3).reverse(), games:3*perSize}; }
+const HOW_SAY = {combat:'combat damage', commander:'commander damage', drain:'draining the table', combo:'a combo'};
+// power, bracket, cost to finish and a quick playtest for a list of commanders, built from your collection in the background a few at a time
+const bEstKeyNow = () => [S.collectionAt, S.collection.size, S.bf.sparesOnly, S.decks.map(d=>d.updatedAt).join(','), calibration().k, mixSig(), 2].join('|');
+function bEstLoad(){ if (S.bEstKey) return; try{ const j = JSON.parse(localStorage.getItem('lab.bEst')||'null'); if (j && j.key===bEstKeyNow()){ S.bEst = j.est||{}; S.bEstKey = j.key; } }catch(e){} }
+function bEstSave(){ try{ const ks = Object.keys(S.bEst); const est = {}; for (const k of ks.slice(-300)) est[k] = S.bEst[k]; localStorage.setItem('lab.bEst', JSON.stringify({key:S.bEstKey, est})); }catch(e){} }
 async function estimateList(names){
-  const key = [S.collectionAt, S.collection.size, S.bf.sparesOnly, S.decks.map(d=>d.updatedAt).join(',')].join('|'); if (S.bEstKey !== key){ S.bEst = {}; S.bEstKey = key; }
+  const key = bEstKeyNow(); if (S.bEstKey !== key){ S.bEst = {}; S.bEstKey = key; }
   const todo = names.filter(n=>!S.bEst[n]); if (!todo.length || S.bEstBusy) return;
-  S.bEstBusy = {i:0, n:todo.length}; render(); await loadTexts();
-  for (const n of todo){ if (S.view!=='build' || S.bEstKey!==key) break; const c0 = card(n); if (!c0) continue;
-    const d = {id:'est-'+norm(n).replace(/[^a-z0-9]/g,''), name:n, cards:{cmd:[{name:c0.name, q:1}], main:[], maybe:[]}, suggestions:[], bracket:3, budget:3, likes:{keep:[], avoid:[]}};
-    try{ await edhReady(d); const r = assemble(d, 'owned'); S.bEst[n] = {power:r.power, cost:r.cost[2], buy:r.buy.length}; }catch(e){ S.bEst[n] = {power:0, cost:0, buy:0, err:true}; }
+  S.bEstBusy = {i:0, n:todo.length}; softRender(); await loadTexts();
+  for (const n of todo){ if (S.view!=='build' || S.bEstKey!==key) break; if (!card(n)){ S.bEstBusy.i++; continue; }
+    const d = bfDeck(n);
+    try{ await edhReady(d); const r = assemble(d, 'owned'); const q = await bfSim(d, r, BF_QUICK, null, 4242);
+      S.bEst[n] = {power:r.power, bracket:r.bracket, gc:r.gc, cost:r.cost[2], buy:r.buy.length, win:q.win, turn:q.turn}; }
+    catch(e){ S.bEst[n] = {power:0, cost:0, buy:0, err:true}; }
     S.bEstBusy.i++; if (S.bEstBusy.i % 3 === 0) softRender(); await new Promise(r=>setTimeout(r, 0)); }
-  S.bEstBusy = null; render();
+  S.bEstBusy = null; bEstSave(); softRender();
 }
+// a full playtest of a listed commander's collection build: 1,000 games at each table size
+async function bfPlaytest(name){
+  if (S.bSim[name] && S.bSim[name].busy) return;
+  S.bSim[name] = {busy:true, prog:0}; softRender();
+  try{ await loadTexts(); const d = bfDeck(name); await edhReady(d); const r = assemble(d, 'owned');
+    const id = 'bsim-'+norm(name).replace(/[^a-z0-9]/g,'');
+    const res = await bfSim(d, r, 1000, x=>{ const sm = S.bSim[name]; if (sm) sm.prog = x; const el = document.getElementById(id); if (el) el.textContent = `Playing game ${Math.round(x*3000).toLocaleString()} of 3,000…`; });
+    S.bSim[name] = {...res, power:r.power}; }
+  catch(e){ S.bSim[name] = {err:'The playtest stopped: '+(e&&e.message||e)}; }
+  softRender();
+}
+// playtest the three builds of the open commander side by side
+async function playtestBuilds(){
+  const B = S.build; if (!B || !B.res || B.simBusy) return;
+  B.sim = {}; B.simBusy = {i:0}; softRender();
+  const seen = new Map();
+  for (const m of ['owned','b3','max']){ if (S.build!==B) return; const r = B.res[m]; const sig = libNames(r.main).join('|');
+    B.sim[m] = seen.get(sig) || await bfSim(B.d, r, 600, x=>{ const el = document.getElementById('bsim-builds'); if (el) el.textContent = `Playtesting the ${{owned:'collection',b3:'bracket 3',max:'no budget'}[m]} build: game ${Math.round(x*1800).toLocaleString()} of 1,800…`; }, 777);
+    seen.set(sig, B.sim[m]); B.simBusy.i++; softRender(); }
+  B.simBusy = null; softRender();
+}
+const winLine = w => `1-on-1 <b>${w[2]}%</b> · 3 players <b>${w[3]}%</b> · 4 players <b>${w[4]}%</b>`;
+const brName = b => `${b} (${BRACKETS[b]||'?'})`;
+function simBlock(R){ if (!R) return '';
+  return `<p class="small" style="margin:0">Wins ${winLine(R.win)} <span class="muted">(an even share is 50%, 33% and 25%)</span>${R.turn?`. Usually wins around <b>turn ${R.turn}</b>${R.how?`, mostly by ${HOW_SAY[R.how]||R.how}`:''}`:''}.</p>
+    ${R.best&&R.best.length?`<p class="small" style="margin:0"><b>Best against:</b> ${R.best.map(([k,v])=>`${esc(OPP_TYPES[k].name)} ${v}%`).join(', ')} · <b>Struggles against:</b> ${R.worst.map(([k,v])=>`${esc(OPP_TYPES[k].name)} ${v}%`).join(', ')} <span class="muted">(win rate in games with that deck at the table)</span></p>`:''}`; }
+// "How it plays": the deck's game plan, its themes explained, why it got its fun and complexity, estimates and a playtest
+function howPanel(x, withSim){
+  const p = cmdProfile(x); const t0 = p.types[0]; const tp = TYPE_PLAY[t0] || TYPE_PLAY.midrange;
+  const txt = TEXTS ? (TEXTS.get(norm(x.name))||'') : ''; const e = S.bEst[x.name]; const sm = S.bSim[x.name];
+  const sid = 'bsim-'+norm(x.name).replace(/[^a-z0-9]/g,'');
+  return `<div class="howplay">
+    <p style="margin:0"><b>Plays like ${p.types.slice(0,3).map(k=>esc(OPP_TYPES[k].name)).join(' + ')}</b>: ${esc(OPP_TYPES[t0].blurb)}.</p>
+    <dl class="hp-plan"><div><dt>Early game</dt><dd>${esc(tp.early)}</dd></div><div><dt>Mid game</dt><dd>${esc(tp.mid)}</dd></div><div><dt>How it wins</dt><dd>${esc(tp.win)}</dd></div><div><dt>Watch out for</dt><dd>${esc(tp.weak)}</dd></div><div><dt>You’ll enjoy it if</dt><dd>${esc(tp.enjoy)}</dd></div></dl>
+    ${txt?`<div><div class="eyebrow">What ${esc(x.name.split(',')[0])} does</div><p class="small cmdtext">${esc(txt).replace(/\n/g,'<br>')}</p></div>`:''}
+    ${p.info.length?`<div><div class="eyebrow">Its themes on EDHREC</div><ul class="list-plain hp-themes">${p.info.map(i=>`<li><b>${esc(i.th)}</b>${i.type?` <span class="pill">${esc(OPP_TYPES[i.type].name)}</span>`:''} ${esc(i.say)}</li>`).join('')}</ul></div>`:''}
+    <div class="hp-why"><div><b>Fun ${p.fun.toFixed(1)}/10 (${FUN_LABEL(p.fun)})</b>${p.funWhy.length?`<ul class="list-plain">${p.funWhy.map(([s,w])=>`<li><span class="${s==='+'?'up':'down'}">${s}</span> ${esc(w)}</li>`).join('')}</ul>`:''}</div>
+      <div><b>Complexity ${p.cx.toFixed(1)}/10 (${CX_LABEL(p.cx)})</b>${p.cxWhy.length?`<ul class="list-plain">${p.cxWhy.map(([s,w])=>`<li><span class="${s==='+'?'up':'down'}">${s}</span> ${esc(w)}</li>`).join('')}</ul>`:''}</div></div>
+    <p class="muted small" style="margin:0">Fun and complexity are rules of thumb from the commander’s themes, colors, abilities and popularity, not measured. Fun leans toward eventful, interactive games that most tables enjoy.</p>
+    ${withSim?`<div class="hp-sim"><div class="eyebrow">Playtest of the deck built from your collection</div>
+      ${sm&&sm.busy?`<div class="working"><span class="spin"></span><span id="${sid}">Playing…</span></div>`:sm&&sm.err?`<p class="err small" style="margin:0">${esc(sm.err)}</p>`:sm?simBlock(sm)+`<p class="muted small" style="margin:0">3,000 games against decks like the ones at your table, the same playtest your decks get.</p>`
+        :e&&e.win?`<p class="small" style="margin:0">Quick estimate (${(3*BF_QUICK).toLocaleString()} games): ${winLine(e.win)}.</p>`:''}
+      ${sm&&sm.busy?'':`<div><button class="btn sm" data-act="bf-sim" data-v="${esc(x.name)}">${sm&&!sm.err?'Playtest again':'Run a full playtest (3,000 games)'}</button></div>`}</div>`:''}
+  </div>`; }
+// filters that don't need a deck built first
+function bfMatch(x){ const bf = S.bf;
+  if (!bf.mine && x.mine) return false; if (bf.own && !x.own) return false; if (bf.minCov && x.cov*100 < bf.minCov) return false;
+  if (bf.colors.size){ const ci = [...x.c.ci].filter(ch=>'WUBRG'.includes(ch));
+    if (bf.cmode==='within' ? !ci.every(ch=>bf.colors.has(ch)) : bf.cmode==='incl' ? ![...bf.colors].every(ch=>ci.includes(ch)) : !(ci.every(ch=>bf.colors.has(ch)) && [...bf.colors].every(ch=>ci.includes(ch)))) return false; }
+  if (bf.ncol.size){ const n = [...x.c.ci].filter(ch=>'WUBRG'.includes(ch)).length; if (!bf.ncol.has(String(Math.min(4, Math.max(1, n))))) return false; }
+  if (bf.themes.size && !x.themes.some(t=>bf.themes.has(t))) return false;
+  if (bf.types.size || bf.cx.size || bf.minFun){ const p = cmdProfile(x);
+    if (bf.types.size && !p.types.some(t=>bf.types.has(t))) return false;
+    if (bf.cx.size && !bf.cx.has(CX_KEY(p.cx))) return false;
+    if (bf.minFun && p.fun < bf.minFun) return false; }
+  return true; }
+const bfNeedEst = bf => bf.minPow > 0 || bf.brs.size > 0 || bf.maxCost > 0 || bf.minWin > 0 || ['power','cost','win'].includes(bf.sort);
+const bfActive = bf => bf.colors.size + bf.types.size + bf.themes.size + bf.cx.size + bf.brs.size + bf.ncol.size + (bf.minCov?1:0) + (bf.minPow?1:0) + (bf.minFun?1:0) + (bf.maxCost?1:0) + (bf.minWin?1:0) + (bf.own?1:0);
+const chip = (k, v, label, on, title) => `<button type="button" class="fchip ${on?'on':''}" data-act="bf-tog" data-k="${k}" data-v="${esc(v)}" aria-pressed="${on}"${title?` title="${esc(title)}"`:''}>${label}</button>`;
+function bfWelcome(){
+  return `<div class="panel bwelcome"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:220px"><h3 style="margin:0">Welcome to Build a deck</h3>
+    <p class="small" style="margin:4px 0 0;max-width:80ch">Find your next commander and get a full 100-card list for it, built from the cards you own.</p></div><button class="btn ghost sm" data-act="bf-welcome" data-v="0">Hide this</button></div>
+    <ol class="small bsteps">
+      <li><b>Browse.</b> Commanders are ranked by how many of their most-played cards you already own (the bar under each one). Sort by fun, power, win rate, cost or popularity instead.</li>
+      <li><b>Filter.</b> Narrow the list by colors, deck type, theme, complexity, bracket, cost and more. Pick as many as you like in each group: a commander shows up if it matches any of them.</li>
+      <li><b>Compare.</b> Each commander shows a <b>Fun</b> gauge and a <b>Complexity</b> meter, and, worked out automatically from a deck built with your cards, its <b>power</b>, estimated <b>bracket</b>, a quick <b>playtest win rate</b> and what it costs to finish.</li>
+      <li><b>Read how it plays.</b> Press <b>How it plays</b> for the game plan turn by turn, what each theme means, why it got its fun and complexity scores, and a full 3,000-game playtest if you want a closer look.</li>
+      <li><b>Build it.</b> Press <b>Build</b> for three versions (from your collection, a bracket 3 build and a no-budget build), playtest them side by side, and create the one you like as a deck.</li>
+    </ol></div>`; }
 function renderBuild(){
   if (!TOPS) loadTops().then(()=>{ if (S.view==='build') render(); });
+  if (!TEXTS) loadTexts().then(()=>{ if (S.view==='build') softRender(); });
+  bEstLoad();
   const bf = S.bf; const fits = cmdFits(); const has = S.collection.size > 0;
-  let list = bf.mine ? fits : fits.filter(x=>!x.mine); if (bf.minCov) list = list.filter(x=>x.cov*100 >= bf.minCov); if (bf.colors.size) list = list.filter(x=>[...x.c.ci].every(ch=>bf.colors.has(ch)) && [...bf.colors].every(ch=>x.c.ci.includes(ch))); if (bf.own) list = list.filter(x=>x.own);
+  const base = fits.filter(bfMatch);
+  let list = base;
   if (!has || bf.sort==='popular') list = list.slice().sort((a,b)=>b.decks-a.decks);
-  const needEst = bf.minPow > 0 || bf.sort==='power' || bf.sort==='cost';
-  if (needEst && TOPS){ const cand = list.slice(0, 40).map(x=>x.name); if (cand.some(n=>!S.bEst[n]) && !S.bEstBusy) setTimeout(()=>estimateList(cand), 0); list = list.slice(0, 40).filter(x=>S.bEst[x.name]); }
-  if (bf.minPow) list = list.filter(x=>S.bEst[x.name] && S.bEst[x.name].power >= bf.minPow);
+  if (bf.sort==='fun') list = list.slice().sort((a,b)=>cmdProfile(b).fun - cmdProfile(a).fun);
+  if (bf.sort==='easy') list = list.slice().sort((a,b)=>cmdProfile(a).cx - cmdProfile(b).cx);
+  if (bf.sort==='complex') list = list.slice().sort((a,b)=>cmdProfile(b).cx - cmdProfile(a).cx);
+  const needEst = bfNeedEst(bf); const EST_N = 40; const pre = list;
+  if (needEst && TOPS) list = list.slice(0, EST_N).filter(x=>S.bEst[x.name] && !S.bEst[x.name].err);
+  if (bf.minPow) list = list.filter(x=>S.bEst[x.name].power >= bf.minPow);
+  if (bf.brs.size) list = list.filter(x=>bf.brs.has(String(S.bEst[x.name].bracket)));
+  if (bf.maxCost) list = list.filter(x=>bf.maxCost===1 ? !S.bEst[x.name].buy : S.bEst[x.name].cost <= bf.maxCost);
+  if (bf.minWin) list = list.filter(x=>S.bEst[x.name].win && S.bEst[x.name].win[4] >= bf.minWin);
   if (bf.sort==='power') list = list.slice().sort((a,b)=>S.bEst[b.name].power - S.bEst[a.name].power);
   if (bf.sort==='cost') list = list.slice().sort((a,b)=>S.bEst[a.name].cost - S.bEst[b.name].cost);
+  if (bf.sort==='win') list = list.slice().sort((a,b)=>((S.bEst[b.name].win||{})[4]||0) - ((S.bEst[a.name].win||{})[4]||0));
   const shown = list.slice(0, bf.limit);
+  // estimates come on their own: the commanders on screen, or the 40 best fits when a filter or sort needs them
+  if (TOPS && dbStatus==='ok'){ const want = (needEst ? pre.slice(0, EST_N) : shown).map(x=>x.name).filter(n=>!S.bEst[n]); if (want.length && !S.bEstBusy) setTimeout(()=>estimateList(want), 0); }
+  // themes to offer: the ones in the list the other filters leave, most common first
+  const thc = new Map(); for (const x of fits.filter(x=>{ const keep = bf.themes; bf.themes = new Set(); const ok = bfMatch(x); bf.themes = keep; return ok; })) for (const t of x.themes) thc.set(t, (thc.get(t)||0)+1);
+  const thList = [...thc].sort((a,b)=>b[1]-a[1]); const thShow = [...[...bf.themes].map(t=>[t, thc.get(t)||0]), ...thList.filter(([t])=>!bf.themes.has(t)).slice(0, bf.allThemes ? 400 : 24)];
+  const nAct = bfActive(bf); const welcome = (()=>{ try{ return localStorage.getItem('lab.bfWelcome')!=='0'; }catch(e){ return true; } })();
   setTimeout(()=>fillTileImages(), 0);
+  const est = x => { const e = S.bEst[x.name]; if (!e) return S.bEstBusy ? '<div class="small muted">Estimating power, bracket and win rate…</div>' : ''; if (e.err) return '';
+    return `<div class="small bstat-line"><span title="Power ${e.power.toFixed(1)} of 10, for the deck built from your collection"><b>Power ${PGR(e.power)}</b> ${e.power.toFixed(1)}</span>${e.bracket?`<span title="Estimated bracket of the collection build"><b>Bracket ~${brName(e.bracket)}</b></span>`:''}${e.win?`<span title="Quick playtest, ${(3*BF_QUICK).toLocaleString()} games: 1-on-1 ${e.win[2]}%, 3 players ${e.win[3]}%, 4 players ${e.win[4]}%"><b>Wins ~${e.win[4]}%</b> of 4-player games</span>`:''}<span>${e.buy?`${e.buy} cards to finish, ~$${e.cost}`:'nothing to buy'}</span></div>`; };
   $('#view').innerHTML = `${dbBanner()}
-    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Library</div><h1>Build a deck</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">Pick a commander and get a full 100-card list built around what you own, with its estimated power, bracket and what it would cost to reach bracket 3.</p></div></div>
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Library</div><h1>Build a deck</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">Pick a commander and get a full 100-card list built around what you own, with how it plays, its estimated power, bracket and playtest win rate, and what it would cost to finish.</p></div>${welcome?'':'<button class="linkbtn small" data-act="bf-welcome" data-v="1">How this page works</button>'}</div>
     ${buildPanel()}
+    ${welcome?bfWelcome():''}
     <div class="panel" style="display:flex;flex-direction:column;gap:12px">
       <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:220px"><h3 style="margin:0">${has?'Commanders that fit your collection':'Popular commanders'}</h3><p class="muted small" style="margin:2px 0 0">${has?'Ranked by how much of each commander’s 120 most-played cards (on EDHREC) you already own. Cards sitting in your decks count half, since you’d have to move them.':'Import your collection on the Card tracker page and this ranks commanders by the cards you already own.'}</p></div>
         <form id="build-form" class="row" role="search" autocomplete="off"><input id="build-q" list="build-list" placeholder="Or type any commander…" aria-label="Commander"><datalist id="build-list"></datalist><button class="btn" type="submit">Build</button></form></div>
-      <div class="row" style="gap:6px"><span class="muted small">Colors:</span>${'WUBRG'.split('').map(ch=>`<button type="button" class="pipbtn ${bf.colors.has(ch)?'on':''}" data-act="bf-color" data-v="${ch}" aria-pressed="${bf.colors.has(ch)}" aria-label="${COLOR_NAME[ch]}">${pips(new Set([ch]))}</button>`).join('')}${bf.colors.size?'<button class="linkbtn small" data-act="bf-clear">any colors</button>':''}
-        <label class="small" style="margin-left:10px"><input type="checkbox" id="bf-own" ${bf.own?'checked':''}> Only commanders I own</label>
-        <label class="small" style="margin-left:10px"><input type="checkbox" id="bf-mine" ${bf.mine?'checked':''}> Include commanders I already have a deck for</label></div>
-      <div class="filters">
-        ${sel('bf-cov','Coverage at least', String(bf.minCov), [['0','Any'],['10','10%'],['20','20%'],['30','30%'],['40','40%'],['50','50%']])}
-        ${sel('bf-pow','Estimated power at least', String(bf.minPow), [['0','Any'],['5','5'],['6','6'],['6.5','6.5 (bracket 3 strength)'],['7','7'],['7.5','7.5']])}
-        ${sel('bf-sort','Sort by', bf.sort, [['fit','Best fit for my collection'],['power','Estimated power'],['cost','Cheapest to finish'],['popular','Most popular']])}
+      <div class="bfbox">
+        <div class="frow"><span class="flabel">Colors</span>${'WUBRG'.split('').map(ch=>`<button type="button" class="pipbtn ${bf.colors.has(ch)?'on':''}" data-act="bf-color" data-v="${ch}" aria-pressed="${bf.colors.has(ch)}" aria-label="${COLOR_NAME[ch]}">${pips(new Set([ch]))}</button>`).join('')}
+          <select id="bf-cmode" aria-label="How colors match" class="fsel"><option value="exact" ${bf.cmode==='exact'?'selected':''}>exactly these</option><option value="within" ${bf.cmode==='within'?'selected':''}>within these</option><option value="incl" ${bf.cmode==='incl'?'selected':''}>including these</option></select>
+          <span class="fsep"></span>${[['1','Mono'],['2','Two colors'],['3','Three'],['4','Four or five']].map(([v,l])=>chip('ncol', v, l, bf.ncol.has(v))).join('')}</div>
+        <div class="frow"><span class="flabel">Deck type</span>${BF_TYPE_ORDER.map(k=>chip('types', k, esc(OPP_TYPES[k].name), bf.types.has(k), OPP_TYPES[k].blurb)).join('')}</div>
+        <div class="frow"><span class="flabel">Themes</span>${thShow.map(([t,n])=>chip('themes', t, `${esc(t)} <span class="muted">${n}</span>`, bf.themes.has(t), themeInfo(t).say)).join('')}${thList.length>24?`<button class="linkbtn small" data-act="bf-allthemes">${bf.allThemes?'fewer themes':`all ${thList.length} themes`}</button>`:''}</div>
+        <div class="frow"><span class="flabel">Complexity</span>${[['easy','Easy'],['medium','Medium'],['complex','Complex']].map(([v,l])=>chip('cx', v, l, bf.cx.has(v))).join('')}
+          <span class="fsep"></span><span class="flabel">Bracket</span>${[1,2,3,4,5].map(b=>chip('brs', String(b), `${b} ${BRACKETS[b]}`, bf.brs.has(String(b)), 'Estimated bracket of the deck built from your collection')).join('')}</div>
+        <div class="filters">
+          ${sel('bf-fun','Fun at least', String(bf.minFun), [['0','Any'],['5','5'],['6','6 (Fun)'],['7','7'],['7.5','7.5 (A blast)']])}
+          ${sel('bf-pow','Estimated power at least', String(bf.minPow), [['0','Any'],['5','5'],['6','6'],['6.5','6.5 (bracket 3 strength)'],['7','7'],['7.5','7.5']])}
+          ${sel('bf-win','4-player win rate at least', String(bf.minWin), [['0','Any'],['15','15%'],['20','20%'],['25','25% (even share)'],['30','30%']])}
+          ${sel('bf-cost','Cost to finish at most', String(bf.maxCost), [['0','Any'],['1','Nothing to buy'],['25','$25'],['50','$50'],['100','$100'],['200','$200']])}
+          ${sel('bf-cov','Coverage at least', String(bf.minCov), [['0','Any'],['10','10%'],['20','20%'],['30','30%'],['40','40%'],['50','50%']])}
+          ${sel('bf-sort','Sort by', bf.sort, [['fit','Best fit for my collection'],['fun','Most fun'],['easy','Easiest to play'],['complex','Most complex'],['power','Estimated power'],['win','Playtest win rate'],['cost','Cheapest to finish'],['popular','Most popular']])}
+        </div>
+        <div class="row small" style="gap:14px"><label><input type="checkbox" id="bf-own" ${bf.own?'checked':''}> Only commanders I own</label>
+          <label><input type="checkbox" id="bf-mine" ${bf.mine?'checked':''}> Include commanders I already have a deck for</label>
+          ${nAct?`<button class="linkbtn small" data-act="bf-reset">Clear ${nAct} filter${nAct===1?'':'s'}</button>`:''}</div>
       </div>
-      ${S.bEstBusy?`<div class="working"><span class="spin"></span>Building each commander’s deck from your collection to estimate its power: ${S.bEstBusy.i} of ${S.bEstBusy.n}…</div>`:needEst?'<p class="muted small" style="margin:0">Power and cost are estimated for the 40 best-fitting commanders that match the other filters, by building each one from your collection.</p>':''}
-      ${!TOPS?'<div class="working"><span class="spin"></span>Loading commanders…</div>':shown.length?`<div class="cmdlist">${shown.map(x=>`<div class="cmdrow">${IMG_INDEX&&IMG_INDEX.has(norm(x.name))?`<button type="button" class="cardlink sthumb" data-card="${esc(x.name)}" data-img="${esc(norm(x.name))}" aria-label="${esc(x.name)} details"></button>`:''}
-        <div style="flex:1;min-width:0"><div class="row" style="gap:6px"><b>${cl(x.name)}</b>${pips(new Set(x.c.ci))}${x.own?'<span class="pill good">You own it</span>':''}${S.decks.some(d=>d.cards.cmd.some(c=>norm(c.name)===norm(x.name)))?'<span class="pill">You have this deck</span>':''}</div>
+      ${S.bEstBusy?`<div class="working"><span class="spin"></span>Building each commander’s deck from your collection and playtesting it: ${S.bEstBusy.i} of ${S.bEstBusy.n}…</div>`:needEst?`<p class="muted small" style="margin:0">Power, bracket, win rate and cost are estimated for the ${EST_N} best matches of your other filters, by building and playtesting each one from your collection.</p>`:''}
+      ${!TOPS?'<div class="working"><span class="spin"></span>Loading commanders…</div>':shown.length?`<p class="muted small" style="margin:0">${list.length.toLocaleString()} commander${list.length===1?'':'s'} match.</p><div class="cmdlist">${shown.map(x=>{ const p = cmdProfile(x); const open = bf.open.has(x.name);
+        return `<div class="cmdrow ${open?'open':''}"><div class="cmdtop">${IMG_INDEX&&IMG_INDEX.has(norm(x.name))?`<button type="button" class="cardlink sthumb" data-card="${esc(x.name)}" data-img="${esc(norm(x.name))}" aria-label="${esc(x.name)} details"></button>`:''}
+        <div style="flex:1;min-width:0"><div class="row" style="gap:6px"><b>${cl(x.name)}</b>${pips(new Set(x.c.ci))}<span class="pill" title="${esc(OPP_TYPES[p.types[0]].blurb)}">${esc(OPP_TYPES[p.types[0]].name)}</span>${x.own?'<span class="pill good">You own it</span>':''}${x.mine?'<span class="pill">You have this deck</span>':''}</div>
           <div class="small muted">${has?`You own ${x.n} of its ${x.m} most-played cards · ${Math.round(x.cov*100)}% coverage · `:''}${x.decks.toLocaleString()} decks on EDHREC${x.themes.length?` · ${esc(x.themes.slice(0,3).join(', '))}`:''}</div>
-          ${S.bEst[x.name]&&!S.bEst[x.name].err?`<div class="small"><b>Power ${PGR(S.bEst[x.name].power)}</b> (~${S.bEst[x.name].power.toFixed(1)}) from your collection · ${S.bEst[x.name].buy?`${S.bEst[x.name].buy} cards to finish, ~$${S.bEst[x.name].cost}`:'nothing to buy'}</div>`:''}
+          <div class="gauges">${gauge(p.fun, 'Fun to play', 'fun')}${gauge(p.cx, 'Complexity', 'cx')}</div>
+          ${est(x)}
           ${has?`<div class="covbar" aria-hidden="true"><i style="width:${Math.round(x.cov*100)}%"></i></div>`:''}</div>
-        <button class="btn sm primary" data-act="build-go" data-v="${esc(x.name)}">Build</button></div>`).join('')}</div>${list.length>shown.length?`<div><button class="btn" data-act="bf-more">Show more</button></div>`:''}`:S.bEstBusy?'':'<p class="muted">No commanders match these filters.</p>'}
-      ${!needEst&&TOPS&&shown.length?`<div><button class="btn ghost sm" data-act="bf-est">Estimate power for these</button></div>`:''}
+        <div class="cmdbtns"><button class="btn sm ghost" data-act="bf-open" data-v="${esc(x.name)}" aria-expanded="${open}">How it plays ${open?'▴':'▾'}</button><button class="btn sm primary" data-act="build-go" data-v="${esc(x.name)}">Build</button></div></div>
+        ${open?howPanel(x, true):''}</div>`; }).join('')}</div>${list.length>shown.length?`<div><button class="btn" data-act="bf-more">Show more</button></div>`:''}`:S.bEstBusy?'':'<p class="muted">No commanders match these filters.</p>'}
     </div>`;
 }
 let CHANGES = null; fetch('changelog.json').then(r=>r.ok?r.json():null).then(j=>{ CHANGES = j; if (S.view==='guide' || !S.loading) renderRail(); }).catch(()=>{});
@@ -2991,7 +3379,7 @@ function renderGuide(){
       <li>Lock a card (🔓) and nothing will suggest cutting it.</li></ul>`)}
     ${sec('play', 'Playtest', `<p>The playtest plays thousands of games with your deck at 2-, 3- and 4-player tables against these opponents, all strong, tuned decks (power about ${TABLE_POWER}):</p><ul class="list-plain gl cols2">${opp}</ul>
       <p>It reports how the deck usually wins and loses, its best and worst matchups, how it recovers from board wipes, mulligans, and which cards it wins more with. Each swap in your plan is also playtested on its own. Its weaknesses feed straight into the suggestions: if Voltron players beat you, cheap instant removal moves up; if wide boards overrun you, board wipes do. Log your real games and it calibrates to your table.</p>`)}
-    ${sec('build', 'Build a deck', `<p>Pick a commander, or let the app rank commanders by how much of their most-played cards you already own. Filter by color, coverage and estimated power, or sort by power or cost. For any commander you get three 100-card builds: <b>From your collection</b>, a <b>Bracket 3 build</b> with only the upgrades it takes to reach bracket 3 strength, and <b>No budget</b>. Each shows power, bracket, cards owned and what you’d need to buy. Commanders with Partner or a Background let you pick the second commander. One click turns a build into a deck.</p>`)}
+    ${sec('build', 'Build a deck', `<p>Pick a commander, or let the app rank commanders by how much of their most-played cards you already own. Each commander shows a Fun gauge and a Complexity meter (rules of thumb from its themes, colors, abilities and popularity) and, worked out on its own from a deck built with your cards, its power, estimated bracket, a quick playtest win rate and the cost to finish. Press <b>How it plays</b> for its game plan turn by turn, what each of its themes means, why it scored as it did, and a full 3,000-game playtest. Filter by colors, deck type, themes, complexity, bracket, fun, power, win rate, cost and coverage (pick several in each group), or sort by any of them. For any commander you get three 100-card builds: <b>From your collection</b>, a <b>Bracket 3 build</b> with only the upgrades it takes to reach bracket 3 strength, and <b>No budget</b>. Each shows power, bracket, cards owned and what you’d need to buy. Commanders with Partner or a Background let you pick the second commander. One click turns a build into a deck.</p>`)}
     ${sec('coll', 'Card tracker', `<p>Every card you own and where each copy is: spare, in a deck, or needed by a plan. Add cards with the quick-add box or any card’s popup, paste a list, or upload a ManaBox CSV. The shopping list collects every card your plans need that you don’t own.</p>`)}
     ${sec('claude', 'Ask Claude', `<p>Press <b>✦ Ask Claude</b> on any deck to chat about it. Claude sees the deck, the plan, the playtest and your notes, can search cards and suggest swaps that go straight into the plan. <b>Re-analyze</b> runs the whole check: Claude reads the deck, the playtest runs, Claude checks the plan, and the playtest runs again on the result. A progress bar shows how far along it is and about how long is left. <b>Analyze all decks</b> on Home does the same for every deck, one after another. A new deck you import or build is analyzed on its own, once, as soon as it has 100 recognized cards. When you change three or more cards, the deck is re-analyzed on its own a minute and a half later (at most every 10 minutes); you can turn that off in any deck’s Settings tab (it applies to all decks). Each analysis uses Claude, so it counts toward your Claude usage.</p>`)}
     ${sec('news', 'What’s new', CHANGES ? CHANGES.slice(0, 8).map(c=>`<div class="gnews"><div class="eyebrow">${esc(c.date)}</div><b>${esc(c.title)}</b><ul class="list-plain gl">${c.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></div>`).join('') : '<p class="muted">Loading…</p>')}
@@ -5675,7 +6063,14 @@ document.addEventListener('click', e => {
     case 'bf-clear': S.bf.colors.clear(); render(); break;
     case 'gjump': { const el = document.getElementById(b.dataset.v); if (el){ e.preventDefault(); el.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); } break; }
     case 'bf-more': S.bf.limit += 12; render(); break;
-    case 'bf-est': { const f = cmdFits().filter(x=>S.bf.mine || !x.mine).filter(x=>!S.bf.colors.size || ([...x.c.ci].every(ch=>S.bf.colors.has(ch)) && [...S.bf.colors].every(ch=>x.c.ci.includes(ch)))).filter(x=>!S.bf.own || x.own).filter(x=>x.cov*100 >= S.bf.minCov); estimateList(f.slice(0, S.bf.limit).map(x=>x.name)); break; }
+    case 'bf-tog': { const set=S.bf[b.dataset.k], v=b.dataset.v; set.has(v)?set.delete(v):set.add(v); S.bf.limit=12; render(); break; }
+    case 'bf-open': { const v=b.dataset.v; S.bf.open.has(v)?S.bf.open.delete(v):S.bf.open.add(v); render(); break; }
+    case 'bf-sim': bfPlaytest(b.dataset.v); break;
+    case 'bf-simbuilds': playtestBuilds(); break;
+    case 'bf-buildhow': if (S.build){ S.build.howOpen=!S.build.howOpen; render(); } break;
+    case 'bf-allthemes': S.bf.allThemes=!S.bf.allThemes; render(); break;
+    case 'bf-welcome': try{ localStorage.setItem('lab.bfWelcome', b.dataset.v); }catch(e){} render(); break;
+    case 'bf-reset': Object.assign(S.bf, {colors:new Set(), ncol:new Set(), types:new Set(), themes:new Set(), cx:new Set(), brs:new Set(), own:false, minCov:0, minPow:0, minFun:0, minWin:0, maxCost:0, limit:12}); render(); break;
     case 'lock': { const n=b.dataset.n; const on = toggleLock(d, n); PLAN_CACHE.clear(); saveDeck(d); render(); toast(on?`${n} is locked: no suggestion will cut it`:`${n} unlocked`); break; }
     case 'trim-cut': { const n=b.dataset.n; removeFrom(d.cards.main, n, 1); saveDeck(d); render(); toast(`Cut ${n}. The deck has ${deckStatus(d).total} cards.`); break; }
     case 'trim-maybe': { const n=b.dataset.n; removeFrom(d.cards.main, n, 1); addTo(d.cards.maybe, n, 1); saveDeck(d); render(); toast(`${n} moved to the maybeboard`); break; }
@@ -5782,7 +6177,7 @@ document.addEventListener('change', e => {
   const om = {'odds-k':'k','odds-cat':'cat','odds-card':'card','odds-turn':'turn','odds-draw':'draw'};
   if (om[t.id]){ const k = om[t.id]; S.odds[k] = k==='k'||k==='turn' ? parseInt(t.value,10) : k==='draw' ? t.value==='draw' : t.value; if (k==='cat' && t.value==='card' && d && !S.odds.card) S.odds.card = d.cards.main.map(c=>c.name).sort((a,b)=>a.localeCompare(b))[0]; render(); return; }
   if (t.id==='build-partner'){ startBuild(S.build.cmd, t.value || undefined); return; }
-  if (t.id==='bf-cov' || t.id==='bf-pow' || t.id==='bf-sort'){ S.bf[{'bf-cov':'minCov','bf-pow':'minPow','bf-sort':'sort'}[t.id]] = t.id==='bf-sort' ? t.value : parseFloat(t.value)||0; S.bf.limit = 12; render(); return; }
+  if (['bf-cov','bf-pow','bf-sort','bf-fun','bf-win','bf-cost','bf-cmode'].includes(t.id)){ S.bf[{'bf-cov':'minCov','bf-pow':'minPow','bf-sort':'sort','bf-fun':'minFun','bf-win':'minWin','bf-cost':'maxCost','bf-cmode':'cmode'}[t.id]] = (t.id==='bf-sort' || t.id==='bf-cmode') ? t.value : parseFloat(t.value)||0; S.bf.limit = 12; render(); return; }
   if (t.id==='bf-own'){ S.bf.own = t.checked; S.bf.limit=12; render(); return; }
   if (t.id==='bf-spares'){ S.bf.sparesOnly = !t.checked; if (S.build && S.build.cmd) startBuild(S.build.cmd); else render(); return; }
   if (t.id==='bf-mine'){ S.bf.mine = t.checked; S.bf.limit=12; render(); return; }
@@ -5828,7 +6223,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date
