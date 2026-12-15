@@ -12,6 +12,15 @@
   ]
  },
  {
+  "date": "2026-12-15",
+  "title": "Land-fetching cards count in the playtest",
+  "items": [
+   "The playtest now counts every card that puts lands onto the battlefield: long fetch texts like Sylvan Primordial's (one Forest per opponent), lands put from your hand (Growth Spiral, Explore) and extra land drops (Exploration, Azusa, Burgeoning).",
+   "Cards that both fetch lands and remove something, like Sylvan Primordial, now do both in the playtest.",
+   "Sylvan Primordial, Colossal Rattlewurm, Sand Scout and Boreas Charger are now tagged as ramp."
+  ]
+ },
+ {
   "date": "2026-12-14",
   "title": "Commander update of December 14",
   "items": [
