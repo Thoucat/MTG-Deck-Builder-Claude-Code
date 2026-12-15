@@ -1,4 +1,4 @@
-<title>Spellbook Deck Lab</title>
+<title>Ringforge</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500&display=swap">
@@ -62,7 +62,7 @@ button{cursor:pointer}
 .nav button:focus-visible{outline:2px solid var(--accent)}
 .nav .cnt{font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
 .rail .sect{display:flex;flex-direction:column;gap:6px}
-.store-note{margin-top:auto;font-size:12px;color:var(--muted)}
+.railfoot{margin-top:auto}.store-note{font-size:12px;color:var(--muted)}
 
 main{min-width:0;padding-block:22px 40px;padding-left:24px;padding-right:max(16px,env(safe-area-inset-right,0px))}
 main > .wrap{max-width:1380px;display:flex;flex-direction:column;gap:18px}
@@ -2435,25 +2435,31 @@ function sizePill(st){ return `<span class="pill ${st.total===100?'good':'bad'} 
 const claudeOff = () => S.sampleState==='none' || S.sampleState==='denied';
 const legalBad = st => st.checks.some(c=>c.s==='bad');
 
+// app name and logo (an original ring drawing in the spirit of Sol Ring)
+const APP_NAME = 'Ringforge', APP_SUB = 'Commander deck forge';
+const LOGO = `<svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><defs><linearGradient id="lg-ring" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f3d77a"/><stop offset=".5" stop-color="#c9962e"/><stop offset="1" stop-color="#8a5f17"/></linearGradient><radialGradient id="lg-glow"><stop offset=".45" stop-color="#f5c542" stop-opacity=".45"/><stop offset="1" stop-color="#f5c542" stop-opacity="0"/></radialGradient></defs><circle cx="15" cy="15" r="14.5" fill="url(#lg-glow)"/><circle cx="15" cy="15" r="8.4" fill="none" stroke="#6b4710" stroke-width="5.6"/><circle cx="15" cy="15" r="8.4" fill="none" stroke="url(#lg-ring)" stroke-width="4.2"/><path d="M8.9 10.6a8.4 8.4 0 0 1 4.6-3.6" fill="none" stroke="#fff6d5" stroke-width="1.2" stroke-linecap="round"/></svg>`;
 function renderRail(){
   const v=S.view;
   const decks = S.decks.map(d=>`<button data-act="go" data-v="deck:${esc(d.id)}" aria-current="${v==='deck:'+d.id}" title="${esc(d.name)}"><span class="ic ini">${esc(d.name.replace(/[^A-Za-z0-9 ]/g,'').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?')}</span><span class="t">${esc(d.name)}</span>${pips(ciOf(d))}</button>`).join('');
   document.querySelector('.shell').classList.toggle('rail-min', !!S.railMin);
   $('#rail').innerHTML = `<button class="railtog" data-act="rail-tog" aria-expanded="${!S.railMin}" aria-label="${S.railMin?'Expand the menu':'Collapse the menu'}" title="${S.railMin?'Expand the menu':'Collapse the menu'}">${S.railMin?'»':'«'}</button>
     <div class="brand">
-      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="5" y="3" width="17" height="23" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6" transform="rotate(-8 13 15)"/><rect x="9" y="4" width="17" height="23" rx="2.5" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.6" transform="rotate(6 17 15)"/><circle cx="17.5" cy="15.5" r="3.4" fill="var(--panel)"/></svg>
-      <div><b>Spellbook</b><small>Commander deck lab</small></div>
+      ${LOGO}
+      <div><b>${APP_NAME}</b><small>${APP_SUB}</small></div>
     </div>
     <div class="sect"><div class="eyebrow">Library</div><nav class="nav">
       <button data-act="go" data-v="home" aria-current="${v==='home'}" title="Home"><span class="ic">⌂</span><span class="t">Home</span></button>
       <button data-act="go" data-v="health" aria-current="${v==='health'}" title="Health check"><span class="ic">✚</span><span class="t">Health check</span>${(()=>{ if (S.loading||dbStatus!=='ok') return ''; const n=S.decks.filter(d=>deckHealth(d).some(i=>i.s==='bad'||i.s==='warn')).length; return n?`<span class="pill warn" style="padding:0 7px">${n}</span>`:'<span class="pill good" style="padding:0 7px">✓</span>'; })()}</button>
       <button data-act="go" data-v="collection" aria-current="${v==='collection'}" title="Card tracker"><span class="ic">▤</span><span class="t">Card tracker</span></button>
       <button data-act="go" data-v="build" aria-current="${v==='build'}" title="Build a deck"><span class="ic">⚒</span><span class="t">Build a deck</span></button>
-      <button data-act="go" data-v="guide" aria-current="${v==='guide'}" title="Guide & FAQ"><span class="ic">?</span><span class="t">Guide & FAQ</span></button>
-      <button data-act="go" data-v="patch" aria-current="${v==='patch'}" title="Patch notes"><span class="ic">✎</span><span class="t">Patch notes</span>${hasNews()?'<span class="pill acc" style="padding:0 7px">New</span>':''}</button>
     </nav></div>
     <div class="sect"><div class="eyebrow">Decks</div><nav class="nav">${decks}
       <button data-act="new-deck" title="New deck"><span class="ic" style="color:var(--accent)">+</span><span class="t" style="color:var(--accent);font-weight:600">New deck</span></button></nav></div>
+    <div class="sect railfoot"><nav class="nav">
+      <button data-act="go" data-v="guide" aria-current="${v==='guide'}" title="Guide & FAQ"><span class="ic">?</span><span class="t">Guide & FAQ</span></button>
+      <button data-act="go" data-v="patch" aria-current="${v==='patch'}" title="Patch notes"><span class="ic">✎</span><span class="t">Patch notes</span>${hasNews()?'<span class="pill acc" style="padding:0 7px">New</span>':''}</button>
+      <button data-act="go" data-v="settings" aria-current="${v==='settings'}" title="Settings"><span class="ic">⚙</span><span class="t">Settings</span></button>
+    </nav></div>
     <div class="store-note">${S.store==='db'?'Saved to your account. Only you can see it.':S.store==='local'?(S.readOnly?'Saved in this browser only, because this page was shared with you to view.':'Saved in this browser only.'):''}<br>Card data from Scryfall, ${DATA_DATE.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}.</div>`;
 }
 
@@ -2508,7 +2514,7 @@ function renderHome(){
     </button>`; }).join('');
   setTimeout(()=>fillTileImages(),0);
   $('#view').innerHTML = `${dbBanner()}
-    <div class="row"><div><div class="eyebrow">Spellbook</div><h1>Home</h1></div><span class="spacer"></span>${S.bulk?'':`<button class="btn" data-act="analyze-all" ${claudeOff()||dbStatus!=='ok'||!S.decks.length?'disabled':''} title="${esc(claudeOff()?'Claude isn’t available here':(()=>{ const n=S.decks.filter(d=>d.cards.cmd.length).length, st=S.decks.filter(d=>d.cards.cmd.length && (!d.analysis || deckStatus(d).stale)).length; return `${st?`${st} changed since analysis · `:''}about ${Math.max(1, Math.round((S.prefs.anaMs||150000)*n/60000))} min for ${n}`; })())}">Analyze all decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn primary" data-act="new-deck">+ New deck</button></div>
+    <div class="row"><div><div class="eyebrow">${APP_NAME}</div><h1>Home</h1></div><span class="spacer"></span>${S.bulk?'':`<button class="btn" data-act="analyze-all" ${claudeOff()||dbStatus!=='ok'||!S.decks.length?'disabled':''} title="${esc(claudeOff()?'Claude isn’t available here':(()=>{ const n=S.decks.filter(d=>d.cards.cmd.length).length, st=S.decks.filter(d=>d.cards.cmd.length && (!d.analysis || deckStatus(d).stale)).length; return `${st?`${st} changed since analysis · `:''}about ${Math.max(1, Math.round((S.prefs.anaMs||150000)*n/60000))} min for ${n}`; })())}">Analyze all decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn primary" data-act="new-deck">+ New deck</button></div>
     ${S.bulk?bulkBar():''}${S.bulkMsg&&!S.bulk?`<p class="${S.bulkErr?'err':'muted'} small" style="margin:0">${esc(S.bulkMsg)}</p>`:''}
     ${S.loadErr?`<p class="err">${esc(S.loadErr)}</p>`:''}
     ${S.decks.length?`<div class="row" style="align-items:baseline"><h2 style="margin:0">Your decks</h2><span class="muted small">Strongest first by power grade. Open one for its plan, curve and playtest.</span></div><div class="deck-grid">${cards}</div>`:`<div class="panel welcome"><div class="eyebrow">Welcome</div><h2>Build better Commander decks</h2>
@@ -2516,7 +2522,7 @@ function renderHome(){
         <li><b>Paste a decklist</b> below (from Moxfield, Archidekt, ManaBox or Arena). That’s all you need: suggestions, ratings, a mana check and a 3,000-game playtest come from the deck alone.</li>
         <li><b>Optional: import your collection</b> on the <button class="linkbtn" data-act="go" data-v="collection">Card tracker</button> page (a ManaBox CSV, or any list). Then suggestions can use cards you already own.</li>
       </ol>
-      <p style="margin:0"><button class="linkbtn" data-act="go" data-v="guide">Read the guide</button> for a tour of everything Spellbook does.</p>
+      <p style="margin:0"><button class="linkbtn" data-act="go" data-v="guide">Read the guide</button> for a tour of everything ${APP_NAME} does.</p>
       <p class="muted small" style="margin:0">${S.readOnly?'This page was shared with you to view or comment, so your decks and collection are kept in this browser only. Come back in the same browser to find them.':'Your decks and collection are saved privately to your account. Nobody else can see them, including whoever shared this page with you.'}</p></div>`}
     ${homeLinks()}
     ${(()=>{ const c=cardOfTheDay(); if (!c) return ''; setTimeout(()=>fillTileImages(),0); return `<div class="panel cotd"><button type="button" class="ptcard cardlink" data-card="${esc(c.i.name)}" data-img="${esc(norm(c.i.name))}"><span class="ptname">${esc(c.i.name)}</span><span class="ptmeta">${c.i.cost?syms(c.i.cost):''}</span></button>
@@ -3367,7 +3373,7 @@ function renderGuide(){
   const sec = (id, title, body) => `<section class="panel gsec" id="g-${id}"><h2>${title}</h2>${body}</section>`;
   const opp = OPP_KEYS.map(k=>`<li><b>${esc(OPP_TYPES[k].name)}</b>: ${esc(OPP_TYPES[k].blurb)}</li>`).join('');
   $('#view').innerHTML = `${dbBanner()}
-    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Help</div><h1>Guide & FAQ</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">What Spellbook does, how to get the most out of it, and answers to common questions.</p></div></div>
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Help</div><h1>Guide & FAQ</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">What ${APP_NAME} does, how to get the most out of it, and answers to common questions.</p></div></div>
     <nav class="gtoc panel" aria-label="Guide sections">${[['start','Getting started'],['home','Home'],['deck','Your deck page'],['plan','The plan and suggestions'],['play','Playtest'],['build','Build a deck'],['coll','Card tracker'],['claude','Ask Claude'],['faq','FAQ']].map(([k,l])=>`<a href="#g-${k}" data-act="gjump" data-v="g-${k}">${l}</a>`).join('')}</nav>
     ${sec('start', 'Getting started', `<ol class="steps">
       <li><b>Add a deck.</b> Press <b>+ New deck</b> and paste a decklist from Moxfield, Archidekt, ManaBox or Arena, with the commander under a “Commander” heading. That’s all you need.</li>
@@ -3399,7 +3405,7 @@ function renderGuide(){
       <p>It reports how the deck usually wins and loses, its best and worst matchups, how it recovers from board wipes, mulligans, and which cards it wins more with. Each swap in your plan is also playtested on its own. Its weaknesses feed straight into the suggestions: if Voltron players beat you, cheap instant removal moves up; if wide boards overrun you, board wipes do. Log your real games and it calibrates to your table.</p>`)}
     ${sec('build', 'Build a deck', `<p>Pick a commander, or let the app rank commanders by how much of their most-played cards you already own. Each commander shows a Fun gauge and a Complexity meter (rules of thumb from its themes, colors, abilities and popularity) and, worked out on its own from a deck built with your cards, its power, estimated bracket, a quick playtest win rate and the cost to finish. Press <b>How it plays</b> for its game plan turn by turn, what each of its themes means, why it scored as it did, and a full 3,000-game playtest. Filter by colors, deck type, themes, complexity, bracket, fun, power, win rate, cost and coverage (pick several in each group), or sort by any of them. For any commander you get three 100-card builds: <b>From your collection</b>, a <b>Bracket 3 build</b> with only the upgrades it takes to reach bracket 3 strength, and <b>No budget</b>. Each shows power, bracket, cards owned and what you’d need to buy. Commanders with Partner or a Background let you pick the second commander. One click turns a build into a deck.</p>`)}
     ${sec('coll', 'Card tracker', `<p>Every card you own and where each copy is: spare, in a deck, or needed by a plan. Add cards with the quick-add box or any card’s popup, paste a list, or upload a ManaBox CSV. The shopping list collects every card your plans need that you don’t own.</p>`)}
-    ${sec('claude', 'Ask Claude', `<p>Press <b>✦ Ask Claude</b> on any deck to chat about it. Claude sees the deck, the plan, the playtest and your notes, can search cards and suggest swaps that go straight into the plan. <b>Re-analyze</b> runs the whole check: Claude reads the deck, the playtest runs, Claude checks the plan, and the playtest runs again on the result. A progress bar shows how far along it is and about how long is left. <b>Analyze all decks</b> on Home does the same for every deck, one after another. A new deck you import or build is analyzed on its own, once, as soon as it has 100 recognized cards. When you change three or more cards, the deck is re-analyzed on its own a minute and a half later (at most every 10 minutes); you can turn that off in any deck’s Settings tab (it applies to all decks). Each analysis uses Claude, so it counts toward your Claude usage.</p>`)}
+    ${sec('claude', 'Ask Claude', `<p>Press <b>✦ Ask Claude</b> on any deck to chat about it. Claude sees the deck, the plan, the playtest and your notes, can search cards and suggest swaps that go straight into the plan. <b>Re-analyze</b> runs the whole check: Claude reads the deck, the playtest runs, Claude checks the plan, and the playtest runs again on the result. A progress bar shows how far along it is and about how long is left. <b>Analyze all decks</b> on Home does the same for every deck, one after another. A new deck you import or build is analyzed on its own, once, as soon as it has 100 recognized cards. When you change three or more cards, the deck is re-analyzed on its own a minute and a half later (at most every 10 minutes); you can turn that off in Settings, at the bottom of the menu. Each analysis uses Claude, so it counts toward your Claude usage.</p>`)}
     ${sec('faq', 'FAQ', FAQ.map(([q,a])=>`<details class="faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join(''))}`;
 }
 // Patch notes: every changelog.json entry, newest first (opening it clears the New badge)
@@ -3409,8 +3415,24 @@ function renderPatch(){
   const lim = S.patchLimit || 10;
   const list = CHANGES ? CHANGES.slice(0, lim).map(c=>`<section class="panel gsec gnews"><div class="eyebrow">${esc(c.date)}${seen && c.date>seen?' <span class="pill acc" style="padding:0 7px">New</span>':''}</div><h2>${esc(c.title)}</h2><ul class="list-plain gl">${c.items.map(i=>`<li>${esc(i)}</li>`).join('')}</ul></section>`).join('') : '<p class="muted">Loading…</p>';
   $('#view').innerHTML = `${dbBanner()}
-    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Updates</div><h1>Patch notes</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">What changed in Spellbook, newest first.</p></div></div>
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Updates</div><h1>Patch notes</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">What changed in ${APP_NAME}, newest first.</p></div></div>
     ${list}${CHANGES && CHANGES.length>lim?`<div><button class="btn" data-act="patch-more">Show older updates</button></div>`:''}`;
+}
+// Settings: options that apply to the whole app (deck-by-deck options stay in each deck's Settings tab)
+function renderSettings(){
+  const ck = (id, on, text) => `<label class="row small" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="${id}" ${on?'checked':''}> <span>${text}</span></label>`;
+  $('#view').innerHTML = `${dbBanner()}
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">${APP_NAME}</div><h1>Settings</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">Options for the whole app. Each deck’s name, notes, target bracket and locked cards are in that deck’s Settings tab.</p></div></div>
+    <section class="panel gsec"><h2>Analysis</h2>
+      ${ck('auto-ana', S.prefs.autoAna!==false, 'Analyze a new deck on its own once it has 100 cards, and re-analyze automatically once 3 or more cards have changed since the last analysis (runs after a minute and a half without edits, at most every 10 minutes). Each analysis counts toward your Claude usage.')}</section>
+    <section class="panel gsec"><h2>Plans and your collection</h2>
+      ${ck('proven-own', S.prefs.provenOwn!==false, 'Only keep swaps from my collection that the playtest confirms raise the win rate (a deck stays as it is once it’s the best your cards make it).')}
+      ${ck('pref-decks-owned', !!S.prefs.decksOwned, 'Count the cards in my decks as owned. Leave this on if your collection export doesn’t include the cards in your decks.')}</section>
+    <section class="panel gsec"><h2>Layout</h2>
+      ${ck('pref-rail-min', !!S.railMin, 'Shrink the side menu to icons (same as the « button at its top).')}</section>
+    <section class="panel gsec"><h2>Your data</h2>
+      <p>${S.store==='db'?'Your decks, collection and settings are saved to your account. Only you can see them.':S.readOnly?'Your decks, collection and settings are saved in this browser only, because this page was shared with you to view.':'Your decks, collection and settings are saved in this browser only.'} Card data from Scryfall, ${DATA_DATE.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}.</p>
+      <p>Backups are made every week. <button class="linkbtn" data-act="go" data-v="health">Open the Health check</button> to restore one.</p></section>`;
 }
 function renderCollection(){
   const all = trackerData(); const f = S.collFilter.toLowerCase(); const tf = S.trk || (S.trk={where:'all', sort:'name', limit:150});
@@ -5912,8 +5934,7 @@ function tabSettings(d){
     <div class="field"><label for="st-strategy">Notes for Claude: game plan, what bugs you, what you enjoy</label><textarea id="st-strategy" placeholder="e.g. Feels unfocused. Gets big but can’t close games. No recursion after wipes.">${esc(d.strategy)}</textarea></div>
     <div class="field"><label for="st-bracket">Target bracket</label><select id="st-bracket"><option value="0" ${goalBr(d)?'':'selected'}>No limit: as strong as possible</option>${[1,2,3,4,5].map(b=>`<option value="${b}" ${goalBr(d)===b?'selected':''}>${b} · ${BRACKETS[b]}</option>`).join('')}</select>
       <p class="muted small" style="margin:4px 0 0">${goalBr(d)?`Bracket ${goalBr(d)} allows ${esc(BR_SAY[goalBr(d)])}. The plan, the card suggestions and Claude keep the deck inside it and push it toward the top of the bracket (power about ${BR_POWER[goalBr(d)][0]}–${BR_POWER[goalBr(d)][1]}); the playtest seats it at a bracket ${goalBr(d)} table.`:'Every plan aims for the highest win rate, using your own cards first and then the best cards to buy. Pick a bracket to build for your playgroup instead.'} It plays like bracket ${deckStatus(d).bracket.est} now.</p></div>
-    <label class="row small" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="proven-own" ${S.prefs.provenOwn===false?'':'checked'}> Only keep swaps from my collection that the playtest confirms raise the win rate (a deck stays as it is once it’s the best your cards make it)</label>
-    <label class="row small" style="gap:8px;flex-wrap:nowrap;align-items:flex-start"><input type="checkbox" id="auto-ana" ${S.prefs.autoAna===false?'':'checked'}> Analyze a new deck on its own once it has 100 cards, and re-analyze automatically once 3 or more cards have changed since the last analysis (all decks; runs after a minute and a half without edits, at most every 10 minutes)</label>
+    <p class="muted small" style="margin:0">Options for all decks, like automatic re-analysis, are in <button class="linkbtn" data-act="go" data-v="settings">Settings</button>.</p>
     <div class="field"><label>Locked cards and preferences</label>
       ${(d.likes && (d.likes.keep.length||d.likes.avoid.length)) || reviewKeeps(d).length ? `<div class="grid2"><div><div class="eyebrow">🔒 Locked: never cut</div><div class="chips">${((d.likes&&d.likes.keep)||[]).map((x,i)=>`<span class="lchip">${cl(x.name)}${x.why&&x.why!=='locked'?`<span class="muted small" title="${esc(x.why)}">· your note</span>`:''}<button class="iconbtn" data-act="unlike" data-v="keep:${i}" aria-label="Unlock ${esc(x.name)}">✕</button></span>`).join('')}${reviewKeeps(d).filter(n=>!((d.likes&&d.likes.keep)||[]).some(x=>norm(x.name)===norm(n))).map(n=>`<span class="lchip">${cl(n)}<span class="muted small">· Hall of Fame</span><button class="iconbtn" data-act="unkeep-rev" data-v="${esc(n)}" aria-label="Stop protecting ${esc(n)}">✕</button></span>`).join('')}</div>${!((d.likes&&d.likes.keep)||[]).length&&!reviewKeeps(d).length?'<span class="muted small">None</span>':''}</div><div><div class="eyebrow">Don’t suggest</div>${((d.likes&&d.likes.avoid)||[]).map((x,i)=>`<div class="row small" style="gap:6px">${cl(x.name)}<span class="muted">${esc(x.why)}</span><button class="iconbtn" data-act="unlike" data-v="avoid:${i}" aria-label="Forget">✕</button></div>`).join('')||'<span class="muted small">None</span>'}</div></div>` : '<span class="muted small">None yet. Use “Push back” on a swap you disagree with, and the app remembers it here.</span>'}</div>
     <hr style="border:0;border-top:1px solid var(--line);width:100%;margin:4px 0">
@@ -5967,6 +5988,7 @@ function renderRaw(){
   const d = curDeck();
   if (S.view==='guide') renderGuide();
   else if (S.view==='patch') renderPatch();
+  else if (S.view==='settings') renderSettings();
   else if (S.view==='build') renderBuild();
   else if (S.view==='collection') renderCollection();
   else if (S.view==='health') renderHealth();
@@ -6231,6 +6253,7 @@ document.addEventListener('change', e => {
   if (t.id==='coll-file' && t.files && t.files[0]){ const r=new FileReader(); r.onload=()=>importColl(String(r.result), !S.collection.size); r.readAsText(t.files[0]); t.value=''; return; }
   if (t.id==='cons-cut' && d && S.cons[d.id]){ S.cons[d.id].cut = t.value || null; render(); return; }
   if (t.id==='pref-rec'){ S.prefs.recFrom = t.value || undefined; savePrefs(); render(); return; }
+  if (t.id==='pref-rail-min'){ S.railMin=t.checked; try{ localStorage.setItem('sb-rail-min', S.railMin?'1':''); }catch(e){} renderRail(); return; }
   if (t.id==='pref-decks-owned'){ S.prefs.decksOwned=t.checked; savePrefs(); render(); return; }
   const fmap = {'f-cat':'cat','f-type':'type','f-own':'own','f-price':'price','f-show':'show'};
   if (fmap[t.id]){ S.f[fmap[t.id]]=t.value; render(); return; }
