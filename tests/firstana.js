@@ -22,6 +22,9 @@ for (const [W,H] of [[1300,950],[390,844]]){
   await p.waitForTimeout(9000);
   ok(`${W}: decks saved before this change (no analysis) are not analyzed on load`, await prompts()===0 && await ev(()=>!Object.keys(window.__lab.S.busy).length));
   await ev(()=>document.querySelector('[data-act=new-deck]').click()); await p.waitForTimeout(500);
+  // the new-deck page: pick the commander, create it with nothing else yet, then paste the list in the Decklist tab
+  await ev(n=>document.querySelector('#nd-q').value='', null); await p.fill('#nd-q', src.cards.cmd[0].name); await p.waitForTimeout(300);
+  await p.click(`#nd-res [data-act=nd-pick][data-n="${src.cards.cmd[0].name}"]`); await p.waitForTimeout(300); await p.click('[data-act=nd-create]'); await p.waitForTimeout(500);
   const id=await ev(()=>window.__lab.S.decks[0].id);
   await paste(text(src.cards,1)); await p.waitForTimeout(6000);
   const note=await ev(()=>{ document.querySelector('[data-act=tab][data-t="status"]')?.click(); return (document.querySelector('#first-note')||{}).textContent; });

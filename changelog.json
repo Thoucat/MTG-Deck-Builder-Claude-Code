@@ -1,6 +1,16 @@
 [
  {
   "date": "2026-12-15",
+  "title": "Adding a deck: commander first, and a faster first analysis",
+  "items": [
+   "+ New deck now opens a two-step page: search for your commander (with card images, colors and the commanders you own), then paste the other 99. It counts the cards as you paste, leaves the commander out of the count, and names any card it doesn’t recognize or that is outside the commander’s colors.",
+   "Pasting a whole Moxfield or Archidekt export picks the commander from it. A deck without a commander asks for one at the top of the Decklist tab, suggesting the likely ones from the list.",
+   "The analysis time estimate was learning from runs left in a background tab (one had taught it 82 minutes), which is how a new deck could say 33 minutes. It now counts only time the page is open, and the old figure is reset.",
+   "The playtests in an analysis keep full speed in a background tab, and Claude reads a new deck’s card roles in parallel batches instead of one after another."
+  ]
+ },
+ {
+  "date": "2026-12-15",
   "title": "Ask Claude can change the plan",
   "items": [
    "Claude in the deck chat can now change the Plan tab for you: add a swap, cut a different card for a planned add, take a swap out, skip a card for good, and lock or unlock a card.",
