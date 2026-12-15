@@ -1,4 +1,4 @@
-// How it feels to play: every deck's Playtest tab shows the feel section (fun and variety gauges, good and bad lists) at desktop and phone, no errors or overflow.
+// How it feels to play: every deck's Playtest tab and Overview show the feel section (fun and variety gauges, good and bad lists) at desktop and phone, no errors or overflow.
 // node -r ./tests/serve-hook.js tests/feel1.js <folder of deck JSON> [shots dir]
 const {chromium}=require('playwright'); const fs=require('fs');
 const dir=process.argv[2], shots=process.argv[3]; const docs={}; for (const f of fs.readdirSync(dir)){ const r=JSON.parse(fs.readFileSync(dir+'/'+f,'utf8')); docs[f.replace('.json','')]=r.data||r; }
@@ -19,6 +19,11 @@ for (const [w,h,scheme] of [[1366,900,'dark'],[390,844,'light']]){
     ok(`${n} @${w}: no sideways scroll`, !r.over);
     if (w===1366){ const f={...r.f}; f.top=(f.top||[]).map(x=>x.name+' '+Math.round(x.pct)).join(', '); console.log(`--- ${n}\n${JSON.stringify(f, (k,v)=>typeof v==='number'?Math.round(v*100)/100:v)}\n${r.txt}\n`); }
     if (shots && n===names[0]) await p.evaluate(()=>document.querySelector('.feel').scrollIntoView()), await p.screenshot({path:`${shots}/feel_${w}.png`});
+    await p.evaluate(()=>document.querySelector('[data-act=tab][data-t="status"]').click()); await p.waitForTimeout(300);
+    const o = await p.evaluate(()=>{ const el=document.querySelector('.feelcard'); return {txt:el?.innerText||'', gauges:el?el.querySelectorAll('.gauge').length:0, lis:el?el.querySelectorAll('li').length:0, link:!!el?.querySelector('[data-act=tab][data-t=play]'), over: document.documentElement.scrollWidth>innerWidth+1}; });
+    ok(`${n} @${w}: Overview shows how it feels to play`, /How it feels to play/.test(o.txt) && o.gauges>=2 && o.lis>=1 && o.link, `${o.gauges} gauges, ${o.lis} lines`);
+    ok(`${n} @${w}: Overview has no sideways scroll`, !o.over);
+    if (shots && n===names[1] && o.gauges) await p.evaluate(()=>document.querySelector('.feelcard').scrollIntoView({block:'center'})), await p.screenshot({path:`${shots}/overview_${w}.png`});
   }
   ok(`@${w}: no page errors`, !errs.length, errs.slice(0,3).join(' | '));
   await p.close(); }
