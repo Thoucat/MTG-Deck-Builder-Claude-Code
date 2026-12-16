@@ -7,7 +7,8 @@
    "The power grade no longer gets pinned to the playtest. It moves part of the way toward the playtest's win rate, more when the playtest can read most of the deck and not at all when it can't, so a deck it misreads loses at most a grade and a half. Each deck says how much of it the playtest can read.",
    "Your deck notes are now rules. Write things like \"no tutors\", \"no infinite combos\" or \"no cheap utility creatures\" in a deck's Notes for Claude, name cards to avoid, and say what the deck is built around: the plan never breaks those rules, never cuts that core, and Claude reads the deck as your plan instead of the commander's most popular build.",
    "A new Play experience grade sits next to power: how fun the games are, how much they vary (tutors and two-card combos make them alike), how quick the turns stay, and whether the deck still makes plays without its commander. Claude grades it too, and every suggestion now favors swaps that make games more dynamic over auto-include staples.",
-   "Outside an Unlimited target, the planner gives tutors and two-card combos less pull, because they make every game play out the same way."
+   "Outside an Unlimited target, the planner gives tutors and two-card combos less pull, because they make every game play out the same way.",
+   "Fixed: a plan that wins more often in the playtest could show lower power. Win rates now map to power on a smooth scale, and when the playtest has checked the plan and it wins at least as often, its power never shows lower than the deck's."
   ]
  },
  {
