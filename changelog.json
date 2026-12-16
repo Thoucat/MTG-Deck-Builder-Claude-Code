@@ -1,6 +1,33 @@
 [
  {
   "date": "2026-12-16",
+  "title": "Share a build, and playtest your pod",
+  "items": [
+   "Share this build (deck Settings): a short code with the list, commander, grades and playtest results. Send it however you like; nothing is uploaded.",
+   "New deck → Open a shared build: paste a friend's code to see their grades and add the deck to yours.",
+   "Playtest → Your pod: put 1 to 3 more decks at the table (your own, or friends' codes) and see each deck's expected share of wins and its matchups against the others."
+  ]
+ },
+ {
+  "date": "2026-12-16",
+  "title": "Two grades side by side, how your games end, and a Power or Fun switch",
+  "items": [
+   "The Overview leads with two grades: Power & Synergy (curve and mana, ramp, card draw, interaction, win-con efficiency, synergy) and Play Experience (variance and replayability, commander independence, pacing and turn equity, fun of the games).",
+   "The Playtest tab has a Play pattern summary: how games end (combat, a drain engine, a combo, outpaced by the table, a stall or mana screw) and a meter for whether the deck plays out the same every game.",
+   "Optimize for Power or for Fun & Variance on the Plan tab. Fun & Variance ranks swaps that make games different and interactive first, and tutors, combos, extra turns and auto-include staples drop."
+  ]
+ },
+ {
+  "date": "2026-12-16",
+  "title": "One set of recommendations, rules read from your list, and EDHREC's average deck",
+  "items": [
+   "Every tab now agrees: the Overview's improvement ideas, the Roast, land suggestions, Card of the day and Claude's chat replies tag each card with where it stands in your plan (In plan #3, Next in line, Not in plan, or Not for this deck).",
+   "The app reads constraints from the decklist itself, even without notes: a polymorph deck with few big creatures, a list with no tutors or no infinite combos, a companion's rule, a budget cap. They show as chips in the deck's Settings, where you can switch any of them off. Suggestions, the plan and Claude all follow them.",
+   "EDHREC's Average Deck for every bundled commander: the Plan tab compares your list with it, and the planner and Claude use it as one signal. It never outranks your deck's rules or the play-experience rules."
+  ]
+ },
+ {
+  "date": "2026-12-16",
   "title": "Change your deck right from the Cards view",
   "items": [
    "The Decklist's Cards view now shows your deck as stacks of cards by type (or by job or mana value), each card tucked under the next so you see the whole deck at once. Hover a stack to lift a card out.",
