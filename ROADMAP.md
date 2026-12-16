@@ -13,6 +13,7 @@ The weekly update takes the first item under **Next** (see `MAINTENANCE.md`). Re
 - Guide: short animated tour for first-time users.
 
 ## Done
+- 2026-12-16: Share Build codes (shareCode/readShareCode: RF1. + base64url deflate-raw JSON, values clamped on read; sharePanel, shareImportPanel) and pod playtest (podPanel, runPod: per-archetype results vs the other decks' deckArch, blended 60/40 with power). tests/share2.js.
 - 2026-12-16: Dual grade headline (dualGrade, powerParts, synergyScore), Play pattern summary (feelStats.pattern, F.l5, patternHtml, sameness), Optimize for Power / Fun & Variance (d.optFor, ctx.opt in cardWorth, prompt line). tests/dual1.js. Budget rule now uses price tiers (cards.json price is a tier 1-4, not dollars).
 - 2026-12-16: One set of recommendations (planVerdict on every tab and under chat replies), constraints detected from the list (listRules: polymorph, no tutors, no combos, companion, budget; Settings chips, d.ruleOff), EDHREC Average Deck per commander (tools/edh_avg.py, avg in edh shards, avgOf, avgPanel). tests/recs1.js.
 - 2026-12-15: Land fetching in the playtest: FETCH_RE (sentence-scoped) for library fetches incl. fetchOpp (one per opponent), handLand (lands from hand), landDrop (extra land drops); ramp+removal cards resolve both (hitWith). Same pattern tags ramp in tools/build_db.py.

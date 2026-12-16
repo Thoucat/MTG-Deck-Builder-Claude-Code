@@ -1,6 +1,15 @@
 [
  {
   "date": "2026-12-16",
+  "title": "Share a build, and playtest your pod",
+  "items": [
+   "Share this build (deck Settings): a short code with the list, commander, grades and playtest results. Send it however you like; nothing is uploaded.",
+   "New deck → Open a shared build: paste a friend's code to see their grades and add the deck to yours.",
+   "Playtest → Your pod: put 1 to 3 more decks at the table (your own, or friends' codes) and see each deck's expected share of wins and its matchups against the others."
+  ]
+ },
+ {
+  "date": "2026-12-16",
   "title": "Two grades side by side, how your games end, and a Power or Fun switch",
   "items": [
    "The Overview leads with two grades: Power & Synergy (curve and mana, ramp, card draw, interaction, win-con efficiency, synergy) and Play Experience (variance and replayability, commander independence, pacing and turn equity, fun of the games).",
