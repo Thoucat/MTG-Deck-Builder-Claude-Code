@@ -1,6 +1,13 @@
 [
  {
   "date": "2026-12-16",
+  "title": "More Card tracker filters",
+  "items": [
+   "The Card tracker can now filter by card type, color (including multicolor and colorless) and price, and show only Game Changers, cards in no deck or your recently added cards. It can also sort by most owned, most spare or mana value. Clear filters resets everything at once."
+  ]
+ },
+ {
+  "date": "2026-12-16",
   "title": "Share a build, and playtest your pod",
   "items": [
    "Share this build (deck Settings): a short code with the list, commander, grades and playtest results. Send it however you like; nothing is uploaded.",
