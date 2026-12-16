@@ -450,6 +450,20 @@ input[type=range]{accent-color:var(--accent);width:100%}
 .deck-head.hero{position:relative;isolation:isolate;padding:22px 22px 18px;margin:-4px 0 4px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(180deg,color-mix(in srgb,var(--panel) 70%,transparent),var(--panel));overflow:hidden}
 .hero-bg{position:absolute;inset:-40px;z-index:-1;background-size:cover;background-position:center 30%;filter:blur(38px) saturate(1.3);opacity:0;transition:opacity .4s}
 .hero-bg.hasimg{opacity:.32}
+.instant,.instant.hero-bg{transition:none!important}
+details.more>summary{cursor:pointer;color:var(--muted);font-size:13px;width:max-content;max-width:100%;list-style:none;display:inline-flex;gap:6px;align-items:baseline}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>summary::before{content:'▸';display:inline-block;transition:transform .15s}
+details.more[open]>summary::before{transform:rotate(90deg)}
+details.more>summary:hover{color:var(--fg)}
+details.more>.more-body{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+details.more>.more-body>p,details.more>.more-body>ul{margin:0}
+details.diffbox>summary{cursor:pointer}
+.simstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.simstat{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sunk)}
+.simstat .v{font-size:26px;font-weight:700;line-height:1}.simstat .l{font-size:12px;color:var(--muted)}
+.simstat .pbar{position:relative;height:6px;border-radius:3px;background:var(--line);overflow:visible}.simstat .pbar i{display:block;height:100%;border-radius:3px;background:var(--accent)}.simstat .pbar b{position:absolute;top:-3px;width:2px;height:12px;background:var(--fg);opacity:.6}
+.fresh{font-size:12px;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
 @media (prefers-color-scheme: light){:root:not([data-theme="dark"]) .hero-bg.hasimg{opacity:.22}}
 .deck-head.hero h1{font-size:clamp(30px,4.4vw,46px);line-height:1.02;letter-spacing:-.01em}
 .deck-head.hero .pill{backdrop-filter:blur(6px)}
@@ -772,6 +786,10 @@ const EARLY_COMBO_MV = 5;   // a two-card combo whose pieces cost this much or l
 /* ---------- utils ---------- */
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// longer explanations fold away by default, so each screen leads with its grades, gauges and charts (Settings can open them all)
+const more = (label, body, cls) => body ? `<details class="more${cls?' '+cls:''}"${S.prefs.openMore?' open':''}><summary>${label}</summary><div class="more-body">${body}</div></details>` : '';
+// a paragraph's first sentence, and the rest of it
+const lede = t => { t = String(t||'').trim(); const m = t.match(/^[\s\S]{20,}?[.!?](?=\s+[A-Z0-9“"(]|$)/); return m ? [m[0], t.slice(m[0].length).trim()] : [t, '']; };
 const NORM_C = new Map();   // card names repeat endlessly across the planner; normalizing each once is a large share of render time
 const norm = n => { const s = String(n||''); let v = NORM_C.get(s); if (v===undefined){ v = s.split(/\s+\/\/?\s+/)[0].replace(/[’‘]/g,"'").trim().toLowerCase(); if (NORM_C.size > 100000) NORM_C.clear(); NORM_C.set(s, v); } return v; };
 const uid6 = () => Math.random().toString(36).slice(2,8) + Date.now().toString(36).slice(-4);
@@ -860,7 +878,7 @@ function comboPanel(d){
   const item = (c, extra) => `<li><b>${c.cards.map(n=>cl(n)).join(' + ')}</b>${c.infinite?' <span class="pill warn">two-card infinite</span>':''}<div class="muted small">${esc(c.makes.join(', '))}${c.needs&&c.needs.length?` · also needs ${esc(c.needs.join(', '))}`:''}</div>${c.how?`<details class="small"><summary>How it works</summary><p style="margin:4px 0 0;white-space:pre-line">${esc(c.how)}</p></details>`:''}${extra||''}</li>`;
   return `<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div><div class="eyebrow">Combos · from Commander Spellbook</div><h3>Ways this deck can win on the spot</h3></div>
     ${have.length?`<div><b>In the deck now</b><ul class="list-plain">${have.slice(0,8).map(c=>item(c)).join('')}</ul></div>`:''}
-    ${near.length?`<div><b>One card away</b> <span class="muted small">Most useful first: cards you own come first.</span><ul class="list-plain">${near.slice(0,6).map(c=>item(c, `<div class="row small" style="gap:6px;margin-top:3px">Missing ${cl(c.add.name)} ${c.spare?'<span class="pill good">spare you own</span>':c.owned?'<span class="pill">in another deck</span>':priceTag(c.add.price)}${` <button class="btn sm" data-act="gf-plan" data-n="${esc(c.add.name)}">Add to plan</button>`}</div>`)).join('')}</ul></div>`:''}
+    ${near.length?more(`<b>One card away</b> <span class="num">(${Math.min(6, near.length)})</span>`, `<span class="muted small">Most useful first: cards you own come first.</span><ul class="list-plain">${near.slice(0,6).map(c=>item(c, `<div class="row small" style="gap:6px;margin-top:3px">Missing ${cl(c.add.name)} ${c.spare?'<span class="pill good">spare you own</span>':c.owned?'<span class="pill">in another deck</span>':priceTag(c.add.price)}${` <button class="btn sm" data-act="gf-plan" data-n="${esc(c.add.name)}">Add to plan</button>`}</div>`)).join('')}</ul>`):''}
   </div>`;
 }
 function loadTexts(){
@@ -878,7 +896,8 @@ function syms(text){
 function cl(name, label){ return `<button type="button" class="cardlink" data-card="${esc(name)}">${esc(label==null?name:label)}</button>`; }
 // card images come in packs (img/pNNN.webp, about 15 cards each, grouped by color identity and popularity; tools/imgpack.py):
 // a pack is fetched once, the first time one of its cards is shown, and each card is cut out of it
-const imgPacks = new Map(), imgSrcs = new Map();
+// imgReady holds the ones already cut out, so a redraw can paint them at once instead of fading them in again (that was the flicker)
+const imgPacks = new Map(), imgSrcs = new Map(), imgReady = new Map();
 function imgSrc(k, back){
   const id = back ? k+'\n2' : k; if (imgSrcs.has(id)) return imgSrcs.get(id);
   const l = IMG_LOC.get(k); if (!l || (back && l.length<4)) return Promise.resolve(null);
@@ -886,6 +905,7 @@ function imgSrc(k, back){
   const pr = imgPacks.get(l[0]).then(buf=>new Promise(ok=>{ const fr = new FileReader(); fr.onload = ()=>ok(fr.result); fr.onerror = ()=>ok(null);
     fr.readAsDataURL(new Blob([new Uint8Array(buf, back ? l[1]+l[2] : l[1], back ? l[3] : l[2])], {type:'image/webp'})); }))
     .catch(()=>{ imgSrcs.delete(id); return null; });
+  pr.then(u=>{ if (u) imgReady.set(id, u); });
   imgSrcs.set(id, pr); return pr;
 }
 function cardImages(name){
@@ -1433,7 +1453,7 @@ function colorPanel(d){
   const {cn, fixes, hasPlan} = colorFixes(d); if (!cn) return '';
   const max = Math.max(...cn.ci.map(c=>Math.max(cn.src[c], cn.need[c])), 1);
   return `<div class="panel" style="display:flex;flex-direction:column;gap:10px">
-    <div class="row"><div style="flex:1;min-width:220px"><h3>Color balance</h3><p class="muted small" style="margin:2px 0 0">Mana sources of each color${hasPlan?' after your plan':''} (lands, plus rocks and dorks up to 3 mana) against what your most demanding spells need to be cast on curve.</p></div>
+    <div class="row"><div style="flex:1;min-width:220px"><h3>Color balance</h3><p class="muted small" style="margin:2px 0 0" title="Lands, plus rocks and dorks up to 3 mana, against what your most demanding spells need to be cast on curve.">Sources of each color${hasPlan?' after your plan':''} against what your spells need.</p></div>
       ${fixes.length>1?`<button class="btn" data-act="colorfix-all">Add ${fixes.length} land swaps to the plan</button>`:''}</div>
     <div class="meters">${cn.ci.map(c=>{ const low = cn.gap[c]<0; return `<div class="manarow"><span class="pip ${c}">${c}</span><div class="manabars" title="Needs about ${cn.need[c]}"><i style="width:${cn.src[c]/max*100}%;background:var(--accent)"></i><i style="width:${cn.need[c]/max*100}%;background:var(--accent-2)"></i></div><span class="small num">${cn.src[c]} sources · needs ~${cn.need[c]}${low?` <span class="pill warn">${cn.gap[c]}</span>`:''}</span></div>`; }).join('')}</div>
     <div class="legend"><span><i style="background:var(--accent)"></i>Sources</span><span><i style="background:var(--accent-2)"></i>Needed</span></div>
@@ -3099,7 +3119,7 @@ function renderHealth(){
     <div class="panel"><h3>App and data</h3><div class="checks" style="margin-top:10px">${app.map(hItem).join('')}</div></div>
     ${decks.map(({d,items})=>{ const st=deckStatus(d); const bad=items.filter(i=>i.s==='bad'||i.s==='warn').length;
       return `<div class="panel"><div class="row"><h3>${cl(d.cards.cmd[0]?d.cards.cmd[0].name:d.name, d.name)}</h3>${pips(st.ci)}<span class="pill ${bad?'warn':'good'}">${bad?`${bad} to look at`:'Looks good'}</span><span class="spacer"></span><button class="btn sm ghost" data-act="go" data-v="deck:${esc(d.id)}">Open deck</button></div>
-        ${d.prime?`<p class="small muted" style="margin:6px 0 0">Plan checked ${esc(ago(d.prime.at))}: ${d.prime.kept} kept, ${d.prime.upgraded} upgraded, ${d.prime.dropped} dropped, ${d.prime.added} added${d.prime.notes.length?` (${esc(d.prime.notes.join('; '))})`:''}.</p>`:''}
+        ${d.prime?`<p class="small muted" style="margin:6px 0 0">Plan checked ${esc(ago(d.prime.at))}: ${d.prime.kept} kept, ${d.prime.upgraded} upgraded, ${d.prime.dropped} dropped, ${d.prime.added} added.</p>${d.prime.notes.length?more('What changed', `<ul class="list-plain small">${d.prime.notes.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`):''}`:''}
         <div class="checks" style="margin-top:10px">${items.length?items.map(hItem).join(''):'<div class="check ok"><span class="ic">✓</span><span>Legal, analyzed, roles on target and no pending swaps.</span></div>'}</div></div>`; }).join('')}`;
 }
 // Spare cards that other decks' plans already want, so two plans don't count on the same copy.
@@ -3702,13 +3722,13 @@ const chip = (k, v, label, on, title) => `<button type="button" class="fchip ${o
 function bfWelcome(){
   return `<div class="panel bwelcome"><div class="row" style="align-items:flex-start"><div style="flex:1;min-width:220px"><h3 style="margin:0">Welcome to Build a deck</h3>
     <p class="small" style="margin:4px 0 0;max-width:80ch">Find your next commander and get a full 100-card list for it, built from the cards you own.</p></div><button class="btn ghost sm" data-act="bf-welcome" data-v="0">Hide this</button></div>
-    <ol class="small bsteps">
+    ${more('The five steps', `<ol class="small bsteps">
       <li><b>Browse.</b> Commanders are ranked by how many of their most-played cards you already own (the bar under each one). Sort by fun, power, win rate, cost or popularity instead.</li>
       <li><b>Filter.</b> Narrow the list by colors, deck type, theme, complexity, bracket, cost and more. Pick as many as you like in each group: a commander shows up if it matches any of them.</li>
       <li><b>Compare.</b> Each commander shows a <b>Fun</b> gauge and a <b>Complexity</b> meter, and, worked out automatically from a deck built with your cards, its <b>power</b>, estimated <b>bracket</b>, a quick <b>playtest win rate</b> and what it costs to finish.</li>
       <li><b>Read how it plays.</b> Press <b>How it plays</b> for the game plan turn by turn, what each theme means, why it got its fun and complexity scores, and a full 3,000-game playtest if you want a closer look.</li>
       <li><b>Build it.</b> Press <b>Build</b> for three versions (from your collection, a bracket 3 build and a no-budget build), playtest them side by side, and create the one you like as a deck.</li>
-    </ol></div>`; }
+    </ol>`)}</div>`; }
 function renderBuild(){
   if (!TOPS) loadTops().then(()=>{ if (S.view==='build') render(); });
   if (!TEXTS) loadTexts().then(()=>{ if (S.view==='build') softRender(); });
@@ -3740,11 +3760,11 @@ function renderBuild(){
   const est = x => { const e = S.bEst[x.name]; if (!e) return S.bEstBusy ? '<div class="small muted">Estimating power, bracket and win rate…</div>' : ''; if (e.err) return '';
     return `<div class="small bstat-line"><span title="Power ${e.power.toFixed(1)} of 10, for the deck built from your collection"><b>Power ${PGR(e.power)}</b> ${e.power.toFixed(1)}</span>${e.bracket?`<span title="Estimated bracket of the collection build"><b>Bracket ~${brName(e.bracket)}</b></span>`:''}${e.win?`<span title="Quick playtest, ${(3*BF_QUICK).toLocaleString()} games: 1-on-1 ${e.win[2]}%, 3 players ${e.win[3]}%, 4 players ${e.win[4]}%"><b>Wins ~${e.win[4]}%</b> of 4-player games</span>`:''}<span>${e.buy?`${e.buy} cards to finish, ~$${e.cost}`:'nothing to buy'}</span></div>`; };
   $('#view').innerHTML = `${dbBanner()}
-    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Library</div><h1>Build a deck</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">Pick a commander and get a full 100-card list built around what you own, with how it plays, its estimated power, bracket and playtest win rate, and what it would cost to finish.</p></div>${welcome?'':'<button class="linkbtn small" data-act="bf-welcome" data-v="1">How this page works</button>'}</div>
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Library</div><h1>Build a deck</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">Pick a commander and get a 100-card list built from what you own.</p></div>${welcome?'':'<button class="linkbtn small" data-act="bf-welcome" data-v="1">How this page works</button>'}</div>
     ${buildPanel()}
     ${welcome?bfWelcome():''}
     <div class="panel" style="display:flex;flex-direction:column;gap:12px">
-      <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:220px"><h3 style="margin:0">${has?'Commanders that fit your collection':'Popular commanders'}</h3><p class="muted small" style="margin:2px 0 0">${has?'Ranked by how much of each commander’s 120 most-played cards (on EDHREC) you already own. Cards sitting in your decks count half, since you’d have to move them.':'Import your collection on the Card tracker page and this ranks commanders by the cards you already own.'}</p></div>
+      <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:220px"><h3 style="margin:0">${has?'Commanders that fit your collection':'Popular commanders'}</h3><p class="muted small" style="margin:2px 0 0"${has?' title="Ranked by how much of each commander’s 120 most-played cards (on EDHREC) you already own. Cards sitting in your decks count half, since you’d have to move them."':''}>${has?'Ranked by how much of their most-played cards you own.':'Import your collection on the Card tracker page and this ranks commanders by the cards you already own.'}</p></div>
         <form id="build-form" class="row" role="search" autocomplete="off"><input id="build-q" list="build-list" placeholder="Or type any commander…" aria-label="Commander"><datalist id="build-list"></datalist><button class="btn" type="submit">Build</button></form></div>
       <div class="bfbox">
         <div class="frow"><span class="flabel">Colors</span>${'WUBRG'.split('').map(ch=>`<button type="button" class="pipbtn ${bf.colors.has(ch)?'on':''}" data-act="bf-color" data-v="${ch}" aria-pressed="${bf.colors.has(ch)}" aria-label="${COLOR_NAME[ch]}">${pips(new Set([ch]))}</button>`).join('')}
@@ -3914,7 +3934,8 @@ function renderSettings(){
       ${ck('proven-own', S.prefs.provenOwn!==false, 'Only keep swaps from my collection that the playtest confirms raise the win rate (a deck stays as it is once it’s the best your cards make it).')}
       ${ck('pref-decks-owned', !!S.prefs.decksOwned, 'Count the cards in my decks as owned. Leave this on if your collection export doesn’t include the cards in your decks.')}</section>
     <section class="panel gsec"><h2>Layout</h2>
-      ${ck('pref-rail-min', !!S.railMin, 'Shrink the side menu to icons (same as the « button at its top).')}</section>
+      ${ck('pref-rail-min', !!S.railMin, 'Shrink the side menu to icons (same as the « button at its top).')}
+      ${ck('pref-open-more', !!S.prefs.openMore, 'Show every explanation open. Longer notes (how a grade is worked out, the full playtest tables, Claude’s full read) are folded away under ▸ links by default.')}</section>
     <section class="panel gsec"><h2>Your data</h2>
       <p>${S.store==='db'?'Your decks, collection and settings are saved to your account. Only you can see them.':S.readOnly?'Your decks, collection and settings are saved in this browser only, because this page was shared with you to view.':'Your decks, collection and settings are saved in this browser only.'} Card data from Scryfall, ${DATA_DATE.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}.</p>
       <p>Backups are made every week. <button class="linkbtn" data-act="go" data-v="health">Open the Health check</button> to restore one.</p></section>`;
@@ -4060,6 +4081,12 @@ function pxPanel(d, px){
     ${px.claude&&px.claude.note?`<p class="small" style="margin:4px 0 0"><b>Claude:</b> ${esc(px.claude.note)}</p>`:''}`:''}
     ${c && c.level!=='high'?`<p class="muted small" style="margin:6px 0 0">The playtest fully reads ${c.share}% of this deck${c.cmdRead?'':', and not your commander’s main ability'}, so the power grade leans on the cards more than on its win rate.${c.unread.length?` It can’t model ${esc(c.unread.slice(0,6).join(', '))}${c.unread.length>6?'…':''}.`:''}</p>`:''}</div>`;
 }
+// whether the feel still matches the deck: the playtest re-runs a few seconds after each change, and says so while it does
+function feelFresh(d){
+  if (simFresh(d)) return `<span class="fresh" title="Played on the deck as it is now">✓ Up to date · ${esc(ago(d.simReport.at||Date.now()))}</span>`;
+  if (simPending(d)) return `<span class="fresh"><span class="spin" style="width:10px;height:10px"></span>Updating for your latest changes…</span>`;
+  return `<span class="fresh">From before your last changes <button class="btn sm" data-act="sim">Update</button></span>`;
+}
 // Overview: how the deck feels to play, from the last playtest (the full breakdown is on the Playtest tab)
 function feelCard(d){
   const f = d.simReport && d.simReport.feel;
@@ -4068,7 +4095,7 @@ function feelCard(d){
   const li = (sg, x) => `<li><span class="${sg==='+'?'up':'down'}">${sg}</span> ${esc(x)}</li>`;
   return `<div class="panel feelcard">
     <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:200px"><div class="eyebrow">From the playtest</div><h3>How it feels to play</h3></div>
-      <button class="linkbtn small" data-act="tab" data-t="play">Full breakdown</button></div>
+      ${feelFresh(d)}<button class="linkbtn small" data-act="tab" data-t="play">Full breakdown</button></div>
     <div class="gauges">${gauge(f.fun, 'Fun to play, from the games', 'fun')}${gauge(f.variety, 'Variety from game to game', 'var')}${pr ? gauge(pr.cx, 'Complexity', 'cx') : ''}</div>
     <p style="margin:0;max-width:75ch">${esc(f.summary)}</p>
     <div class="feel-cols"><div><h4>The good</h4>${f.good.length ? `<ul>${f.good.slice(0,2).map(x=>li('+', x)).join('')}</ul>` : '<p class="muted small" style="margin:0">Nothing stands out.</p>'}</div>
@@ -4080,9 +4107,9 @@ function ratingsHtml(d){
   const delta = (x, y) => { const v=r1(x-y); return Math.abs(x-y)<0.05 ? '' : `<span class="dl ${v>0?'up':'down'}">${v>0?'+':''}${v.toFixed(1)}</span>`; };
   const px = deckPX(d);
   return `<div class="ratings">${px?`<div class="rating" title="How enjoyable it is to pilot and to play against: variance, pacing, resilience and the fun of the games"><div class="eyebrow">Play experience</div><div class="v"><span class="pgrade big ${gradeCls(PGR(px.score))}">${PGR(px.score)}</span> <small class="num muted">${px.score.toFixed(1)}/10</small></div></div>`:''}${RATE_KEYS.map(([k,l])=>`<div class="rating"><div class="eyebrow">${l}</div><div class="v"><span class="pgrade big ${gradeCls(PGR(live[k]))}">${PGR(live[k])}</span> <small class="num muted">${r1(live[k]).toFixed(1)}/10</small> ${a&&a.rating&&a.rating[k]?delta(live[k], a.rating[k]):''}</div>${after?`<div class="muted small">→ ${PGR(after[k])} <span class="num">(${r1(after[k]).toFixed(1)})</span> after the plan</div>`:''}</div>`).join('')}</div>
-    ${d.simReport?`<p class="small" style="margin:0"><b>Playtest:</b> wins ${d.simReport.win[4]}% of 4-player games (fair share 25%), ${d.simReport.win[2]}% 1-on-1${d.simReport.after?`; ${d.simReport.after.win[4]}% / ${d.simReport.after.win[2]}% with the plan`:''}. <button class="linkbtn" data-act="tab" data-t="play">See the report</button></p>`:''}
+    ${more('What’s behind these grades', `${d.simReport?`<p class="small"><b>Playtest:</b> wins ${d.simReport.win[4]}% of 4-player games (fair share 25%), ${d.simReport.win[2]}% 1-on-1${d.simReport.after?`; ${d.simReport.after.win[4]}% / ${d.simReport.after.win[2]}% with the plan`:''}. <button class="linkbtn" data-act="tab" data-t="play">See the report</button></p>`:''}
     ${pxPanel(d, px)}
-    <p class="muted small" style="margin:0">${a&&a.rating?`Live: Claude rated it ${esc(ago(a.at))}; the colored numbers show how your changes since have moved each rating.`:'Estimated from the cards’ roles, curve and how often they’re played.'}</p>`;
+    <p class="muted small">${a&&a.rating?`Live: Claude rated it ${esc(ago(a.at))}; the colored numbers show how your changes since have moved each rating.`:'Estimated from the cards’ roles, curve and how often they’re played.'}</p>`)}`;
 }
 const GRADES = ['S+','S','A','B','C','D','F'];
 // power as a letter, the way the benchmarks grade: the 0-10 number stays in the details
@@ -4306,15 +4333,16 @@ function tabRoast(d){
   const burnHtml = b => { const rowCards = new Set(R.rows.map(x=>norm(x.s.card)));
     const cands = !b.fixes.length && b.pred ? greatFits(d).filter(f=>{ try { return b.pred(f.c) && !f.planned && !rowCards.has(norm(f.c.name)); } catch(e){ return false; } }).slice(0,3) : [];
     return `<div class="burn heat${b.heat}"><div class="burnhead"><span class="heat" title="${HEAT_TXT[b.heat]}" aria-label="${HEAT_TXT[b.heat]}">${'🔥'.repeat(b.heat)}</span><h3>${esc(b.title)}</h3><span class="pill ${b.heat===3?'bad':b.heat===2?'warn':''}">${HEAT_TXT[b.heat]}</span></div>
-      <p class="said">${esc(b.said)}</p><p class="muted small facts">${esc(b.facts)}</p>
+      <p class="said">${esc(b.said)}</p>
       ${b.culprits&&b.culprits.length&&b.id!=='dead'?`<p class="small" style="margin:0"><b>Culprits:</b> ${b.culprits.slice(0,6).map(n=>cl(n)).join(', ')}</p>`:''}
+      ${b.facts?more('The receipts', `<p class="muted small facts">${esc(b.facts)}</p>`):''}
       ${b.fixes.length?`<div class="rfixes"><span class="eyebrow">${b.summary?'The plan’s best swaps':'The plan answers it with'}</span>${b.fixes.slice(0,4).map(swapChip).join('')}${b.fixes.length>4?`<span class="muted small">and ${b.fixes.length-4} more</span>`:''}<button class="linkbtn small" data-act="tab" data-t="sugg">See them in the plan</button></div>`
         : `<div class="rfixes none"><span class="small"><b>Nothing in the plan fixes this yet.</b> It needs ${esc(b.need)}.</span>${cands.length?`<div class="bcands">${cands.map(f=>`<div class="bcand">${thumb(f.c.name)}<div style="min-width:0;flex:1"><div>${cl(f.c.name)} ${priceTag(f.c.price)}</div><div class="muted small">${esc(f.own)}${f.why[0]?` · ${esc(f.why[0])}`:''}</div></div><button class="btn sm" data-act="gf-plan" data-n="${esc(f.c.name)}">Add to plan</button></div>`).join('')}</div>`:''}</div>`}
     </div>`; };
   const ask = `Roast my deck ${d.name}. Be funny and brutally honest, but specific: name the cards that are letting it down and the weak spots below, then tell me the three changes that would fix the worst of it.`;
   return `<div class="panel roast">
     <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:240px"><div class="eyebrow">Roast my deck</div><h2>${roastVerdict(d, R)}</h2>
-      <p class="muted small" style="margin:4px 0 0">Every burn comes from something the app measured: the benchmarks, the mana, ${R.sim?'and the playtest':'and (once it finishes) the playtest'}. ${R.burns.length?`The plan already answers ${fixed} of ${R.burns.length}; each swap there says which one it fixes.`:''}</p></div>
+      ${R.burns.length?`<p class="small" style="margin:4px 0 0" title="Every burn comes from something the app measured: the benchmarks, the mana and the playtest. Each swap in the plan says which burn it fixes."><span class="num"><b>${fixed}</b> of ${R.burns.length}</span> already answered by your plan</p>`:''}</div>
       <button class="btn" data-act="chip" data-q="${esc(ask)}" ${claudeOff()?'disabled':''}>🔥 Have Claude roast it</button></div>
     ${R.graces.length?`<p class="small graces"><b>Saving graces:</b> ${esc(R.graces.join(', '))}.</p>`:''}
     ${!R.sim?`<p class="muted small" style="margin:0"><span class="spin" style="width:10px;height:10px"></span> The playtest hasn’t finished for this version of the deck; matchup burns appear once it does.</p>`:''}
@@ -4339,15 +4367,14 @@ function tabStatus(d, st){
       return `<div class="manarow"><span class="pip ${c}">${c}</span><div class="manabars"><i style="width:${pp}%;background:var(--accent-2)"></i><i style="width:${sp}%;background:var(--accent)"></i></div><span class="small num">${Math.round(st.pips[c])} symbols · ${cnS?cnS.src[c]:st.sources[c]} sources${cnS?` (needs ~${cnS.need[c]})`:''}${low?' <button class="pill warn" style="border:0;cursor:pointer" data-act="tab" data-t="curve">low: fix</button>':''}</span></div>`; }).join('') : '';
   const r = a && a.rating;
   return `${trimPanel(d)}${dbStatus==='ok'&&d.cards.cmd.length?scorePanel(d, st):''}
+    ${feelCard(d)}
     ${a?`<div class="panel" style="display:flex;flex-direction:column;gap:12px">
       <div><div class="eyebrow">${esc(a.archetype||'Analysis')}</div><h2>Where this deck stands</h2></div>
-      <p style="margin:0;max-width:75ch">${esc(a.summary)}</p>
-      ${a.identity?`<p style="margin:0;max-width:75ch"><b>Focus:</b> ${esc(a.identity)}</p>`:''}
+      ${(()=>{ const [l, rest] = lede(a.summary); return `<p style="margin:0;max-width:75ch">${esc(l)}</p>
+      ${more('Claude’s full read', `${rest?`<p style="max-width:75ch">${esc(rest)}</p>`:''}${a.identity?`<p style="max-width:75ch"><b>Focus:</b> ${esc(a.identity)}</p>`:''}${a.bracket&&a.bracket.estimate?`<p class="small"><b>Bracket read: ${a.bracket.estimate} (${esc(BRACKETS[a.bracket.estimate]||'')}).</b> ${esc(a.bracket.reason)}</p>`:''}`)}`; })()}
       ${r?ratingsHtml(d):''}
-      ${a.bracket&&a.bracket.estimate?`<p class="small" style="margin:0"><b>Bracket read: ${a.bracket.estimate} (${esc(BRACKETS[a.bracket.estimate]||'')}).</b> ${esc(a.bracket.reason)}</p>`:''}
       ${(a.directions||[]).length?`<div class="row small"><span class="muted">Playstyles:</span>${a.directions.map(x=>`<button class="dir" data-act="goto-dir" data-v="${esc(x.id)}">${x.id===recPath(d)?'★ ':''}${esc(x.name)}${d.pathProj&&d.pathProj.rows&&d.pathProj.rows[x.id]?` <span class="muted">${d.pathProj.rows[x.id].win[4]}%</span>`:''}</button>`).join('')}</div>`:''}
     </div>`:`<div class="panel" style="display:flex;flex-direction:column;gap:10px"><div><div class="eyebrow">Quick read</div><h2>Ratings</h2></div>${ratingsHtml(d)}</div><div class="panel empty"><h2>No analysis yet</h2><p class="muted" style="margin:0;max-width:62ch">The numbers below come from the card database. An analysis adds a rating, the deck’s weak spots, three to five playstyles it could lean into, and adds and cuts for each, using your collection first.</p><button class="btn primary" data-act="analyze" ${claudeOff()||dbStatus!=='ok'?'disabled':''}>Analyze with Claude</button></div>`}
-    ${feelCard(d)}
     <div class="grid4">
       <div class="panel stat"><span class="v num">${st.total}</span><span class="l">cards of 100</span></div>
       <div class="panel stat"><span class="v num">${st.lands}</span><span class="l">lands</span></div>
@@ -4360,9 +4387,8 @@ function tabStatus(d, st){
       <div class="panel"><div class="row"><h3>Mana curve</h3><span class="spacer"></span><div class="legend"><span><i style="background:var(--accent)"></i>Creatures</span><span><i style="background:var(--accent-2)"></i>Other spells</span></div></div><div class="curve">${curve}</div></div>
     </div>
     <div class="grid2">
-      <div class="panel"><div class="row"><h3>Roles</h3><span class="spacer"></span><span class="muted small">band = ${a&&Object.keys(a.targets||{}).length?'target for this deck':'typical Commander target'}</span></div><div class="meters" style="margin-top:12px">${roleKeys.map(meter).join('')}</div>
-        <p class="muted small" style="margin:10px 0 0">Roles are tagged automatically from each card’s rules text, so a few cards may be counted in more than one role or missed.</p></div>
-      <div class="panel"><h3>Deck identity</h3><p class="muted small" style="margin:2px 0 10px">Cards supporting each theme. One or two tall bars means a clear plan.</p><div class="hbars">${th.map(([k,v])=>`<div class="hbar"><span>${esc(LABEL[k])}</span><div><div class="b" style="width:${v/thMax*100}%;background:var(--accent-2)"></div></div><span class="n">${v}</span></div>`).join('')||'<p class="muted">No themes detected.</p>'}</div></div>
+      <div class="panel"><div class="row"><h3 title="Roles are tagged automatically from each card’s rules text, so a few cards may be counted in more than one role or missed.">Roles</h3><span class="spacer"></span><span class="muted small">band = ${a&&Object.keys(a.targets||{}).length?'target for this deck':'typical Commander target'}</span></div><div class="meters" style="margin-top:12px">${roleKeys.map(meter).join('')}</div></div>
+      <div class="panel"><h3 title="Cards supporting each theme. One or two tall bars means a clear plan.">Deck identity</h3><p class="muted small" style="margin:2px 0 10px">Cards per theme</p><div class="hbars">${th.map(([k,v])=>`<div class="hbar"><span>${esc(LABEL[k])}</span><div><div class="b" style="width:${v/thMax*100}%;background:var(--accent-2)"></div></div><span class="n">${v}</span></div>`).join('')||'<p class="muted">No themes detected.</p>'}</div></div>
     </div>
     <div class="grid2">
       <div class="panel"><h3>Card types</h3><div class="hbars" style="margin-top:10px">${typeRows}</div></div>
@@ -4371,10 +4397,9 @@ function tabStatus(d, st){
         <div class="row small" style="margin-top:${mana?'14px':'10px'}">${[1,2,3,4].map(p=>`<span>${priceTag(p)} <span class="num">${st.prices[p]}</span></span>`).join('<span class="muted">·</span>')}<span class="muted">cards per price tier</span></div></div>
     </div>
     ${a?`<div class="grid2">
-      <div class="panel"><h3>Strengths</h3><ul class="list-plain" style="margin-top:8px">${a.strengths.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>
-      <div class="panel"><h3>Weaknesses</h3><ul class="list-plain" style="margin-top:8px">${a.weaknesses.map(s=>`<li>${esc(s)}</li>`).join('')}</ul></div>
+      ${[['Strengths', a.strengths, '+', 'up'], ['Weaknesses', a.weaknesses, '−', 'down']].map(([h, xs, sg, c])=>`<div class="panel feel-cols"><div><h3>${h}</h3><ul style="margin-top:8px">${(xs||[]).slice(0,2).map(x=>`<li><span class="${c}">${sg}</span> ${esc(x)}</li>`).join('')}</ul>${(xs||[]).length>2?more(`${xs.length-2} more`, `<ul>${xs.slice(2).map(x=>`<li><span class="${c}">${sg}</span> ${esc(x)}</li>`).join('')}</ul>`):''}</div></div>`).join('')}
     </div>
-    ${a.gameplan?`<div class="panel"><h3>How to pilot it</h3><p style="margin:6px 0 0;max-width:75ch">${esc(a.gameplan)}</p></div>`:''}`:''}
+    ${a.gameplan?(()=>{ const [l, rest] = lede(a.gameplan); return `<div class="panel"><h3>How to pilot it</h3><p style="margin:6px 0 0;max-width:75ch">${esc(l)}</p>${rest?`<div style="margin-top:6px">${more('The rest of the game plan', `<p style="max-width:75ch">${esc(rest)}</p>`)}</div>`:''}</div>`; })():''}`:''}
     ${comboPanel(d)}
     ${st.missing.length?`<div class="panel"><h3>Cards you don’t own</h3><div class="tbl-wrap" style="margin-top:10px"><table><thead><tr><th>Card</th><th class="r">Owned</th><th>Price</th></tr></thead><tbody>${st.missing.map(m=>`<tr><td class="nm">${cl(m.name)}</td><td class="r num">${m.own}</td><td>${priceTag(card(m.name)?.price||0)}</td></tr>`).join('')}</tbody></table></div></div>`:''}`;
 }
@@ -4948,7 +4973,7 @@ function planSection(d, kind, rows, more){
   const optimized = own && !rows.length && !more.length && S.prefs.provenOwn!==false && S.collection.size;
   const empty = own ? (S.collection.size ? `${optimized?'<b>Optimized with the cards you own.</b> ':''}None of the cards you own beats what’s in this deck right now${tried?`: the playtest tried ${tried} of your best candidates and none raised the win rate`:''}. Worth buying below shows what would push it further; add new cards to your collection and press Refresh.` : 'Import your collection (Collection page) to see which of your cards would make this deck stronger.') : 'Nothing to buy beats this deck plus your own cards right now.';
   return `<section class="plansec ${own?'ps-own':'ps-buy'}">
-    <div class="row ps-head"><div style="flex:1;min-width:220px"><h3>${own?'From your collection':'Worth buying'}</h3><p class="muted small">${own?'Swaps using cards you own: spares first, then cards in your other decks (marked with where they come from).':'Cards you don’t own that raise this deck’s win rate the most after the swaps above, at any price.'}</p></div>
+    <div class="row ps-head"><div style="flex:1;min-width:220px"><h3>${own?'From your collection':'Worth buying'}</h3><p class="muted small">${own?'Cards you own: spares first, then cards from your other decks.':'Cards to buy that raise the win rate most, after the swaps above.'}</p></div>
       <div class="row">${ready.length>1?`<button class="btn ${own?'primary':''}" data-act="swap-plan" data-v="${kind}">Make all ${ready.length}</button>`:''}${shop?`<button class="btn" data-act="shop-copy" data-v="${esc(d.id)}">Shopping list (${shop})</button>`:''}</div></div>
     <div class="swaps">${rows.map(r=>swapRow2(d, r)).join('') || `<p class="${optimized?'optimized':'muted small'}">${empty}</p>`}</div>
     ${more.length?`<details class="nextin" ${S.moreOpen?'open':''}><summary class="small"><b>Next in line (${more.length})</b> <span class="muted">move up as you make the swaps above</span></summary><div class="swaps">${more.map(r=>swapRow2(d, r)).join('')}</div></details>`:''}
@@ -4974,7 +4999,7 @@ function benchStrip(d){
   const tiles = Object.keys(now).map(k=>{ const o = orig&&orig[k].grade, n = now[k].grade, a = after&&after[k].grade;
     return `<button type="button" class="mtile" data-act="bench-go" data-v="${k}" title="${esc(now[k].why||'')}"><span class="mname">${esc(now[k].name)}</span><span class="mgs">${orig?`${g(o,'old')}<i class="${arrow(o,n)}">→</i>`:''}${g(n)}${after?`<i class="${arrow(n,a)}">→</i>${g(a)}`:''}</span></button>`; }).join('');
   const changed = after ? Object.keys(now).filter(k=>after[k].grade!==now[k].grade) : [];
-  return `<details class="mbench" ${S.mbenchOpen!==false?'open':''}><summary><b>Deck grades</b> <span class="muted small">${orig?'as imported → ':''}now${after?' → with the plan':''} · power ${orig?`${PGR(pwO)} → `:''}${PGR(pwN)}${after?` → ${PGR(pwA)}`:''}${after?` · the plan changes ${changed.length} grade${changed.length===1?'':'s'}`:''}</span></summary>
+  return `<details class="mbench" ${S.mbenchOpen===true||(S.mbenchOpen==null&&S.prefs.openMore)?'open':''}><summary><b>Deck grades</b> <span class="muted small">${orig?'as imported → ':''}now${after?' → with the plan':''} · power ${orig?`${PGR(pwO)} → `:''}${PGR(pwN)}${after?` → ${PGR(pwA)}`:''}${after?` · the plan changes ${changed.length} grade${changed.length===1?'':'s'}`:''}</span></summary>
     <div class="mtiles">${tiles}</div><p class="muted small" style="margin:6px 0 0">Pick one for why it got its grade and how to raise it.</p></details>`;
 }
 function pathPicker(d, dirs, p, rec){
@@ -5001,7 +5026,7 @@ function tabSugg(d){
     <div class="panel plan2">
       <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:240px"><div class="eyebrow">The plan · ${goalBr(d)?`bracket ${goalBr(d)} · ${BRACKETS[goalBr(d)]}`:'built to win'}</div>
         <h2>${I.ownR.length||I.buyR.length ? `Make ${esc(d.name)} as strong as it can be` : 'No clear upgrades right now'}</h2>
-        <p class="muted small" style="margin:2px 0 0">${goalBr(d)?`Built for bracket ${goalBr(d)}: ${esc(BR_SAY[goalBr(d)])}. Within that, every swap is chosen to raise the win rate.`:'No power limit. Every swap is chosen to raise the win rate.'}${busy?' <span class="spin" style="width:10px;height:10px" title="Playtesting your changes"></span>':''}</p></div>
+        <p class="muted small" style="margin:2px 0 0">${goalBr(d)?`Built for bracket ${goalBr(d)}: ${esc(BR_SAY[goalBr(d)])}. Within that, every swap is chosen to raise the win rate.`:'No power limit: every swap raises the win rate. <button class="linkbtn small" data-act="tab" data-t="settings">Set a target bracket</button>'}${busy?' <span class="spin" style="width:10px;height:10px" title="Playtesting your changes"></span>':''}</p></div>
         <div class="row"><button class="btn ghost" data-act="plan-refresh" title="Check your collection and the latest data again">↻ Refresh</button>${dirs.length?`<button class="btn ghost" data-act="pathpick" aria-expanded="${!!S.pathPicker}">Playstyle</button>`:''}${!d.analysis?`<button class="btn" data-act="analyze" ${claudeOff()?'disabled':''}>Ask Claude for ideas too</button>`:''}${declinedPanel(d)}</div></div>
       ${goalStrip(d, rows)}
       ${benchStrip(d)}
@@ -5018,14 +5043,14 @@ function tabSugg(d){
     ${planSection(d, 'own', I.ownR, rows.filter(r=>r.own && r.conf==='more'))}
     ${planSection(d, 'buy', I.buyR, rows.filter(r=>!r.own && r.conf==='more'))}
     ${considerPanel(d)}
-    ${calls.length?`<details class="panel morefits"><summary><b>Ideas that didn’t make it (${calls.length})</b> <span class="muted small">Suggestions the planner rates no better than the card they’d replace. Details shows why.</span></summary><div class="swaps">${calls.map(r=>swapRow2(d, r)).join('')}</div></details>`:''}
+    ${calls.length?`<details class="panel morefits"><summary title="Suggestions the planner rates no better than the card they’d replace. Details shows why."><b>Ideas that didn’t make it (${calls.length})</b></summary><div class="swaps">${calls.map(r=>swapRow2(d, r)).join('')}</div></details>`:''}
     <div class="row"><button class="linkbtn small" data-act="hist-tog">${S.f.show==='all'?'Hide':'Show'} applied and skipped</button></div>
     ${hist.length?`<section class="group"><div class="sugg">${hist.map(x=>suggItem(d,x)).join('')}</div></section>`:''}`;
 }
 // the desired bracket on the Plan tab: what it allows, where the deck and the plan stand, and anything the plan couldn't fix
 function goalStrip(d, rows){
   const b = goalBr(d); const plan = planRows(d);
-  if (!b) return `<p class="small muted goalstrip" style="margin:6px 0 0">No target bracket. <button class="linkbtn small" data-act="tab" data-t="settings">Set one in Settings</button> to build for a bracket instead.</p>`;
+  if (!b) return '';   // the plan's subtitle links to Settings
   const r = BR_RULES[b]; const st = deckStatus(d); const forced = rows.filter(x=>x.forced);
   const after = cardsAfterPlan(d); const gcAfter = after.filter(c=>card(c.name)?.flags.includes('G')).length;
   const lp = r1(liveRatings(d).power), ap = rows.length ? r1(planRatings(d, after).power) : lp; const [lo, hi] = BR_POWER[b];
@@ -5150,7 +5175,7 @@ function landPanel(d){
   const row = x => `<div class="cfix"><span class="pl cut">− ${cl(x.cut)}</span><span class="muted">→</span><span class="pl add">+ ${cl(x.add)}</span> ${priceTag(x.price)} <span class="chip long">${esc(x.own)}</span><span class="small muted" style="flex:1 1 260px">${esc(x.why)}</span><button class="btn sm" data-act="land-plan" data-n="${esc(x.add)}" data-r="${esc(x.cut)}" data-why="${esc(x.why)}">Add to plan</button></div>`;
   return `<div class="panel" style="display:flex;flex-direction:column;gap:10px">
     <div class="row"><h3 style="flex:1">Land suggestions</h3>${L.list.length>1?`<button class="btn sm primary" data-act="land-plan-all">Add all ${L.list.length} to the plan</button>`:''}</div>
-    <p class="muted small" style="margin:0">Lands that fix colors, enter untapped or do a second job, each swapped for the weakest land you run, so the land count stays the same.</p>
+    <p class="muted small" style="margin:0" title="Each one is swapped for the weakest land you run, so the land count stays the same.">Lands that fix colors, enter untapped or do a second job.</p>
     ${own.length?`<div class="eyebrow">From your collection</div>${own.map(row).join('')}`:''}
     ${buy.length?`<div class="eyebrow">${buy.some(x=>/^In /.test(x.own))?"Worth buying, or moving from another deck":"Worth buying"}</div>${buy.map(row).join('')}`:''}
     ${L.list.length?'':`<p class="muted" style="margin:0">${esc(L.none)}</p>`}
@@ -5179,13 +5204,14 @@ function tabCurveRaw(d){
         <div class="seg" role="group" aria-label="Curve profile">${Object.entries(CURVE_PROFILES).map(([k,v])=>`<button class="${prof===k?'on':''}" data-act="cprof" data-v="${k}" aria-pressed="${prof===k}" title="${esc(v.note)}">${esc(v.name)}</button>`).join('')}</div></div>
       <div class="ccurve">${bars}</div>
       <div class="legend"><span><i style="background:var(--accent)"></i>Now</span>${after?'<span><i style="background:var(--accent-2);opacity:.55"></i>After the plan</span>':''}<span><i style="background:var(--fg);height:2px;vertical-align:3px"></i>Target (${esc(CURVE_PROFILES[prof].name.toLowerCase())}: ${esc(CURVE_PROFILES[prof].note.toLowerCase())})</span><span>Numbers above the bars: how far each slot is from target${after?' after the plan':''}</span></div>
-      <p class="muted small" style="margin:0">Recommended lands use Frank Karsten’s Commander formula: 31.42 + 3.13 × average mana value − 0.28 × cheap ramp and draw. The target curve spreads the ${100-now.rec} spells over mana values for the chosen profile.${landsMatter?' <b>Lands matter in this deck</b> (landfall and land sacrifice), so extra lands are fuel and the tool won’t trade them away.':''}${a&&a.note?` <b>From the last analysis:</b> ${esc(a.note)}${a.lands?` (suggested ${a.lands} lands)`:''}`:''}</p>
+      ${landsMatter?'<p class="small" style="margin:0"><b>Lands matter in this deck</b>, so extra lands are fuel and the tool won’t trade them away.</p>':''}
+      ${more('How the targets are set', `<p class="muted small">Recommended lands use Frank Karsten’s Commander formula: 31.42 + 3.13 × average mana value − 0.28 × cheap ramp and draw. The target curve spreads the ${100-now.rec} spells over mana values for the chosen profile.${landsMatter?' Lands matter here (landfall and land sacrifice).':''}${a&&a.note?` <b>From the last analysis:</b> ${esc(a.note)}${a.lands?` (suggested ${a.lands} lands)`:''}`:''}</p>`)}
     </div>
     <div class="panel" style="display:flex;flex-direction:column;gap:10px">
       <div class="row"><h3 style="flex:1">Suggested curve and land fixes</h3>${fixes.length?`<button class="btn primary" data-act="cfix-all">Add all ${fixes.length} to the plan</button>`:''}<button class="btn" data-act="hask" data-v="${esc(d.id)}" data-msg="${esc(`Help me tune this deck's mana. It has ${now.lands} lands (formula recommends ${now.rec}) and an average mana value of ${now.avg.toFixed(2)}; the curve by mana value is ${now.curve.map((x,i)=>`${i===7?'7+':i}: ${x}`).join(', ')}. Which swaps would fix the curve and land count, preferably with cards I own?`)}">Ask Claude</button></div>
       ${fixes.length ? fixes.map((f,i)=>`<div class="cfix"><span class="pl cut">− ${cl(f.cut)}</span><span class="muted">→</span><span class="pl add">+ ${cl(f.add)}</span><span class="small muted" style="flex:1 1 260px">${esc(f.why)}</span><button class="btn sm" data-act="cfix" data-i="${i}">Add to plan</button></div>`).join('')
         : `<p class="muted" style="margin:0">${Math.abs(lv)<=1 && delta.every(x=>x<2) ? 'The land count and curve are on target. Nothing to fix.' : 'No spare cards you own fit the low slots of the curve. Ask Claude for cards to buy.'}</p>`}
-      <p class="muted small" style="margin:0">${after?'Fixes are worked out for the deck as it will be after your current plan. ':''}Cards cut here are the least-played expensive cards that aren’t the last of a role the deck needs. Adds come from spare cards you own.</p>
+      ${more('How fixes are picked', `<p class="muted small">${after?'Fixes are worked out for the deck as it will be after your current plan. ':''}Cards cut here are the least-played expensive cards that aren’t the last of a role the deck needs. Adds come from spare cards you own.</p>`)}
     </div>${landPanel(d)}<!--colors-->`;
 }
 function tappedLands(d){ return d.cards.main.filter(c=>{ const i=card(c.name); return i && i.ptype==='land' && i.flags.includes('E'); }); }
@@ -6074,7 +6100,7 @@ function gameLogPanel(d){
   const gs = d.games||[]; const cal = calibration(); const w = gs.filter(g=>g.won).length;
   const chip = (cls, k, l) => `<button type="button" class="chip ${cls.slice(1)}" data-act="glchip" data-v="${k}" aria-pressed="false">${esc(l)}</button>`;
   return `<div class="panel" style="display:flex;flex-direction:column;gap:10px">
-    <div class="row"><div style="flex:1;min-width:220px"><div class="eyebrow">Your real games</div><h3>Game log</h3><p class="muted small" style="margin:2px 0 0">Log games you actually play. They teach the playtest how strong your table is${cal.n>=5?` (calibrated from ${cal.n} games across your decks: you win ${Math.round(cal.real)}% where it predicted ${Math.round(cal.pred)}%)`:` (it starts calibrating after 5 logged games; ${cal.n} so far)`}, and every analysis, review and chat answer reads them.</p></div>
+    <div class="row"><div style="flex:1;min-width:220px"><div class="eyebrow">Your real games</div><h3>Game log</h3><p class="muted small" style="margin:2px 0 0" title="They teach the playtest how strong your table is, and every analysis, review and chat answer reads them.">Log games you actually play so the playtest learns your table${cal.n>=5?` (calibrated from ${cal.n} games: you win ${Math.round(cal.real)}% where it predicted ${Math.round(cal.pred)}%)`:` (calibrates after 5 games; ${cal.n} so far)`}.</p></div>
       ${gs.length?`<div class="small"><b class="num" style="font-size:20px">${w}–${gs.length-w}</b> <span class="muted">won–lost</span></div>`:''}</div>
     <details ${S.glOpen?'open':''} class="glform"><summary><b>+ Log a game</b></summary>
       <div class="filters" style="margin-top:8px">
@@ -6107,13 +6133,16 @@ function feelPanel(d, P){
   return `<div class="feel"><h3>How it feels to play</h3>
     <div class="gauges">${gauge(fl.fun, 'Fun to play, from the games', 'fun')}${gauge(fl.variety, 'Variety from game to game', 'var')}${pr ? gauge(pr.cx, 'Complexity', 'cx') : ''}</div>
     <p style="margin:0;max-width:80ch">${esc(fl.summary)}</p>
-    <div class="feel-cols"><div><h4>The good</h4>${fl.good.length ? `<ul class="list-plain">${fl.good.slice(0,5).map(x=>li('+', x)).join('')}</ul>` : '<p class="muted small" style="margin:0">Nothing stands out.</p>'}</div>
-      <div><h4>The not so good</h4>${fl.bad.length ? `<ul class="list-plain">${fl.bad.slice(0,5).map(x=>li('−', x)).join('')}</ul>` : '<p class="muted small" style="margin:0">Nothing stands out.</p>'}</div></div>
-    <p class="muted small" style="margin:0">Measured from the same 3,000 games: turns with nothing to cast, big turns, interaction you used, setbacks, lead changes, how alike games are and how they end. Fun is on the same scale as Build a deck.${cmp}${pr ? ' Complexity is the commander’s, from Build a deck.' : ''}</p></div>`;
+    <div class="feel-cols"><div><h4>The good</h4>${fl.good.length ? `<ul class="list-plain">${fl.good.slice(0,2).map(x=>li('+', x)).join('')}</ul>` : '<p class="muted small" style="margin:0">Nothing stands out.</p>'}</div>
+      <div><h4>The not so good</h4>${fl.bad.length ? `<ul class="list-plain">${fl.bad.slice(0,2).map(x=>li('−', x)).join('')}</ul>` : '<p class="muted small" style="margin:0">Nothing stands out.</p>'}</div></div>
+    ${more((n => n ? `${n} more · how it’s measured` : 'How it’s measured')(Math.min(3, Math.max(0, fl.good.length-2)) + Math.min(3, Math.max(0, fl.bad.length-2))), `${fl.good.length>2||fl.bad.length>2?`<div class="feel-cols"><div>${fl.good.length>2?`<ul class="list-plain">${fl.good.slice(2,5).map(x=>li('+', x)).join('')}</ul>`:''}</div><div>${fl.bad.length>2?`<ul class="list-plain">${fl.bad.slice(2,5).map(x=>li('−', x)).join('')}</ul>`:''}</div></div>`:''}
+    <p class="muted small">Measured from the same 3,000 games: turns with nothing to cast, big turns, interaction you used, setbacks, lead changes, how alike games are and how they end. Fun is on the same scale as Build a deck.${cmp}${pr ? ' Complexity is the commander’s, from Build a deck.' : ''}</p>`)}</div>`;
 }
 function simPanel(d){
   const sm = S.sim[d.id];
-  const head = `<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:220px"><div class="eyebrow">Playtest</div><h2>How this deck plays at the table</h2><p class="muted small" style="margin:4px 0 0;max-width:75ch">3,000 simulated games against ${OPP_KEYS.length} kinds of opponents (${OPP_KEYS.map(k=>OPP_TYPES[k].name).join(', ')}) in 1-on-1, 3-player and 4-player pods, all strong, tuned decks (power ${powerGoal(d)}). No two games are alike: a fresh shuffle, a random seat in turn order, London mulligans, and opponents that stumble, draw well or run a different mix of removal each game.${(()=>{ const m = tableMix(); return m ? ` Opponents lean toward the decks you logged facing in ${m.n} real games.` : ''; })()} Plus 1,000 solo games that check the mana.${d.suggestions.length?' Your plan is played too, so you can compare.':''}</p></div>
+  const head = `<div class="row" style="align-items:flex-start"><div style="flex:1;min-width:220px"><div class="eyebrow">Playtest</div><h2>How this deck plays at the table</h2><p class="muted small" style="margin:4px 0 6px;max-width:75ch">3,000 simulated games against ${OPP_KEYS.length} kinds of decks at power ${powerGoal(d)}, from 1-on-1 to 4-player pods.</p>
+      ${more('How the playtest works', `<p class="small" style="max-width:75ch">The opponents: ${esc(OPP_KEYS.map(k=>OPP_TYPES[k].name).join(', '))}, all strong, tuned decks. No two games are alike: a fresh shuffle, a random seat in turn order, London mulligans, and opponents that stumble, draw well or run a different mix of removal each game.${(()=>{ const m = tableMix(); return m ? ` Opponents lean toward the decks you logged facing in ${m.n} real games.` : ''; })()} Plus 1,000 solo games that check the mana.${d.suggestions.length?' Your plan is played too, so you can compare.':''}</p>
+      <p class="small" style="max-width:75ch">A simplified model, not a rules engine: opponents are typical decks of each kind, combat is approximated, and your cards are read for what they mostly do (creatures, removal, wipes, draw, ramp, drain, tokens, anthems, protection, recursion${cmdHooks(d.cards.cmd[0]?.name||'').landDrain?', land sacrifice':''}${cmdHooks(d.cards.cmd[0]?.name||'').lifeCounters?', lifegain counters':''}). Use it to compare versions of your deck and spot weak matchups, not as exact odds. It re-runs by itself a few seconds after you change the deck, its plan or its target, and every analysis, plan check, review, Great fits pick and chat answer uses the latest results.</p>`)}</div>
     <button class="btn primary" data-act="sim" ${sm&&(sm.busy||sm.refreshing)?'disabled':''}>${sm&&!sm.busy?'Run again':'Run simulation'}</button></div>${sm&&sm.refreshing?'<div class="working small"><span class="spin"></span>Re-testing after your changes…</div>':''}`;
   const wrap = x => `<div class="panel" style="display:flex;flex-direction:column;gap:12px">${x}</div>`;
   if (!sm) return wrap(head);
@@ -6134,22 +6163,23 @@ function simPanel(d){
   ];
   const cls = (r, a, b) => { const dlt = (r[2](b)-r[2](a))*r[3]; const rel = Math.abs(r[2](b)-r[2](a)) / Math.max(1, Math.abs(r[2](a))); return rel < .03 ? '' : dlt>0 ? 'gap-ok' : 'gap-low'; };
   return wrap(`${head}
-    ${P?`<div class="findings"><h3>What the games showed</h3><ul class="list-plain">${findings.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+    ${P?`<div class="simstats">${[[2,'1-on-1'],[3,'3 players'],[4,'4 players']].map(([n,l])=>{ const v = P.sizes[n].win, a = A ? A.sizes[n].win : null; return `<div class="simstat"><span class="v num ${v>=FAIR[n]*1.15?'gap-ok':v<=FAIR[n]*0.85?'gap-low':''}">${Math.round(v)}%</span><span class="l">wins ${l}${a!=null?` · <b class="num">${Math.round(a)}%</b> with the plan`:''}</span><span class="pbar"><i style="width:${Math.min(100, v)}%"></i><b style="left:${FAIR[n]}%" title="Fair share ${FAIR[n]}%"></b></span></div>`; }).join('')}</div>
+    <div class="findings"><h3>What the games showed</h3><ul class="list-plain">${findings.slice(0,3).map(x=>`<li>${x}</li>`).join('')}</ul>${findings.length>3?more(`${findings.length-3} more findings`, `<ul class="list-plain">${findings.slice(3).map(x=>`<li>${x}</li>`).join('')}</ul>`):''}</div>
     ${feelPanel(d, P)}
-    <div><h3>Win rate by table</h3><p class="muted small" style="margin:2px 0 8px">1-on-1 is against that deck alone; 3- and 4-player is every game with that deck at the table (the other seats are other kinds of decks). Green beats a fair share (50%, 33%, 25%), amber falls short.${A?' The small number is with your plan.':''}</p>
+    <div>${more(`<b>Win rate against each kind of deck</b> <span class="num">(${OPP_KEYS.length})</span>`, `<p class="muted small">1-on-1 is against that deck alone; 3- and 4-player is every game with that deck at the table (the other seats are other kinds of decks). Green beats a fair share (50%, 33%, 25%), amber falls short.${A?' The small number is with your plan.':''}</p>
       <div class="tbl-wrap"><table><thead><tr><th>Opponent</th><th class="r">1-on-1</th><th class="r">3 players</th><th class="r">4 players</th></tr></thead><tbody>
         ${OPP_KEYS.map(k=>`<tr><td><b>${esc(OPP_TYPES[k].name)}</b><div class="muted small">${esc(OPP_TYPES[k].blurb)}</div><div class="small">Answers in your deck: <b class="num">${(P.answers||{})[k]||0}</b> <span class="muted">(${esc(OPP_ANSWERS[k].say)})</span></div></td>${[2,3,4].map(n=>cell(P.types[k][n], n, A?A.types[k][n]:null)).join('')}</tr>`).join('')}
         <tr><td><b>All tables</b><div class="muted small">no winner by turn 16: ${[2,3,4].map(n=>`${Math.round(P.sizes[n].stall)}%`).join(' / ')}</div></td>${[2,3,4].map(n=>cell(P.sizes[n].win, n, A?A.sizes[n].win:null)).join('')}</tr>
-      </tbody></table></div></div>
+      </tbody></table></div>`)}</div>
     ${(P.examples||[]).length?(()=>{ const ex = P.examples; const i = (S.simEx[d.id]||0) % ex.length; const g = ex[i]; const lbl = {typical:'A typical 4-player game', win:'A 4-player win', loss:'A 4-player loss', stall:'A game nobody won'}[g.kind];
-      return `<div class="example"><div class="row"><b style="flex:1">${lbl}</b><span class="muted small">game ${i+1} of ${ex.length}</span><button class="btn sm" data-act="sim-ex">Show another game</button></div>
+      return more(`<b>Watch a sample game</b>`, `<div class="example"><div class="row"><b style="flex:1">${lbl}</b><span class="muted small">game ${i+1} of ${ex.length}</span><button class="btn sm" data-act="sim-ex">Show another game</button></div>
         <p class="muted small" style="margin:2px 0 0">${g.result==='win'?'A win':g.result==='loss'?'A loss':'No winner'} on turn ${g.endT}, against ${g.oppTypes.map(k=>OPP_TYPES[k].name).join(', ')}. Every game is a fresh shuffle with its own opening hand.</p>
-        <ol class="gamelog">${g.log.slice(0,1).map(x=>`<li class="opening">${esc(x)}</li>`).join('')}${g.log.length>19?'<li class="muted">…</li>':''}${g.log.slice(1).slice(-18).map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`; })():''}`:''}
-    <details><summary><b>Mana and curve</b> <span class="muted small">(1,000 solo games)</span></summary>
-    <div class="tbl-wrap" style="margin-top:8px"><table><thead><tr><th>Measure</th><th class="r">Deck now</th>${sm.after?'<th class="r">After your plan</th>':''}<th>Meaning</th></tr></thead><tbody>
+        <ol class="gamelog">${g.log.slice(0,1).map(x=>`<li class="opening">${esc(x)}</li>`).join('')}${g.log.length>19?'<li class="muted">…</li>':''}${g.log.slice(1).slice(-18).map(x=>`<li>${esc(x)}</li>`).join('')}</ol></div>`); })():''}`:''}
+    ${more(`<b>Mana and curve</b> <span class="muted small">(1,000 solo games)</span>`, `
+    <div class="tbl-wrap"><table><thead><tr><th>Measure</th><th class="r">Deck now</th>${sm.after?'<th class="r">After your plan</th>':''}<th>Meaning</th></tr></thead><tbody>
       ${R.map(r=>`<tr><td>${esc(r[0])}</td><td class="r num">${esc(r[1](sm.now))}</td>${sm.after?`<td class="r num ${cls(r,sm.now,sm.after)}">${esc(r[1](sm.after))}</td>`:''}<td class="muted small wrap">${esc(r[4])}</td></tr>`).join('')}
-    </tbody></table></div></details>
-    <p class="muted small" style="margin:0">A simplified model, not a rules engine: opponents are typical decks of each kind, combat is approximated, and your cards are read for what they mostly do (creatures, removal, wipes, draw, ramp, drain, tokens, anthems, protection, recursion${cmdHooks(cmdName).landDrain?', land sacrifice':''}${cmdHooks(cmdName).lifeCounters?', lifegain counters':''}). Use it to compare versions of your deck and spot weak matchups, not as exact odds. Ran ${esc(ago(sm.at))}; it re-runs by itself a few seconds after you change the deck, its plan or its target, and every analysis, plan check, review, Great fits pick and chat answer uses the latest results.</p>`);
+    </tbody></table></div>`)}
+    <p class="muted small" style="margin:0">Ran ${esc(ago(sm.at))}.</p>`);
 }
 
 function tabPlay(d){ return tabPlayRaw(d) + oddsPanel(d); }
@@ -6186,7 +6216,13 @@ function tabPlayRaw(d){
 const imgIO = 'IntersectionObserver' in window ? new IntersectionObserver(es=>{ for (const e of es) if (e.isIntersecting){ imgIO.unobserve(e.target); showTileImage(e.target); } }, {rootMargin:'300px 0px'}) : null;
 function showTileImage(el){ if (!el.isConnected) return; const k = el.dataset.img; if (!IMG_INDEX || !IMG_INDEX.has(k)) return;
   imgSrc(k).then(u=>{ if (!el.isConnected) return; if (!u){ noImage(el); return; } el.style.backgroundImage = `url("${u}")`; el.classList.add('hasimg'); }); }
+// images this page has already shown go back up in the same frame as the redraw, with no fade, so nothing blinks
+function paintReadyImages(){
+  for (const el of document.querySelectorAll('[data-img]:not([data-done])')){ const u = imgReady.get(el.dataset.img); if (!u) continue;
+    el.dataset.done = '1'; el.classList.add('instant', 'hasimg'); el.style.backgroundImage = `url("${u}")`; }
+}
 function fillTileImages(){
+  paintReadyImages();
   if (!IMG_INDEX){ imgIndexP.then(()=>{ if (IMG_INDEX) fillTileImages(); }); return; }
   for (const el of document.querySelectorAll('[data-img]')){ if (el.dataset.done) continue; el.dataset.done='1';
     if (!IMG_INDEX.has(el.dataset.img)){ noImage(el); continue; }
@@ -6649,10 +6685,12 @@ function shoppingText(deckId){ const items=shoppingItems(deckId); return `Shoppi
 function tabList(d, st){ return tabListBody(d, st) + `<div class="grid2">${cmpPanel(d)}${versionsPanel(d)}</div>`; }
 function tabListBody(d, st){
   const diff = deckDiff(d);
-  const diffPanel = diff ? `<div class="panel" style="display:flex;flex-direction:column;gap:10px">
-      <div class="row"><h3 style="flex:1">Changes since you imported</h3>${diff.add.length||diff.cut.length?`<button class="btn sm" data-act="changes-copy">Copy changes</button>`:''}<button class="btn sm ghost" data-act="orig-reset" title="Use this once you've updated your physical deck or Moxfield list">I’ve updated my real deck</button></div>
+  // folded by default: on a deck with many edits the list would push the cards far down the page
+  const nOut = diff ? sum(diff.cut.map(c=>c.q)) : 0, nIn = diff ? sum(diff.add.map(c=>c.q)) : 0;
+  const diffPanel = diff ? `<details class="panel diffbox"${S.prefs.openMore?' open':''}><summary><b>Changes since you imported</b> <span class="muted small">${nOut||nIn?`<span style="color:var(--bad)">−${nOut}</span> · <span style="color:var(--good)">+${nIn}</span>`:'none yet'}</span></summary><div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+      <div class="row">${diff.add.length||diff.cut.length?`<button class="btn sm" data-act="changes-copy">Copy changes</button>`:''}<button class="btn sm ghost" data-act="orig-reset" title="Use this once you've updated your physical deck or Moxfield list">I’ve updated my real deck</button></div>
       ${diff.add.length||diff.cut.length ? `<div class="grid2"><div><div class="eyebrow" style="color:var(--bad)">Out (${sum(diff.cut.map(c=>c.q))})</div>${diff.cut.map(c=>`<div class="small">−${c.q} ${cl(c.name)}</div>`).join('')||'<span class="muted small">Nothing</span>'}</div><div><div class="eyebrow" style="color:var(--good)">In (${sum(diff.add.map(c=>c.q))})</div>${diff.add.map(c=>`<div class="small">+${c.q} ${cl(c.name)}</div>`).join('')||'<span class="muted small">Nothing</span>'}</div></div>` : '<p class="muted small" style="margin:0">No changes yet. As you make swaps, they’re listed here so you can update your physical deck or your list on Moxfield.</p>'}
-    </div>` : '';
+    </div></details>` : '';
   return cmdPickPanel(d) + diffPanel + tabListRaw(d, st);
 }
 function versionStats(cards){ const L = localScores(cards); return {power: r1(L.s.power), lands:L.counts.lands, avg:Math.round(L.counts.avg*100)/100, ramp:L.counts.ramp, draw:L.counts.draw, removal:L.counts.removal+L.counts.interaction}; }
@@ -6775,7 +6813,7 @@ function renderRaw(){
   else if (d) renderDeck(d);
   else { S.view='home'; renderHome(); }
   if (keepId){ const el=document.getElementById(keepId); if(el && el!==document.activeElement){ el.focus(); try{ if(selS!=null) el.setSelectionRange(selS,selE); }catch(e){} } }
-  scrollChat(); scrollHints();
+  paintReadyImages(); scrollChat(); scrollHints();
 }
 // rows that scroll sideways (deck tabs, the top navigation, Home shortcuts) fade at the edge that has more
 function scrollHints(){
@@ -7056,6 +7094,7 @@ document.addEventListener('change', e => {
   if (t.id==='dk-cmode' || t.id==='dk-br' || t.id==='dk-legal' || t.id==='dk-sort'){ S.dk[{'dk-cmode':'cmode','dk-br':'br','dk-legal':'legal','dk-sort':'sort'}[t.id]] = t.value; render(); return; }
   if (t.id==='pref-rail-min'){ S.railMin=t.checked; try{ localStorage.setItem('sb-rail-min', S.railMin?'1':''); }catch(e){} renderRail(); return; }
   if (t.id==='pref-decks-owned'){ S.prefs.decksOwned=t.checked; savePrefs(); render(); return; }
+  if (t.id==='pref-open-more'){ S.prefs.openMore=t.checked; savePrefs(); render(); return; }
   const fmap = {'f-cat':'cat','f-type':'type','f-own':'own','f-price':'price','f-show':'show'};
   if (fmap[t.id]){ S.f[fmap[t.id]]=t.value; render(); return; }
   if (t.id && t.id.startsWith('pbt-')){ const st=S.pb[t.id.slice(4)]; if (st) st.text=t.value; return; }

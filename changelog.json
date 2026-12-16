@@ -1,6 +1,16 @@
 [
  {
   "date": "2026-12-16",
+  "title": "Lighter tabs, no more flicker",
+  "items": [
+   "Every deck tab now leads with its grades, gauges and charts. Longer explanations (Claude's full read, how a grade is worked out, the full matchup table, a sample game, the roast's receipts) fold away under ▸ links you can open. Settings has a switch to show them all open.",
+   "How it feels to play now sits right under the grades on the Overview, and says whether it's up to date. A few seconds after you change the deck it shows \"Updating for your latest changes…\" and refreshes on its own.",
+   "The Playtest tab opens with your win rate at each table size as three bars against a fair share, then the top three findings.",
+   "Deck background art and the commander picture no longer blink each time the page updates."
+  ]
+ },
+ {
+  "date": "2026-12-16",
   "title": "Fairer grades, your deck's own plan, and a Play experience grade",
   "items": [
    "The playtest now reads far more decks: your commander's own abilities, spells that trigger on casting or drawing (The Locust God, Talrand, Guttersnipe), polymorph effects, evoke and Ashling's copies, cascade, creatures that remove something as they enter, tutors and Impact Tremors-style damage. Decks built on these used to win almost no simulated games.",
