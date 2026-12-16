@@ -13,6 +13,7 @@ for (const [w,h,scheme] of [[1366,900,'dark'],[390,844,'light']]){
     await p.evaluate(()=>document.querySelector('[data-act=tab][data-t="play"]').click()); await p.waitForTimeout(200);
     await p.evaluate(()=>{ const b=document.querySelector('[data-act=sim]'); if (b && !b.disabled) b.click(); });
     for (let k=0;k<90;k++){ await p.waitForTimeout(1000); if (await p.evaluate(()=>!!document.querySelector('.findings') && !document.querySelector('#sim-prog'))) break; }
+    await p.evaluate(()=>document.querySelectorAll('details.more').forEach(x=>x.open=true));   // longer sections are folded by default
     const r = await p.evaluate(()=>{ const rows=[...document.querySelectorAll('.tbl-wrap table tbody tr')].map(t=>t.querySelector('td b')?.innerText).filter(Boolean);
       return {rows, findings:document.querySelector('.findings')?.innerText||'', head:document.querySelector('.panel p.muted')?.innerText||'', over: document.documentElement.scrollWidth>innerWidth+1}; });
     const want=['Tribal','Reanimator','Artifacts','Enchantress','Landfall','Theft','Mill','Superfriends','Group slug'];
@@ -22,6 +23,7 @@ for (const [w,h,scheme] of [[1366,900,'dark'],[390,844,'light']]){
     if (w===1366) console.log(`--- ${n}\n${r.findings.slice(0,900)}\n`);
     if (n===names[names.length-1]) await p.screenshot({path:`/home/claude/shots/play_${w}.png`, fullPage:true});
   }
+  await p.evaluate(()=>document.querySelectorAll('details.more').forEach(x=>x.open=true));
   const ex = await p.evaluate(()=>document.querySelector('.gamelog .opening')?.innerText||'');
   ok(`@${w}: example game names your seat`, /You play first|You sit (second|third|fourth)/.test(ex), ex.slice(0,90));
   ok(`@${w}: no page errors`, !errs.length, errs.slice(0,3).join(' | '));
