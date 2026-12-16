@@ -1336,12 +1336,16 @@ function liveRatings(d, cards, win){
   if (win == null && !cards && d.simReport && d.simReport.win && simFresh(d)) win = d.simReport.win[4];
   // the playtest is evidence, not the verdict: power moves part of the way toward the grade its win rate earns (more when the playtest
   // reads most of the deck, not at all when it can't), and a simplified model's low win rate can take off at most 1.5 points
-  if (win != null){ const w = simWeight(d); if (w){ const dv = w*((WIN_POWER(win) + 0.5) - out.power); out.power = clamp10(out.power + Math.max(-1.5, Math.min(2, dv))); } }
+  if (win != null){ const w = simWeight(d); if (w){ const dv = w*(winPower(win) - out.power); out.power = clamp10(out.power + Math.max(-1.5, dv)); } }
   return out;
 }
+// the power a 4-player win rate earns, on a smooth scale through the grade lines (13% D, 18% C, 23% B, 28% A, 34% S), so a plan that wins more always counts
+const winPower = w => { const pts = [[0,1.5],[8,3],[13,4],[18,5],[23,6],[28,7],[34,8],[50,9.5],[60,10]]; for (let i=1;i<pts.length;i++){ const [x1,y1] = pts[i-1], [x2,y2] = pts[i]; if (w <= x2) return y1 + (y2-y1)*(Math.max(x1, w)-x1)/(x2-x1); } return 10; };
+// the ratings with the plan applied; when the playtest has checked the plan and it wins at least as often, power isn't shown going down
+function planRatings(d, cards){ const out = liveRatings(d, cards || cardsAfterPlan(d), planWin(d)); const r = d.simReport;
+  if (simPlanFresh(d) && r.after && r.after.win[4] >= r.win[4]) out.power = Math.max(out.power, liveRatings(d).power); return out; }
 const simWeight = d => { const c = d.simReport && d.simReport.cover; return !c || c.level==='high' ? 0.6 : c.level==='mid' ? 0.35 : 0; };
 const WIN_GRADE = w => w>=34?'S':w>=28?'A':w>=23?'B':w>=18?'C':w>=13?'D':'F';
-const WIN_POWER = w => ({S:8, A:7, B:6, C:5, D:4, F:3})[WIN_GRADE(w)];   // the bottom of the matching power grade
 // the plan's playtested win rate, when the playtest has checked the current plan
 // until the playtest has checked the plan, the list after it is held to the current win rate too: no grade it hasn't earned
 const planWin = d => d.simReport && d.simReport.after && simPlanFresh(d) ? d.simReport.after.win[4] : d.simReport && d.simReport.win && simFresh(d) ? d.simReport.win[4] : undefined;
@@ -3004,7 +3008,7 @@ function deckHealthRaw(d){
     else if (cs.near.some(c=>c.spare && !comboBreaks(d, c))) out.push({s:'info', t:`One card from a combo, and you own the card: ${cs.near.filter(c=>c.spare && !comboBreaks(d, c)).slice(0,2).map(c=>`${c.add.name} (with ${c.cards.filter(n=>n!==c.add.name).join(' + ')})`).join('; ')}`, ...go('status','See combos')}); }
   if (d.simReport && simReportOk(d.simReport)){ const r=d.simReport; const worst = OPP_KEYS.map(k=>[k, r.types[k][4]]).sort((a,b)=>a[1]-b[1])[0];
     if (r.win[4] < FAIR[4]*0.85) out.push({s:'info', t:`Playtest: wins ${r.win[4]}% of 4-player games (fair share 25%), weakest against ${OPP_TYPES[worst[0]].name} (${worst[1]}%)${r.after?`; the plan brings it to ${r.after.win[4]}%`:''}`, ...go('play','See playtest')}); }
-  if (d.cards.cmd.length){ const lp=liveRatings(d).power; const ap = planRows(d).rows.length ? liveRatings(d, cardsAfterPlan(d), planWin(d)).power : lp;
+  if (d.cards.cmd.length){ const lp=liveRatings(d).power; const ap = planRows(d).rows.length ? planRatings(d).power : lp;
     if (ap > lp+0.15) out.push({s:'info', t:`Power grade ${PGR(lp)} (${r1(lp).toFixed(1)}): the plan brings it to ${PGR(ap)} (${r1(ap).toFixed(1)})`, ...go('sugg','Review plan')}); }
   const tg = targetsFor(d), after = countsAfterPlan(d);
   for (const r of ['ramp','draw','removal','sweeper','recursion','protection']){
@@ -3986,7 +3990,7 @@ function renderDeck(d){
     <div class="row">
       ${sizePill(st)}
       <span class="pill ${legalBad(st)?'bad':'good'}">${legalBad(st)?'Not legal yet':'Legal'}</span>
-      ${(()=>{ const lp = r1(liveRatings(d).power); const ap = planRows(d).rows.length ? r1(liveRatings(d, cardsAfterPlan(d), planWin(d)).power) : null;
+      ${(()=>{ const lp = r1(liveRatings(d).power); const ap = planRows(d).rows.length ? r1(planRatings(d).power) : null;
         return `${bracketPill(d, st)}
         <span class="pill acc" title="Power ${lp.toFixed(1)} of 10: Claude’s last rating, adjusted instantly for every change since.">Power ${pgHtml(lp)}${ap!=null&&PGR(ap)!==PGR(lp)?` <span class="muted">→</span> ${pgHtml(ap)} <span class="muted">with the plan</span>`:ap!=null&&Math.abs(ap-lp)>=0.05?` <span class="muted">(${ap>lp?'higher':'lower'} with the plan)</span>`:''}</span>`; })()}
       <button class="pill acc" style="border:0;cursor:pointer" data-act="tab" data-t="maybe" title="Cards you’re considering">Maybeboard <span class="num">${sum(d.cards.maybe.map(c=>c.q))}</span></button>
@@ -4072,7 +4076,7 @@ function feelCard(d){
   </div>`;
 }
 function ratingsHtml(d){
-  const a = d.analysis; const live = liveRatings(d); const hasPlan = planRows(d).rows.length; const after = hasPlan ? liveRatings(d, cardsAfterPlan(d), planWin(d)) : null;
+  const a = d.analysis; const live = liveRatings(d); const hasPlan = planRows(d).rows.length; const after = hasPlan ? planRatings(d) : null;
   const delta = (x, y) => { const v=r1(x-y); return Math.abs(x-y)<0.05 ? '' : `<span class="dl ${v>0?'up':'down'}">${v>0?'+':''}${v.toFixed(1)}</span>`; };
   const px = deckPX(d);
   return `<div class="ratings">${px?`<div class="rating" title="How enjoyable it is to pilot and to play against: variance, pacing, resilience and the fun of the games"><div class="eyebrow">Play experience</div><div class="v"><span class="pgrade big ${gradeCls(PGR(px.score))}">${PGR(px.score)}</span> <small class="num muted">${px.score.toFixed(1)}/10</small></div></div>`:''}${RATE_KEYS.map(([k,l])=>`<div class="rating"><div class="eyebrow">${l}</div><div class="v"><span class="pgrade big ${gradeCls(PGR(live[k]))}">${PGR(live[k])}</span> <small class="num muted">${r1(live[k]).toFixed(1)}/10</small> ${a&&a.rating&&a.rating[k]?delta(live[k], a.rating[k]):''}</div>${after?`<div class="muted small">→ ${PGR(after[k])} <span class="num">(${r1(after[k]).toFixed(1)})</span> after the plan</div>`:''}</div>`).join('')}</div>
@@ -4964,7 +4968,7 @@ function benchStrip(d){
   if (after){ for (const k of ['speed','wipe']) if (!after[k].grade) after[k] = now[k]; after.wins = {...now.wins, grade: simPlanFresh(d) && r.after ? w(r.after.win[4]) : now.wins.grade}; }
   if (orig) for (const k of ['speed','wipe','wins']) if (!orig[k].grade) orig[k] = {...orig[k], grade:null};
   const rank = g => g ? GRADES.indexOf(g) : 99;
-  const pwN = liveRatings(d).power, pwA = hasPlan ? liveRatings(d, cardsAfterPlan(d), planWin(d)).power : null, pwO = orig ? liveRatings(d, [...d.original.cmd, ...d.original.main]).power : null;
+  const pwN = liveRatings(d).power, pwA = hasPlan ? planRatings(d).power : null, pwO = orig ? liveRatings(d, [...d.original.cmd, ...d.original.main]).power : null;
   const g = (x, cls='') => `<span class="mg ${gradeCls(x)} ${cls}">${x||'–'}</span>`;
   const arrow = (a, b) => !a || !b || a===b ? '' : rank(b) < rank(a) ? 'up' : 'down';
   const tiles = Object.keys(now).map(k=>{ const o = orig&&orig[k].grade, n = now[k].grade, a = after&&after[k].grade;
@@ -5024,7 +5028,7 @@ function goalStrip(d, rows){
   if (!b) return `<p class="small muted goalstrip" style="margin:6px 0 0">No target bracket. <button class="linkbtn small" data-act="tab" data-t="settings">Set one in Settings</button> to build for a bracket instead.</p>`;
   const r = BR_RULES[b]; const st = deckStatus(d); const forced = rows.filter(x=>x.forced);
   const after = cardsAfterPlan(d); const gcAfter = after.filter(c=>card(c.name)?.flags.includes('G')).length;
-  const lp = r1(liveRatings(d).power), ap = rows.length ? r1(liveRatings(d, after, planWin(d)).power) : lp; const [lo, hi] = BR_POWER[b];
+  const lp = r1(liveRatings(d).power), ap = rows.length ? r1(planRatings(d, after).power) : lp; const [lo, hi] = BR_POWER[b];
   const bits = [];
   if (r.gc < 99) bits.push(`Game Changers ${st.gc.length}${gcAfter!==st.gc.length?` → ${gcAfter}`:''} of ${r.gc}`);
   if (r.gc && r.fm < 99){ const fmAfter = after.filter(c=>isFM(card(c.name))).length; if (r.fm || st.fm.length || fmAfter) bits.push(`fast mana ${st.fm.length}${fmAfter!==st.fm.length?` → ${fmAfter}`:''} of ${r.fm}`); }
@@ -7122,7 +7126,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date

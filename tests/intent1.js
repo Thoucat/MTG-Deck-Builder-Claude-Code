@@ -36,6 +36,9 @@ const dir=process.argv[2], shots=process.argv[3]; const docs={}; for (const f of
   ok('play experience: four parts and a score', q.px && ['fun','variance','pacing','resilience','score'].every(k=>q.px[k]>=1 && q.px[k]<=10), JSON.stringify(q.px&&{...q.px, notes:q.px.notes.length}));
   ok('prompts: philosophy first, fun rules, coverage and play experience', Object.values(q.ctx).every(Boolean), JSON.stringify(q.ctx));
   ok('power is no longer pinned to D', q.power >= 5, q.power.toFixed(2));
+  const pp = await p.evaluate(id=>{ const L=window.__lab; const d=L.S.decks.find(x=>x.id===id); const r=d.simReport; return {now:L.liveRatings(d).power, after:L.planRatings(d).power, win:r.win[4], winAfter:r.after&&r.after.win[4], fresh:L.simPlanFresh(d), w:[10,13,20,30,40].map(L.winPower)}; }, r.id);
+  ok('a plan that wins at least as often never shows lower power', !(pp.fresh && pp.winAfter>=pp.win) || pp.after >= pp.now - 1e-9, JSON.stringify(pp));
+  ok('win rate maps to power smoothly through the grade lines', pp.w.every((x,i)=>!i || x>pp.w[i-1]) && Math.abs(pp.w[1]-4)<1e-9, JSON.stringify(pp.w));
   console.log('plan adds:', q.adds.join(', '));
   // Ashling: a strong list the playtest only roughly models. With Claude rating it 8, a low simulated win rate can't drag it below a B.
   const ash = await p.evaluate(async()=>{ const L=window.__lab; const d=L.S.decks.find(x=>x.cards.cmd.some(c=>c.name==='Ashling, the Limitless')); if (!d) return null;
