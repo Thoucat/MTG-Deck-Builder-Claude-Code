@@ -1,6 +1,14 @@
 [
  {
   "date": "2026-12-15",
+  "title": "Overview: how it feels to play",
+  "items": [
+   "Each deck's Overview now shows how it feels to play, right under Where this deck stands: the Fun and Variety gauges, the commander's Complexity, a short summary, and the top two good and not so good sides, with a link to the full breakdown on the Playtest tab.",
+   "Decks playtested before this feature replay their games once in the background, so every deck gets one."
+  ]
+ },
+ {
+  "date": "2026-12-15",
   "title": "Ringforge: a new name, look and landing page",
   "items": [
    "Spellbook is now Ringforge, with Sol Ring art (Mike Bierek, Commander 2021) as its logo and a purple-and-gold look in light and dark mode.",
