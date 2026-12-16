@@ -1,6 +1,15 @@
 [
  {
   "date": "2026-12-16",
+  "title": "One set of recommendations, rules read from your list, and EDHREC's average deck",
+  "items": [
+   "Every tab now agrees: the Overview's improvement ideas, the Roast, land suggestions, Card of the day and Claude's chat replies tag each card with where it stands in your plan (In plan #3, Next in line, Not in plan, or Not for this deck).",
+   "The app reads constraints from the decklist itself, even without notes: a polymorph deck with few big creatures, a list with no tutors or no infinite combos, a companion's rule, a budget cap. They show as chips in the deck's Settings, where you can switch any of them off. Suggestions, the plan and Claude all follow them.",
+   "EDHREC's Average Deck for every bundled commander: the Plan tab compares your list with it, and the planner and Claude use it as one signal. It never outranks your deck's rules or the play-experience rules."
+  ]
+ },
+ {
+  "date": "2026-12-16",
   "title": "Fairer grades, your deck's own plan, and a Play experience grade",
   "items": [
    "The playtest now reads far more decks: your commander's own abilities, spells that trigger on casting or drawing (The Locust God, Talrand, Guttersnipe), polymorph effects, evoke and Ashling's copies, cascade, creatures that remove something as they enter, tutors and Impact Tremors-style damage. Decks built on these used to win almost no simulated games.",

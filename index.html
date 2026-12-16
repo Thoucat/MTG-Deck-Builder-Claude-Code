@@ -112,6 +112,8 @@ a.btn{color:inherit;text-decoration:none}
 .pill.warn{background:var(--warn-soft);color:var(--warn)}
 .pill.bad{background:var(--bad-soft);color:var(--bad)}
 .pill.acc{background:var(--accent-soft);color:var(--accent)}
+.rulechip{border:0;cursor:pointer;font:inherit;font-size:12px}.rulechip.off{background:var(--sunk);color:var(--muted);text-decoration:line-through}.chips.rules{display:flex;flex-wrap:wrap;gap:6px}
+.vtag{font-size:11px;padding:1px 7px;margin-left:4px;vertical-align:1px}.chatv{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}.chatv .cv{white-space:nowrap}
 .pill .dot{width:7px;height:7px;border-radius:50%;background:currentColor}
 .tag{display:inline-block;border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:11.5px;color:var(--muted);margin:1px 3px 1px 0}
 .price{font-family:var(--f-mono);font-size:12px;color:var(--good);letter-spacing:.02em}
@@ -809,7 +811,7 @@ function edhShard(d){
 function edhShardOf(name){
   const k = name.toLowerCase(); const ix = EDH.index && EDH.index[k];
   if (!ix || EDH.commanders[k]) return null; if (EDH_LOADING.has(ix[2])) return EDH_LOADING.get(ix[2]);
-  const pr = fetch(`edh/${String(ix[2]).padStart(2,'0')}.json`).then(r=>r.ok?r.json():{}).then(m=>{ for (const [kk,v] of Object.entries(m)){ EDH.commanders[kk] = {name:v.name, decks:v.decks, cards:v.cards, themes:v.themes}; EDH.combos[kk] = v.combos||[]; }
+  const pr = fetch(`edh/${String(ix[2]).padStart(2,'0')}.json`).then(r=>r.ok?r.json():{}).then(m=>{ for (const [kk,v] of Object.entries(m)){ EDH.commanders[kk] = {name:v.name, decks:v.decks, cards:v.cards, themes:v.themes, avg:v.avg||null}; EDH.combos[kk] = v.combos||[]; }
     GF_CACHE.clear(); COMBO_CACHE.clear(); HC.clear(); PLAN_CACHE.clear(); if (!S.loading) softRender(); }).catch(()=>{ EDH_LOADING.delete(ix[2]); });
   EDH_LOADING.set(ix[2], pr); return pr;
 }
@@ -829,6 +831,15 @@ function edhOf(d){ if (!d.cards.cmd[0]) return null; let e = EDH && (d.cards.cmd
   if (!e && d.popular && d.popular.cmd===d.cards.cmd[0].name) e = {name:d.cards.cmd[0].name, decks:0, claude:true, cards:d.popular.cards, themes:d.popular.themes||[]};
   if (!e) return null;
   if (!EDH_MAP.has(e.name)) EDH_MAP.set(e.name, new Map(e.cards.map(([n,inc,syn,sec])=>[norm(n), {name:n, inc, syn, sec}]))); return {...e, map:EDH_MAP.get(e.name)}; }
+// EDHREC's "Average Deck" for the commander (tools/edh_avg.py): non-basic cards, and how many of them this deck shares
+const AVG_CACHE = new Map();
+function avgOf(d){
+  const e = EDH && d.cards.cmd.length===1 ? EDH.commanders[d.cards.cmd[0].name.toLowerCase()] : null; if (!e || !Array.isArray(e.avg)) return null;
+  let a = AVG_CACHE.get(e.name); if (!a){ const cards = []; for (const x of e.avg){ const n = typeof x==='number' ? (e.cards[x]||[])[0] : typeof x==='string' ? x : null; if (n && !isBasic(n)) cards.push(n); }
+    a = {cards, set:new Set(cards.map(norm))}; AVG_CACHE.set(e.name, a); }
+  const inD = new Set([...d.cards.cmd, ...d.cards.main].map(c=>norm(c.name)));
+  return {cards:a.cards, set:a.set, n:a.cards.length, match:a.cards.filter(n=>inD.has(norm(n))).length};
+}
 async function askPopular(d){
   const sample = await getSample(); if (!sample) throw {code:'not_granted'};
   const cmd = d.cards.cmd[0].name; const ci = ciStr(ciOf(d));
@@ -1050,7 +1061,7 @@ function fixDeck(d){
 /* ---------- storage ---------- */
 const LS_KEY = 'spellbook-deck-lab:v2';
 const writeQ = {};
-function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,brV:d.brV||2,declRec:d.declRec||null,pathProj:d.pathProj||null,pathBest:d.pathBest||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,goalBr:goalBr(d),budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).filter((x,i,a)=>i>=a.length-120 || isUserDecline(x)),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
+function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,brV:d.brV||2,declRec:d.declRec||null,pathProj:d.pathProj||null,pathBest:d.pathBest||null,ruleOff:d.ruleOff||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,goalBr:goalBr(d),budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).filter((x,i,a)=>i>=a.length-120 || isUserDecline(x)),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
 function serialColl(){ return {undo:S.collUndo||null, diff:S.collDiff||null, items:[...S.collection.values()].map(c=>[c.name,c.q]), at:S.collectionAt, baseline: S.baseline ? [...S.baseline].filter(([,q])=>q>0) : null}; }
 let lsTimer=null;
 function saveLocal(){ clearTimeout(lsTimer); lsTimer=setTimeout(()=>{ try{ localStorage.setItem(LS_KEY, JSON.stringify({coll:serialColl(), prefs:S.prefs, decks:S.decks.map(d=>({id:d.id,...serialDeck(d)}))})); }catch(e){ toast('Could not save in this browser'); } },400); }
@@ -1483,15 +1494,18 @@ const FUN_RULES = `PLAY EXPERIENCE RULES (apply to every analysis, grade and sug
   - Suggestion filter: when recommending swaps, prefer cards that create memorable, interactive or dynamic board states over auto-include staples that make every game look the same. Say so in the reason when a swap helps or hurts play experience.`;
 // the player's own philosophy and constraints, first and binding, so no analysis reads the deck as a different archetype
 function philosophyText(d){
-  if (!String(d.strategy||'').trim()) return '';
-  const r = deckRules(d); const rules = [];
-  if (r.noTutors) rules.push('no tutors'); if (r.noCombos) rules.push('no two-card infinite combos'); if (r.bigCreatures) rules.push('every non-token creature must be a big, high-impact one (mana value 5+ or power 5+)'); else if (r.noCheapCreatures) rules.push('no cheap utility creatures');
+  const r = deckRules(d); const notes = String(d.strategy||'').trim(); if (!notes && !r.has) return '';
+  const rules = []; const tag = k => r.src[k]==='list' ? ' (detected from the list)' : '';
+  if (r.noTutors) rules.push('no tutors'+tag('noTutors')); if (r.noCombos) rules.push('no two-card infinite combos'+tag('noCombos'));
+  if (r.bigCreatures) rules.push('every non-token creature must be a big, high-impact one (mana value 5+ or power 5+)'+tag('bigCreatures')); else if (r.noCheapCreatures) rules.push('no cheap utility creatures'+tag('noCheapCreatures'));
   if (r.noExtraTurns) rules.push('no extra turns'); if (r.noMLD) rules.push('no land destruction'); if (r.noStax) rules.push('no stax');
+  if (r.companion) rules.push(`companion ${r.companion.name}: ${r.companion.say}`); if (r.budget) rules.push(`no card over $${r.budget} unless the player owns it`);
   if (r.avoid.length) rules.push(`never suggest ${r.avoid.map(k=>card(k)?.name||k).join(', ')}`);
-  return `THE PLAYER'S DECK PHILOSOPHY AND CONSTRAINTS (written by the player; binding, and they outrank popularity data, the playtest and your defaults):
-${String(d.strategy).trim()}
-`
-    + (rules.length ? `  Constraints the app enforces on every swap: ${rules.join('; ')}.
+  return (notes ? `THE PLAYER'S DECK PHILOSOPHY AND CONSTRAINTS (written by the player; binding, and they outrank popularity data, the playtest and your defaults):
+${notes}
+` : `THE DECK'S CONSTRAINTS (read from the decklist itself; binding, and they outrank popularity data, the playtest and your defaults):
+`)
+    + (rules.length ? `  Constraints the app enforces on every swap: ${rules.join('; ')}. Never recommend a card that breaks one, even if EDHREC or the average deck plays it.
 ` : '')
     + (r.themes.length ? `  The deck is built around ${r.themes.map(x=>x.name).join(', ')}. Never suggest cutting these to turn it into a more common build; improve the plan it has.
 ` : '')
@@ -1517,9 +1531,12 @@ function deckContext(d, withText){
   const edh = edhOf(d);
   if (edh){ const inD = new Set([...d.cards.cmd,...d.cards.main].map(c=>norm(c.name)));
     const cutBefore = new Set([...d.suggestions.filter(x=>x.status==='applied').flatMap(x=>x.kind==='cut'?[x.card]:x.swapped?[x.swapped]:[]), ...((d.original&&d.original.main)||[]).map(c=>c.name)].map(norm));
-    const miss = edh.cards.filter(([n,inc])=>inc>=15 && !inD.has(norm(n)) && !isBasic(n)).slice(0,30).map(x=>cutBefore.has(norm(x[0])) ? [x[0]+' (the player cut this earlier; only suggest with a strong reason)', x[1], x[2]] : x);
+    const fitsRules = n => { const i = card(n); return !i || (!noteBreaks(d, i) && !bracketBreaks(d, i, st.gc.length, st.extraTurns.length)); };   // the candidate pool never offers what the deck's rules forbid
+    const miss = edh.cards.filter(([n,inc])=>inc>=15 && !inD.has(norm(n)) && !isBasic(n) && fitsRules(n)).slice(0,30).map(x=>cutBefore.has(norm(x[0])) ? [x[0]+' (the player cut this earlier; only suggest with a strong reason)', x[1], x[2]] : x);
     const odd = d.cards.main.filter(c=>!isBasic(c.name) && !edh.map.has(norm(c.name))).map(c=>c.name).slice(0,25);
-    t += `${edh.claude?`POPULAR WITH THIS COMMANDER (Claude's estimate, no EDHREC data bundled)`:`EDHREC (${edh.decks.toLocaleString()} ${edh.name} decks; ${EDH.at})`}: themes ${edh.themes.slice(0,5).map(x=>x[0]).join(', ')}. Most-played cards with this commander that this deck lacks (inclusion %, synergy): ${miss.map(([n,inc,syn])=>`${n} ${inc}%${syn>=0.2?` +${syn}`:''}`).join('; ')||'none'}. Deck cards EDHREC rarely sees with this commander (fine if intentional): ${odd.join(', ')||'none'}.\n`; }
+    t += `${edh.claude?`POPULAR WITH THIS COMMANDER (Claude's estimate, no EDHREC data bundled)`:`EDHREC (${edh.decks.toLocaleString()} ${edh.name} decks; ${EDH.at})`}: themes ${edh.themes.slice(0,5).map(x=>x[0]).join(', ')}. Most-played cards with this commander that this deck lacks (inclusion %, synergy): ${miss.map(([n,inc,syn])=>`${n} ${inc}%${syn>=0.2?` +${syn}`:''}`).join('; ')||'none'}. Deck cards EDHREC rarely sees with this commander (fine if intentional): ${odd.join(', ')||'none'}.\n`; 
+    const av = avgOf(d); if (av){ const lack = av.cards.filter(n=>!inD.has(norm(n)) && fitsRules(n)).slice(0,25);
+      t += `EDHREC AVERAGE DECK for ${edh.name} (the typical list, a guide, not a target): this deck shares ${av.match} of its ${av.n} non-basic cards. Average-deck cards this deck lacks that fit its rules: ${lack.join(', ')||'none'}. Staples from it make games more alike, so weigh them against the play experience rules.\n`; } }
   const cs = comboStatus(d);
   if (cs.have.length || cs.near.length) t += `COMBOS (Commander Spellbook): in the deck: ${cs.have.slice(0,6).map(c=>`${c.cards.join(' + ')} (${c.makes[0]||'combo'})`).join('; ')||'none'}. One card away: ${cs.near.slice(0,6).map(c=>`${c.add.name} completes ${c.cards.join(' + ')}${c.spare?' (player owns a spare)':''}`).join('; ')||'none'}. ${goalBr(d)&&goalBr(d)<=3?` The player's bracket ${goalBr(d)} target allows no two-card infinite combos: don't complete one, and treat any in the deck as cuts.`:''}\n`;
   if (dbStatus==='ok' && d.cards.cmd.length){ const ctx = planCtx(d); const vals = d.cards.main.map(c=>card(c.name)).filter(i=>i && !ctx.cmd.has(norm(i.name)) && !/Basic/.test(i.type)).map(i=>({i, w:cardWorth(ctx, i, 'cut')})).sort((a,b)=>a.w.v-b.w.v);
@@ -1750,7 +1767,7 @@ const NOTE_THEMES = [
   {k:'lands', name:'landfall and land ramp', re:/landfall|lands matter/i, card:(i,t)=>/landfall|land enters/.test(t)},
   {k:'evoke', name:'evoke creatures', re:/\bevoke/i, card:(i,t)=>/\bevoke\b/.test(t)},
 ];
-function deckRules(d){
+function noteRules(d){
   const txt = String(d.strategy||''); const key = txt; if (d._rules && d._rules.key===key) return d._rules;
   const lc = txt.toLowerCase(); const sentences = lc.split(/(?<=[.!?\n])\s+|\n+/);
   const negHas = re => sentences.some(x=>new RegExp(NEG+String.raw`[^.]{0,100}`+re).test(x));
@@ -1764,18 +1781,77 @@ function deckRules(d){
   for (const x of sentences) if (new RegExp(NEG).test(x)){ const orig = txt.slice(lc.indexOf(x), lc.indexOf(x)+x.length); for (const k of namesIn(orig)) if (!r.avoid.includes(k)) r.avoid.push(k); }
   Object.defineProperty(d, '_rules', {value:r, writable:true, configurable:true, enumerable:false}); return r;
 }
-// why the player's notes rule out adding this card ('' when they don't)
+/* constraints read from the decklist itself, so a deck without notes is still read as the deck it is:
+   a polymorph shell with few creatures, a list with no tutors or no infinite combos, a companion's deckbuilding rule, a budget cap.
+   Each one shows as a chip in Settings and can be switched off there (d.ruleOff[key]). */
+const PERM_RE = /creature|artifact|enchantment|planeswalker|battle|land/i;
+const COMPANIONS = {
+  'lurrus of the dream-den': {say:'every permanent card has mana value 2 or less', ok:i=>!PERM_RE.test(i.main) || i.ptype==='land' || i.cmc<=2},
+  'gyruda, doom of depths': {say:'only even mana values', ok:i=>i.ptype==='land' || i.cmc%2===0},
+  'obosh, the preypiercer': {say:'every nonland card has an odd mana value', ok:i=>i.ptype==='land' || i.cmc%2===1},
+  'keruga, the macrosage': {say:'every nonland card has mana value 3 or more', ok:i=>i.ptype==='land' || i.cmc>=3},
+  'jegantha, the wellspring': {say:'no card has more than one of the same mana symbol in its cost', ok:i=>{ const sy = String(i.cost||'').split(' // ')[0].match(/\{[^}]+\}/g) || []; const c = sy.filter(x=>!/^\{\d+\}$|^\{X\}$/.test(x)); return new Set(c).size===c.length; }},
+  'kaheera, the orphanguard': {say:'every creature is a Cat, Elemental, Nightmare, Dinosaur or Beast', ok:i=>!/creature/i.test(i.main) || /\b(cat|elemental|nightmare|dinosaur|beast)\b/i.test(i.main)},
+  'zirda, the dawnwaker': {say:'every permanent card has an activated ability', ok:i=>!PERM_RE.test(i.main) || /basic/i.test(i.type) || !TEXTS || /(\}|\bsacrifice [^.:]{0,30}|\bdiscard [^.:]{0,30}|\bpay [^.:]{0,20}): /i.test(TEXTS.get(norm(i.name))||'')},
+};
+const LIST_RULES = {poly:'Polymorph build', noTutors:'No tutors', noCombos:'No infinite combos', companion:'Companion rule', budget:'Budget cap'};
+function listRules(d){
+  const out = {}; if (dbStatus!=='ok' || !d.cards.cmd.length) return out;
+  const main = d.cards.main.map(c=>card(c.name)).filter(Boolean); const nonland = main.filter(i=>i.ptype!=='land'); if (main.length < 60) return out;
+  const txt = i => TEXTS ? (TEXTS.get(norm(i.name))||'').toLowerCase() : '';
+  const poly = NOTE_THEMES.find(x=>x.k==='polymorph');
+  const polys = TEXTS ? nonland.filter(i=>poly.card(i, txt(i))).length : 0; const creatures = nonland.filter(i=>/creature/i.test(i.main));
+  if (polys >= 2 && creatures.length <= 14){ const big = creatures.filter(i=>i.cmc >= 5).length >= Math.max(1, creatures.length*0.7);
+    out.poly = {big, why:`${polys} polymorph spells and only ${creatures.length} creatures${big?', most of them big':''}`}; }
+  const tutors = nonland.filter(i=>i.tags.includes('tutor') && !i.tags.includes('ramp')).length;
+  if (!tutors && main.length >= 90) out.noTutors = {why:'the list runs no tutors'};
+  if (EDH && main.length >= 90 && goalBr(d)!==5){ const cs = comboStatus(d); if (!cs.have.some(c=>c.makes.some(m=>/infinite|win the game/i.test(m)))) out.noCombos = {why:'the list has no infinite combo'}; }
+  // a companion: in the maybeboard (where Commander companions are kept) or named in the notes
+  const notes = String(d.strategy||'').toLowerCase();
+  for (const [k, c] of Object.entries(COMPANIONS)){ const short = k.split(',')[0];
+    if (d.cards.maybe.some(x=>norm(x.name)===norm(k)) || (/companion/.test(notes) && notes.includes(short))){
+      const broken = [...d.cards.cmd, ...d.cards.main].map(x=>card(x.name)).filter(i=>i && !c.ok(i)).length; const nm = card(k)?.name || k;
+      if (broken <= 3){ out.companion = {name:nm, say:c.say, ok:c.ok, why:`${nm} as companion: ${c.say}${broken?` (${broken} card${broken===1?'':'s'} in the list break it)`:''}`}; break; } } }
+  // a budget cap: from the notes ("$5 per card", "cards under $3") or from a list that stays cheap
+  const m = notes.match(/\$\s?(\d+(?:\.\d+)?)\s*(?:per card|a card|each|or less|max)|(?:cards?|everything|nothing)\s+(?:under|below|over|above)\s+\$\s?(\d+(?:\.\d+)?)/);
+  if (m){ const cap = +(m[1]||m[2]); out.budget = {cap, why:`your notes cap cards at $${cap}`}; }
+  else { const priced = nonland.filter(i=>i.price!=null && i.price>0).map(i=>i.price).sort((a,b)=>a-b);
+    if (priced.length >= 50){ const p95 = priced[Math.floor(priced.length*0.95)], top = priced[priced.length-1];
+      if (p95 <= 3 && top <= 6){ const cap = top <= 1 ? 1 : top <= 2 ? 2 : top <= 3 ? 3 : 6; out.budget = {cap, why:`every spell in the list costs $${top.toFixed(2)} or less`}; } } }
+  return out;
+}
+// the rules every suggestion follows: the notes' rules, plus what the list itself shows (unless switched off in Settings)
+function deckRules(d){
+  const off = d.ruleOff || {}; let hs = 0; for (const c of d.cards.main){ const n = c.name; for (let j=0;j<n.length;j++) hs = (hs*31 + n.charCodeAt(j))|0; hs = (hs + c.q)|0; }
+  const key = [String(d.strategy||''), d.cards.main.length, hs, d.cards.cmd.map(c=>c.name).join('|'), JSON.stringify(off), !!TEXTS, !!EDH, dbStatus, goalBr(d), d.cards.maybe.map(c=>c.name).join('|')].join('#');
+  if (d._allRules && d._allRules.key===key) return d._allRules;
+  const n = noteRules(d); const L = listRules(d); const r = {...n, key, themes:[...n.themes], avoid:[...n.avoid], src:{}, list:L, off};
+  for (const k of ['noTutors','noCombos','bigCreatures','noCheapCreatures','noStax','noExtraTurns','noMLD']) if (n[k]) r.src[k] = 'notes';
+  const on = k => L[k] && !off[k];
+  if (on('poly')){ if (!r.themes.some(x=>x.k==='polymorph')) r.themes.push(NOTE_THEMES.find(x=>x.k==='polymorph'));
+    if (L.poly.big && !r.bigCreatures){ r.bigCreatures = true; r.src.bigCreatures = 'list'; } else if (!r.bigCreatures && !r.noCheapCreatures){ r.noCheapCreatures = true; r.src.noCheapCreatures = 'list'; } }
+  if (on('noTutors') && !r.noTutors){ r.noTutors = true; r.src.noTutors = 'list'; }
+  if (on('noCombos') && !r.noCombos){ r.noCombos = true; r.src.noCombos = 'list'; }
+  if (on('companion')) r.companion = L.companion;
+  if (on('budget')) r.budget = L.budget.cap;
+  r.has = n.has || Object.keys(L).some(k=>!off[k]);
+  Object.defineProperty(d, '_allRules', {value:r, writable:true, configurable:true, enumerable:false}); return r;
+}
+// why the player's notes, or the list's own constraints, rule out adding this card ('' when they don't)
 function noteBreaks(d, i){
   const r = deckRules(d); if (!r.has || !i) return ''; const t = TEXTS ? (TEXTS.get(norm(i.name))||'').toLowerCase() : '';
+  const say = (k, notes, list) => r.src[k]==='list' ? list : `your deck notes say ${notes}`;
   if (r.avoid.includes(norm(i.name))) return 'your deck notes name it as a card to avoid';
-  if (r.noTutors && i.tags.includes('tutor') && !i.tags.includes('ramp') && i.ptype!=='land') return 'your deck notes say no tutors';
-  if (r.noCombos && EDH && d.cards.cmd.length && comboStatus(d).near.some(c=>norm(c.add.name)===norm(i.name) && c.makes.some(m=>/infinite|win the game/i.test(m)))) return 'it completes an infinite combo, and your deck notes say no combos';
+  if (r.noTutors && i.tags.includes('tutor') && !i.tags.includes('ramp') && i.ptype!=='land') return say('noTutors', 'no tutors', 'your list runs no tutors, so games play out differently');
+  if (r.noCombos && EDH && d.cards.cmd.length && comboStatus(d).near.some(c=>norm(c.add.name)===norm(i.name) && c.makes.some(m=>/infinite|win the game/i.test(m)))) return r.src.noCombos==='list' ? 'it completes an infinite combo, and your list has none' : 'it completes an infinite combo, and your deck notes say no combos';
   if (/creature/i.test(i.main.split('//')[0]) && i.ptype!=='land'){ const pt = t.match(/\[(\d+|\*)\/(\d+|\*)\]/); const pw = pt && pt[1]!=='*' ? +pt[1] : 0;
-    if (r.bigCreatures && !(i.cmc >= 5 && (pw >= 5 || i.cmc >= 6))) return 'your deck notes say every creature should be a big, high-impact one';
-    if (!r.bigCreatures && r.noCheapCreatures && i.cmc < 4 && pw < 4) return 'your deck notes say no cheap utility creatures'; }
+    if (r.bigCreatures && !(i.cmc >= 5 && (pw >= 5 || i.cmc >= 6))) return say('bigCreatures', 'every creature should be a big, high-impact one', 'your polymorph spells should only hit big creatures');
+    if (!r.bigCreatures && r.noCheapCreatures && i.cmc < 4 && pw < 4) return say('noCheapCreatures', 'no cheap utility creatures', 'a cheap creature is a bad hit for your polymorph spells'); }
   if (r.noExtraTurns && i.flags.includes('T')) return 'your deck notes say no extra turns';
   if (r.noMLD && /destroy all lands|each player sacrifices [^.]*lands/.test(t)) return 'your deck notes say no land destruction';
   if (r.noStax && /(costs? \{\d\} more|can't untap|don't untap)/.test(t) && i.ptype!=='instant' && i.ptype!=='sorcery') return 'your deck notes say no stax';
+  if (r.companion && !r.companion.ok(i)) return `it breaks your companion’s rule (${r.companion.name}: ${r.companion.say})`;
+  if (r.budget && i.price!=null && i.price > r.budget && ownedQ(i.name) <= 0) return `it costs more than your budget of $${r.budget} a card`;
   return '';
 }
 // a deck card the notes build around: the planner won't cut it to make room
@@ -2020,7 +2096,7 @@ function pickReplacementOld(d, addName, exclude){
 const CMD_HOOKS = [['sacrifice a land',/sacrific\w* (a|another|target) land|sacrifice .{0,20}lands?\b/], ['lands entering',/land enters|landfall/], ['gaining life',/you gain life|gain \d+ life|lifelink/], ['+1/+1 counters',/\+1\/\+1 counter/], ['tokens',/create .{0,40}token/], ['creatures dying',/dies|died/], ['casting big creatures',/power 4 or greater|total power/], ['equipment',/equip/], ['the graveyard',/from your graveyard/]];
 const PCTX = new Map();
 function planCtx(d){
-  const key = [deckSig(d), !!TEXTS, !!EDH, EDH&&Object.keys(EDH.commanders).length, d.simReport&&d.simReport.at, d.bracket, goalBr(d), JSON.stringify(d.likes||{}), (d.review&&d.review.at)||0, d.analysis?.at||0, d.strategy||''].join('|');
+  const key = [deckSig(d), !!TEXTS, !!EDH, EDH&&Object.keys(EDH.commanders).length, d.simReport&&d.simReport.at, d.bracket, goalBr(d), JSON.stringify(d.likes||{}), (d.review&&d.review.at)||0, d.analysis?.at||0, d.strategy||'', JSON.stringify(d.ruleOff||{})].join('|');
   const hit = PCTX.get(d.id); if (hit && hit.key===key) return hit.val;
   const st = deckStatus(d); const all = [...d.cards.cmd, ...d.cards.main]; const ms = manaStats(all); const edh = edhOf(d);
   const cmdText = TEXTS ? d.cards.cmd.map(c=>(TEXTS.get(norm(c.name))||'').toLowerCase()).join(' ') : '';
@@ -2029,7 +2105,7 @@ function planCtx(d){
     hooks: CMD_HOOKS.filter(([,re])=>re.test(cmdText)), themes: Object.entries(st.themes).filter(([,v])=>v>=6).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>k), tribe:[...tribeOf(d)],
     comboPieces: new Set(cs.have.filter(c=>!comboBreaks(d, c)).flatMap(c=>c.cards.map(norm))), comboAdds: new Map(cs.near.filter(c=>!comboBreaks(d, c)).map(c=>[norm(c.add.name), c])),
     swing: new Set(((simFresh(d) && d.simReport.swing) || []).map(x=>norm(x.name))), keep: keepSet(d), sn: simFresh(d) ? simNeeds(d) : {}, cmd: new Set(d.cards.cmd.map(c=>norm(c.name))),
-    goal: goalBr(d), rules: deckRules(d), noteBreaks: i=>noteBreaks(d, i), noteCore: i=>noteCore(d, i)};
+    goal: goalBr(d), rules: deckRules(d), noteBreaks: i=>noteBreaks(d, i), noteCore: i=>noteCore(d, i), avg: avgOf(d)};
   if (val.rules.noCombos){ val.comboAdds = new Map(); }
   PCTX.set(d.id, {key, val}); return val;
 }
@@ -2039,6 +2115,7 @@ function cardWorth(ctx, i, mode, roles){
   roles = roles || ctx.st.roles; const k = norm(i.name); let v = 0; const notes = []; let need = null;
   const e = ctx.real ? ctx.edh.map.get(k) : null;
   if (ctx.real){ const inc = e ? e.inc : 0; v += 3*inc/100 + 2*Math.max(0, e ? e.syn : 0); notes.push(inc ? `in ${inc}% of ${ctx.cmdN} decks` : `rarely played with ${ctx.cmdN}`); }
+  if (ctx.avg && ctx.avg.set.has(k)){ v += 0.6; notes.push(`in EDHREC’s average ${ctx.cmdN} deck`); }
   // how good the card is anywhere in Commander: a top-300 card is a staple for a reason
   const q = 1.6*sat(4.4-Math.log10(i.rank||99999), 0, 2.2); v += ctx.real ? q : q*1.6; if (i.rank && i.rank<=400) notes.push(`a Commander staple (#${i.rank} on EDHREC)`);
   if (i.ptype==='land'){
@@ -2509,6 +2586,7 @@ async function sendChat(d, text){ await edhReady(d);
   loadTexts();
   const a = d.analysis;
   const ctx = `You are a friendly, expert Commander (EDH) deck-building coach chatting with a player about one of their decks. The goal is a better all-around deck, not one built to counter specific friends. Be concrete and concise: short paragraphs or bullet lists, card names in **bold**. Avoid taking cards out of the player's other decks; prefer spare cards from their collection, or suggest buying a second copy of cheap cards. Before recommending a card, use search_cards to check whether the player owns it, that it fits the color identity, and its price tier. Use card_text when you are unsure what a card does (new cards especially). When you recommend an add, say which card in the deck it should replace.
+ONE SET OF RECOMMENDATIONS: the Plan tab, the Overview, the Roast, the Playtest and this chat must agree. When the player asks what to add or cut, start from the CURRENT PLAN above: name its swaps and say why. Only bring a card from outside the plan when you have a concrete reason the plan misses it, say it isn't in their plan yet, and put it in with update_plan so the planner checks it. Never recommend a card that breaks the deck's constraints or notes (the app labels every card you name with where it stands in the plan, so a card it rules out will show as Not for this deck).
 CHANGING THE PLAN: you can change the player's Plan tab with update_plan. ${cpAsk()?'The player asked to approve each change: your changes show under your reply with an Apply button and nothing changes until they press it.':'The player gave you permission to change the plan: your changes apply at once and show under your reply with an Undo button.'}
 - When you recommend specific adds or cuts, call update_plan with them ("add" with "replaces" and "swap_reason"; "cut" for a straight cut).
 - Adjust the plan to the conversation: when the player asks for a swap, agrees to one, wants a different card cut, wants a swap gone, doesn't want a card, or wants to keep a card, make that change ("change_cut", "remove", "skip", "lock", "unlock").
@@ -2872,7 +2950,7 @@ function cardOfTheDay(){
   let seed=0; for (const ch of day) seed=(seed*31+ch.charCodeAt(0))>>>0;
   const pool = [];
   for (const c of S.collection.values()){ if (!spareOf(c.name)) continue; const i=card(c.name); if (!i || /Basic/.test(i.type) || i.flags.includes('B') || i.ptype==='land' || !i.rank || i.rank>6000) continue;
-    const fits = S.decks.filter(d=>{ const ci=ciOf(d); return d.cards.cmd.length && ci.size && ![...i.ci].some(ch=>!ci.has(ch)) && ![...d.cards.cmd,...d.cards.main].some(x=>norm(x.name)===norm(i.name)); });
+    const fits = S.decks.filter(d=>{ const ci=ciOf(d); return d.cards.cmd.length && ci.size && ![...i.ci].some(ch=>!ci.has(ch)) && ![...d.cards.cmd,...d.cards.main].some(x=>norm(x.name)===norm(i.name)) && !noteBreaks(d, i); });
     if (fits.length) pool.push({i, fits}); }
   if (!pool.length) return null;
   pool.sort((a,b)=>a.i.name.localeCompare(b.i.name));
@@ -4116,6 +4194,36 @@ function benchmarks(d){
 }
 function gradeRing(g, big){ const i = g ? GRADES.indexOf(g) : -1; const frac = i<0 ? 0 : (7-i)/7; const cls = gradeCls(g); const R = big?26:22, C = 2*Math.PI*R, sz = big?64:54;
   return `<span class="ring ${cls} ${big?'big':''}" aria-hidden="true"><svg viewBox="0 0 ${sz} ${sz}" width="${sz}" height="${sz}"><circle cx="${sz/2}" cy="${sz/2}" r="${R}" class="trk"/><circle cx="${sz/2}" cy="${sz/2}" r="${R}" class="val" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 ${sz/2} ${sz/2})"/></svg><b>${g||'–'}</b></span>`; }
+/* One answer, everywhere: where a card stands in this deck's plan. The Plan, Overview, Roast, Playtest, Card of the day and
+   Claude's chat replies all show this same verdict, so no tab recommends a card another tab ranks out or the deck's rules forbid. */
+function planVerdict(d, name){
+  const i = card(name); if (!i || dbStatus!=='ok' || !d.cards.cmd.length) return null; const k = norm(i.name);
+  const rows = planRows(d).rows || []; const inPlan = rows.filter(IN_PLAN);
+  if (d.cards.cmd.some(c=>norm(c.name)===k)) return {k:'deck', t:'Your commander'};
+  if (!isBasic(i.name) && d.cards.main.some(c=>norm(c.name)===k)){ const r = inPlan.find(x=>x.rp && norm(x.rp.name)===k); return r ? {k:'cut', t:`Your plan cuts it for ${r.s.card}`} : {k:'deck', t:'In the deck'}; }
+  if ([...i.ci].some(ch=>!ciOf(d).has(ch))) return {k:'no', t:'Outside this deck’s colors'};
+  const ix = inPlan.findIndex(x=>norm(x.s.card)===k);
+  if (ix >= 0){ const r = inPlan[ix]; return {k:'plan', short:`In plan #${ix+1}`, t:`In your plan (#${ix+1}${r.rp?`, for ${r.rp.name}`:''})`}; }
+  const nb = noteBreaks(d, i); if (nb) return {k:'no', t:`Not for this deck: ${nb}`};
+  const st = deckStatus(d); const br = bracketBreaks(d, i, st.gc.length, st.extraTurns.length); if (br) return {k:'no', t:`Breaks your target bracket (${br})`};
+  if (avoidSet(d).has(k)) return {k:'no', t:'You asked not to see it'};
+  const r = rows.find(x=>norm(x.s.card)===k);
+  if (r && r.conf==='more') return {k:'next', t:'Next in line in your plan'};
+  if (r && r.conf==='call') return {k:'no', t:r.note || 'Your plan leaves it out'};
+  if (d.suggestions.some(x=>x.kind==='add' && norm(x.card)===k && x.status==='dismissed')) return {k:'skip', t:'You skipped it (Declined list)'};
+  return {k:'out', t:'Not in your plan yet: Add to plan to test it'};
+}
+const VERDICT_CLS = {plan:'good', next:'acc', cut:'warn', no:'bad', skip:'', deck:'', out:''};
+function verdictTag(d, name){ const v = planVerdict(d, name); if (!v) return '';
+  return `<span class="pill vtag ${VERDICT_CLS[v.k]||''}" title="${esc(v.t)}">${esc(v.short || (v.k==='no' ? 'Not for this deck' : v.k==='out' ? 'Not in plan' : v.k==='next' ? 'Next in line' : v.k==='skip' ? 'Skipped' : v.t))}</span>`; }
+// under a Claude reply: the cards it named that aren't in the deck, each with the plan's verdict, so chat never contradicts the Plan tab
+function chatVerdicts(d, text){
+  if (!text || dbStatus!=='ok' || !d.cards.cmd.length) return ''; const inD = new Set([...d.cards.cmd, ...d.cards.main].map(c=>norm(c.name)));
+  const seen = new Set(); const out = [];
+  for (const k of namesIn(text)){ if (seen.has(k) || inD.has(k) || isBasic(k)) continue; seen.add(k); const v = planVerdict(d, k); if (v && v.k!=='deck') out.push([card(k).name, v]); if (out.length >= 8) break; }
+  if (!out.length) return '';
+  return `<div class="chatv small"><span class="muted">Where these stand in your plan:</span> ${out.map(([n, v])=>`<span class="cv">${cl(n)} <span class="pill vtag ${VERDICT_CLS[v.k]||''}" title="${esc(v.t)}">${esc(v.t)}</span></span>`).join(' ')}</div>`;
+}
 // How to raise one benchmark: what's already in the plan for it, and the best cards for this deck that would help
 function benchFix(d, item){
   if (dbStatus!=='ok') return '';
@@ -4145,7 +4253,7 @@ function benchFix(d, item){
   if (!how && !cands.length && !already.length) return '';
   return `<div class="bfixbox"><div class="eyebrow">How to improve it</div><p class="small" style="margin:4px 0">${esc(how)}</p>
     ${already.length?`<p class="small" style="margin:4px 0"><b>Already in your plan:</b> ${already.map(r=>`${cl(r.s.card)}${r.rp?` <span class="muted">for ${esc(r.rp.name)}</span>`:''}`).join(', ')}</p>`:''}
-    ${cands.length?`<div class="bcands">${cands.map(f=>`<div class="bcand">${thumb(f.c.name)}<div style="min-width:0;flex:1"><div>${cl(f.c.name)} ${priceTag(f.c.price)}</div><div class="muted small">${esc(f.own)}${f.why[0]?` · ${esc(f.why[0])}`:''}</div></div><button class="btn sm" data-act="gf-plan" data-n="${esc(f.c.name)}">Add to plan</button></div>`).join('')}</div>`:''}
+    ${cands.length?`<div class="bcands">${cands.map(f=>`<div class="bcand">${thumb(f.c.name)}<div style="min-width:0;flex:1"><div>${cl(f.c.name)} ${priceTag(f.c.price)} ${verdictTag(d, f.c.name)}</div><div class="muted small">${esc(f.own)}${f.why[0]?` · ${esc(f.why[0])}`:''}</div></div><button class="btn sm" data-act="gf-plan" data-n="${esc(f.c.name)}">Add to plan</button></div>`).join('')}</div>`:''}
     ${extra}</div>`;
 }
 function scorePanel(d, st){
@@ -4309,9 +4417,9 @@ function tabRoast(d){
       <p class="said">${esc(b.said)}</p><p class="muted small facts">${esc(b.facts)}</p>
       ${b.culprits&&b.culprits.length&&b.id!=='dead'?`<p class="small" style="margin:0"><b>Culprits:</b> ${b.culprits.slice(0,6).map(n=>cl(n)).join(', ')}</p>`:''}
       ${b.fixes.length?`<div class="rfixes"><span class="eyebrow">${b.summary?'The plan’s best swaps':'The plan answers it with'}</span>${b.fixes.slice(0,4).map(swapChip).join('')}${b.fixes.length>4?`<span class="muted small">and ${b.fixes.length-4} more</span>`:''}<button class="linkbtn small" data-act="tab" data-t="sugg">See them in the plan</button></div>`
-        : `<div class="rfixes none"><span class="small"><b>Nothing in the plan fixes this yet.</b> It needs ${esc(b.need)}.</span>${cands.length?`<div class="bcands">${cands.map(f=>`<div class="bcand">${thumb(f.c.name)}<div style="min-width:0;flex:1"><div>${cl(f.c.name)} ${priceTag(f.c.price)}</div><div class="muted small">${esc(f.own)}${f.why[0]?` · ${esc(f.why[0])}`:''}</div></div><button class="btn sm" data-act="gf-plan" data-n="${esc(f.c.name)}">Add to plan</button></div>`).join('')}</div>`:''}</div>`}
+        : `<div class="rfixes none"><span class="small"><b>Nothing in the plan fixes this yet.</b> It needs ${esc(b.need)}.</span>${cands.length?`<div class="bcands">${cands.map(f=>`<div class="bcand">${thumb(f.c.name)}<div style="min-width:0;flex:1"><div>${cl(f.c.name)} ${priceTag(f.c.price)} ${verdictTag(d, f.c.name)}</div><div class="muted small">${esc(f.own)}${f.why[0]?` · ${esc(f.why[0])}`:''}</div></div><button class="btn sm" data-act="gf-plan" data-n="${esc(f.c.name)}">Add to plan</button></div>`).join('')}</div>`:''}</div>`}
     </div>`; };
-  const ask = `Roast my deck ${d.name}. Be funny and brutally honest, but specific: name the cards that are letting it down and the weak spots below, then tell me the three changes that would fix the worst of it.`;
+  const ask = `Roast my deck ${d.name}. Be funny and brutally honest, but specific: name the cards that are letting it down and the weak spots below, then point to the three swaps in my current plan that fix the worst of it (if the plan has nothing for one, say what it is missing, within my deck's rules).`;
   return `<div class="panel roast">
     <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:240px"><div class="eyebrow">Roast my deck</div><h2>${roastVerdict(d, R)}</h2>
       <p class="muted small" style="margin:4px 0 0">Every burn comes from something the app measured: the benchmarks, the mana, ${R.sim?'and the playtest':'and (once it finishes) the playtest'}. ${R.burns.length?`The plan already answers ${fixed} of ${R.burns.length}; each swap there says which one it fixes.`:''}</p></div>
@@ -5018,6 +5126,7 @@ function tabSugg(d){
     ${planSection(d, 'own', I.ownR, rows.filter(r=>r.own && r.conf==='more'))}
     ${planSection(d, 'buy', I.buyR, rows.filter(r=>!r.own && r.conf==='more'))}
     ${considerPanel(d)}
+    ${avgPanel(d)}
     ${calls.length?`<details class="panel morefits"><summary><b>Ideas that didn’t make it (${calls.length})</b> <span class="muted small">Suggestions the planner rates no better than the card they’d replace. Details shows why.</span></summary><div class="swaps">${calls.map(r=>swapRow2(d, r)).join('')}</div></details>`:''}
     <div class="row"><button class="linkbtn small" data-act="hist-tog">${S.f.show==='all'?'Hide':'Show'} applied and skipped</button></div>
     ${hist.length?`<section class="group"><div class="sugg">${hist.map(x=>suggItem(d,x)).join('')}</div></section>`:''}`;
@@ -5145,9 +5254,22 @@ function landSuggestions(d){
     list.push({add:x.f.c.name, own:x.f.own, spare:x.f.spare, price:x.f.c.price, cut:cut.name, why:`${cap(x.why.join(', ')||'a stronger land for this deck')}. Replaces ${cut.name}, which ${cut.why}.`}); }
   return {list, tapped, tapAfter: tapN, landsMatter, none: !cuts.length ? 'Every land in the deck is locked, planned or already a good one.' : 'No land you own or could buy clearly beats the ones in the deck.'};
 }
+// Plan tab: this deck next to EDHREC's average deck for the commander, every card tagged with the plan's verdict
+function avgPanel(d){
+  const av = avgOf(d); if (!av) return ''; const edh = edhOf(d); const inD = new Set([...d.cards.cmd, ...d.cards.main].map(c=>norm(c.name)));
+  const lack = av.cards.filter(n=>!inD.has(norm(n))); const mine = d.cards.main.filter(c=>!isBasic(c.name) && !av.set.has(norm(c.name))).map(c=>c.name);
+  const pct = Math.round(100*av.match/Math.max(1, av.n));
+  const order = {plan:0, next:1, out:2, skip:3, cut:4, no:5};
+  const lk0 = lack.map(n=>({n, v:planVerdict(d, n)})).filter(x=>x.v); const ruled = lk0.filter(x=>x.v.k==='no').length; const lk = lk0.filter(x=>x.v.k!=='no').sort((a,b)=>(order[a.v.k]??9)-(order[b.v.k]??9)).slice(0, 18);
+  return `<details class="panel avgdeck"><summary><b>Compared with EDHREC’s average deck</b> <span class="muted small">${av.match} of its ${av.n} cards are in yours (${pct}%)</span></summary>
+    <p class="small muted" style="margin:6px 0">The typical ${esc(edh?edh.name.split(',')[0]:'commander')} list from EDHREC. The plan counts it as one signal among many: it never outranks your deck rules, and staples that make games alike lose points for play experience.</p>
+    <div class="grid2"><div><div class="eyebrow">In the average deck, not in yours</div><ul class="list-plain small">${lk.map(x=>`<li>${cl(x.n)} ${verdictTag(d, x.n)}</li>`).join('') || '<li class="muted">Nothing: you run all of it.</li>'}</ul>${lack.length-ruled>lk.length?`<p class="muted small">and ${lack.length-ruled-lk.length} more</p>`:''}${ruled?`<p class="muted small">${ruled} more break your deck rules, so the plan leaves them out.</p>`:''}</div>
+    <div><div class="eyebrow">Your own picks (${mine.length})</div><p class="small" style="margin:4px 0">${mine.slice(0, 40).map(n=>cl(n)).join(', ')}${mine.length>40?'…':''}</p></div></div>
+  </details>`;
+}
 function landPanel(d){
   const L = landSuggestions(d); const own = L.list.filter(x=>x.spare), buy = L.list.filter(x=>!x.spare);
-  const row = x => `<div class="cfix"><span class="pl cut">− ${cl(x.cut)}</span><span class="muted">→</span><span class="pl add">+ ${cl(x.add)}</span> ${priceTag(x.price)} <span class="chip long">${esc(x.own)}</span><span class="small muted" style="flex:1 1 260px">${esc(x.why)}</span><button class="btn sm" data-act="land-plan" data-n="${esc(x.add)}" data-r="${esc(x.cut)}" data-why="${esc(x.why)}">Add to plan</button></div>`;
+  const row = x => `<div class="cfix"><span class="pl cut">− ${cl(x.cut)}</span><span class="muted">→</span><span class="pl add">+ ${cl(x.add)}</span> ${priceTag(x.price)} ${verdictTag(d, x.add)} <span class="chip long">${esc(x.own)}</span><span class="small muted" style="flex:1 1 260px">${esc(x.why)}</span><button class="btn sm" data-act="land-plan" data-n="${esc(x.add)}" data-r="${esc(x.cut)}" data-why="${esc(x.why)}">Add to plan</button></div>`;
   return `<div class="panel" style="display:flex;flex-direction:column;gap:10px">
     <div class="row"><h3 style="flex:1">Land suggestions</h3>${L.list.length>1?`<button class="btn sm primary" data-act="land-plan-all">Add all ${L.list.length} to the plan</button>`:''}</div>
     <p class="muted small" style="margin:0">Lands that fix colors, enter untapped or do a second job, each swapped for the weakest land you run, so the land count stays the same.</p>
@@ -6705,10 +6827,26 @@ function tabListRaw(d, st){
       <div class="tbl-wrap"><table><thead><tr><th>#</th><th>Card</th><th>Type</th><th class="r">MV</th><th>Roles & themes</th><th>Price</th></tr></thead><tbody>${sect('Commander',d.cards.cmd)}${sect('Deck',d.cards.main)}${sect('Maybeboard',d.cards.maybe)}</tbody></table></div></div>
   </div>`;
 }
+// Settings: the rules every suggestion follows, from your notes and detected in the list (each detected one can be switched off)
+function rulesPanel(d){
+  if (dbStatus!=='ok' || !d.cards.cmd.length) return '';
+  const r = deckRules(d); const L = r.list || {}; const off = d.ruleOff || {};
+  const fromNotes = []; if (r.src.noTutors==='notes') fromNotes.push('No tutors'); if (r.src.noCombos==='notes') fromNotes.push('No infinite combos');
+  if (r.src.bigCreatures==='notes') fromNotes.push('Big creatures only'); else if (r.src.noCheapCreatures==='notes') fromNotes.push('No cheap utility creatures');
+  if (r.noExtraTurns) fromNotes.push('No extra turns'); if (r.noMLD) fromNotes.push('No land destruction'); if (r.noStax) fromNotes.push('No stax');
+  for (const k of r.avoid) fromNotes.push(`Never ${card(k)?.name||k}`);
+  const det = Object.keys(LIST_RULES).filter(k=>L[k]);
+  if (!fromNotes.length && !det.length) return `<div class="field"><label>Deck rules</label><p class="muted small" style="margin:0">No constraints found in your notes or the list. Write any in the notes above (for example “no tutors” or “no cheap creatures”), and every suggestion, the plan and Claude will follow them.</p></div>`;
+  return `<div class="field"><label>Deck rules every suggestion follows</label>
+    <div class="chips rules">${fromNotes.map(t=>`<span class="pill acc" title="From your notes">${esc(t)}</span>`).join('')}
+    ${det.map(k=>`<button class="pill rulechip ${off[k]?'off':'good'}" data-act="rule-toggle" data-v="${k}" aria-pressed="${off[k]?'false':'true'}" title="${esc(L[k].why)}. Click to ${off[k]?'turn it back on':'turn it off'}.">${off[k]?'○':'✓'} ${esc(LIST_RULES[k])}${k==='budget'?` ($${L.budget.cap})`:k==='companion'?` (${esc(L.companion.name)})`:''}</button>`).join('')}</div>
+    <p class="muted small" style="margin:4px 0 0">${fromNotes.length?'Purple ones come from your notes. ':''}${det.length?'Green ones were detected from the list itself; click one to switch it off if it isn’t a rule for you. ':''}The plan, every tab and Claude skip cards that break them.</p></div>`;
+}
 function tabSettings(d){
   return `<div class="panel" style="display:flex;flex-direction:column;gap:14px;max-width:780px">
     <div class="field"><label for="st-name">Deck name</label><input id="st-name" value="${esc(d.name)}"></div>
     <div class="field"><label for="st-strategy">Notes for Claude: game plan, what bugs you, what you enjoy</label><textarea id="st-strategy" placeholder="e.g. Feels unfocused. Gets big but can’t close games. No recursion after wipes.">${esc(d.strategy)}</textarea></div>
+    ${rulesPanel(d)}
     <div class="field"><label for="st-bracket">Target bracket</label><select id="st-bracket"><option value="0" ${goalBr(d)?'':'selected'}>No limit: as strong as possible</option>${[1,2,3,4,5].map(b=>`<option value="${b}" ${goalBr(d)===b?'selected':''}>${b} · ${BRACKETS[b]}</option>`).join('')}</select>
       <p class="muted small" style="margin:4px 0 0">${goalBr(d)?`Bracket ${goalBr(d)} allows ${esc(BR_SAY[goalBr(d)])}. The plan, the card suggestions and Claude keep the deck inside it and push it toward the top of the bracket (power about ${BR_POWER[goalBr(d)][0]}–${BR_POWER[goalBr(d)][1]}); the playtest seats it at a bracket ${goalBr(d)} table.`:'Every plan aims for the highest win rate, using your own cards first and then the best cards to buy. Pick a bracket to build for your playgroup instead.'} It plays like bracket ${deckStatus(d).bracket.est} now.</p></div>
     <p class="muted small" style="margin:0">Options for all decks, like automatic re-analysis, are in <button class="linkbtn" data-act="go" data-v="settings">Settings</button>.</p>
@@ -6735,7 +6873,7 @@ function md(s){
 }
 function chatMsgs(d){
   if (!d.chat.length) return `<div class="muted" style="font-size:13px">Ask anything about this deck: how to close out games, what to cut, which playstyle suits it, which cards from your collection fit. Claude can change the Plan tab for you: add swaps, change what a swap cuts, take swaps out, skip cards or lock the ones you love. Each change shows here with Undo.</div>`;
-  return d.chat.map(m=>`<div class="msg ${m.role}">${m.role==='user'?esc(m.content).replace(/\n/g,'<br>'):(m.content?md(m.content):'<span class="working"><span class="spin"></span>Thinking…</span>')}${(m.tools||[]).map(t=>`<div class="tool">↳ ${esc(t)}</div>`).join('')}${cpActs(m)}</div>`).join('');
+  return d.chat.map(m=>`<div class="msg ${m.role}">${m.role==='user'?esc(m.content).replace(/\n/g,'<br>'):(m.content?md(m.content)+chatVerdicts(d, m.content):'<span class="working"><span class="spin"></span>Thinking…</span>')}${(m.tools||[]).map(t=>`<div class="tool">↳ ${esc(t)}</div>`).join('')}${cpActs(m)}</div>`).join('');
 }
 function chatInner(d){
   const dis = claudeOff();
@@ -6931,6 +7069,7 @@ document.addEventListener('click', e => {
       if (!nx){ toast('No other card to suggest'); break; } d.maybeRep=d.maybeRep||{}; d.maybeRep[k]={n:nx.name, s:nx.src}; saveDeck(d); render(); break; }
     case 'whytog': { const id=b.dataset.id; if (S.whyOpen.has(id)) S.whyOpen.delete(id); else S.whyOpen.add(id); render(); break; }
     case 'deep': { const s=sg(); if (s) deepExplain(d,s); break; }
+    case 'rule-toggle': { const k = b.dataset.v; d.ruleOff = {...(d.ruleOff||{})}; if (d.ruleOff[k]) delete d.ruleOff[k]; else d.ruleOff[k] = true; saveDeck(d); render(); toast(d.ruleOff[k] ? `${LIST_RULES[k]} is off for this deck` : `${LIST_RULES[k]} is on again`, false, 'The plan re-ranks with it.'); break; }
     case 'fit-add': case 'fit-maybe': { const n=b.dataset.n; if (act==='fit-add') addTo(d.cards.main,n,1); else addTo(d.cards.maybe,n,1); saveDeck(d); render(); toast(`${n} added to the ${act==='fit-add'?'deck':'maybeboard'}`); break; }
     case 'fit-more': S.fit.limit=Math.min(60, S.fit.limit+12); render(); break;
     case 'gf-add': { const n=b.dataset.n; addTo(d.cards.main,n,1); removeFrom(d.cards.maybe,n,1); for (const x of d.suggestions) if (x.status==='open' && x.kind==='add' && norm(x.card)===norm(n)){ x.status='applied'; } saveDeck(d); render(); toast(`Added ${n}. The deck has ${deckStatus(d).total} cards.`); break; }
@@ -7126,7 +7265,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, listRules, planVerdict, chatVerdicts, avgOf, avgPanel, rulesPanel, COMPANIONS, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date

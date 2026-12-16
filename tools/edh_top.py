@@ -7,6 +7,8 @@ The app loads the index, then only the shard for the commander in front of it.
 Usage: python3 tools/edh_top.py [count=400]   (run from the repository root)
 """
 import json, os, re, sys, time, unicodedata, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from edh_avg import add_avg
 
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 1000
 OUT = 'edh'; CACHE = '.edh_cache'; SHARDS = 64
@@ -97,6 +99,7 @@ for i, cmd in enumerate(todo):
     combos = sorted(uniq.values(), key=lambda c: (-min(inc.get(n, 0) for n in c['cards'] if n != cmd) if [n for n in c['cards'] if n != cmd] else 0, -c['pop']))[:40]
     sh = h(key)
     shards[sh][key] = {'name': cmd, 'decks': total, 'cards': lst, 'themes': themes, 'combos': combos}
+    add_avg(get, s, key, shards[sh][key], lambda n: n in cards or n.split(' // ')[0] in front, CACHE)   # EDHREC's Average Deck (tools/edh_avg.py)
     index[key] = [cmd, total, sh]
     if i % 25 == 0: print(i, cmd, total, len(lst), 'cards', len(combos), 'combos', file=sys.stderr, flush=True)
 
