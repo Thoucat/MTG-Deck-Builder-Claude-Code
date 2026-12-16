@@ -576,16 +576,61 @@ details.diffbox>summary{cursor:pointer}
 .oddsbig .num{font:700 40px var(--f-display);color:var(--accent)}
 .news{display:flex;flex-direction:column;gap:10px;border-color:color-mix(in srgb,var(--accent-2) 50%,var(--line))}
 .dgroup{display:flex;flex-direction:column;gap:8px}
-.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:12px}
-.dtile{display:flex;flex-direction:column;gap:3px;min-width:0}
-.dtile .dimg{all:unset;box-sizing:border-box;cursor:pointer;display:block;width:100%;aspect-ratio:63/88;border-radius:7px;background:var(--sunk) center/cover no-repeat;border:1px solid var(--line);transition:transform .12s}
-.dtile .dimg:hover{transform:translateY(-2px)}
-.dtile .dimg:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.dtile .dimg.gfnoimg{display:grid;place-items:center;padding:8px;text-align:center;font-size:12px;color:var(--muted)}
-.dtile.locked .dimg{box-shadow:0 0 0 2px var(--accent)}
-.dcap{display:flex;align-items:flex-start;gap:2px;min-width:0}
-.dname{flex:1;min-width:0;font-size:12.5px;font-weight:500;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.dmeta{font-size:11.5px;color:var(--muted)}
+.cv-wrap{display:flex;flex-direction:column;gap:12px}
+.cv-bar{gap:8px}
+.cv-add{position:relative;margin:0}
+.cv-add input{width:100%;box-sizing:border-box}
+.cv-res{display:flex;flex-direction:column;position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:8;background:var(--panel,var(--bg));border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.25);max-height:340px;overflow:auto}
+.cv-res:empty,.cv-res[hidden]{display:none}
+.cv-opt{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line)}
+.cv-opt:last-child{border-bottom:0}
+.cv-optn{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cv-res-empty{padding:10px}
+.cv{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.cv-cols{columns:150px auto;column-gap:14px}
+.cv-grp{break-inside:avoid;display:inline-block;width:100%;margin:0 0 18px}
+.cv-h{display:flex;align-items:baseline;gap:6px;margin:0 0 6px;font-size:12.5px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--muted)}
+.cv-h .num{color:var(--accent-2);font-weight:700}
+.cv-stack{display:flex;flex-direction:column;padding-bottom:2px}
+.cst{all:unset;box-sizing:border-box;position:relative;display:block;width:100%;aspect-ratio:63/88;flex:none;border-radius:5.5%/4%;cursor:pointer;background:linear-gradient(160deg,var(--sunk),color-mix(in srgb,var(--accent) 16%,var(--sunk))) center/cover no-repeat;border:1px solid color-mix(in srgb,var(--fg) 18%,var(--line));box-shadow:0 -2px 6px rgba(0,0,0,.18);transition:transform .12s ease,box-shadow .12s ease}
+.cst + .cst{margin-top:-121%}
+.cst.hasimg{background-size:cover;background-position:center}
+.cst:hover,.cst:focus-visible{z-index:3;transform:translateY(-6px) scale(1.03);box-shadow:0 10px 26px rgba(0,0,0,.4)}
+.cst:focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
+.cst.sel{box-shadow:0 0 0 3px var(--accent-2),0 -2px 6px rgba(0,0,0,.18)}
+.cst.sel:hover{box-shadow:0 0 0 3px var(--accent-2),0 10px 26px rgba(0,0,0,.4)}
+.cst-fb{position:absolute;inset:0;display:flex;flex-direction:column;gap:2px;padding:5px 7px;overflow:hidden}
+.cst.hasimg .cst-fb{display:none}
+.cst-nm{font:600 11.5px/1.2 var(--f-body,inherit);color:var(--fg);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-right:2px}
+.cst-cost{font-size:10px;line-height:1}
+.cst-ty{font-size:10px;color:var(--muted);margin-top:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cst-chips{position:absolute;left:-5px;top:-5px;display:flex;gap:3px;z-index:1}
+.cst-chip{min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;border-radius:10px;display:grid;place-items:center;font:700 11px/1 var(--f-body,inherit);background:var(--bg);color:var(--fg);border:1px solid var(--line);box-shadow:0 1px 3px rgba(0,0,0,.3)}
+.cst-chip.q{background:var(--accent);color:var(--accent-fg);border-color:transparent}
+.cst-chip.cut{background:var(--bad);color:#fff;border-color:transparent}
+.cv-grp.maybe .cst{opacity:.78;border-style:dashed}
+.cv-grp.maybe .cst:hover,.cv-grp.maybe .cst.sel{opacity:1}
+.cv-insp{position:sticky;top:56px;display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--sunk);max-height:calc(100vh - 70px);overflow:auto;box-sizing:border-box}
+.cv-insp.empty{align-items:center;text-align:center;padding:28px 18px}
+.cv-ph{font-size:40px;opacity:.35;line-height:1}
+.cv-top{gap:6px}
+.cv-big{width:100%;max-width:250px;align-self:center;aspect-ratio:63/88;border-radius:4.8%/3.5%;background:linear-gradient(160deg,var(--bg),color-mix(in srgb,var(--accent) 18%,var(--bg))) center/cover no-repeat;border:1px solid var(--line);display:grid;place-items:center;text-align:center;padding:10px;box-sizing:border-box}
+.cv-big .cst-nm{white-space:normal;font-size:14px}
+.cv-cost{font-size:13px;font-weight:400;white-space:nowrap}
+.cv-or{font-size:13px;padding:10px 12px;background:var(--bg)}
+.cv-facts{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.cv-note{font-size:13px;padding:8px 10px;border-radius:8px;background:color-mix(in srgb,var(--bad) 12%,transparent);border:1px solid color-mix(in srgb,var(--bad) 35%,transparent)}
+.cv-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.cv-qty{display:inline-flex;align-items:center;gap:8px;margin-right:4px}
+.cv-qty .num{min-width:2ch;text-align:center;font-weight:700}
+@media (max-width:900px){
+  .cv{grid-template-columns:minmax(0,1fr)}
+  .cv-insp.empty{display:none}
+  .cv-insp{position:fixed;left:8px;right:8px;bottom:8px;top:auto;z-index:40;max-height:62vh;background:var(--bg);box-shadow:0 -10px 40px rgba(0,0,0,.45)}
+  .cv-big{max-width:120px}
+  .cv.has-sel .cv-cols{padding-bottom:62vh}
+}
+@media (max-width:520px){.cv-cols{columns:2;column-gap:10px}.cst-nm{font-size:10.5px}}
 .editbox summary{cursor:pointer;list-style:none}
 .editbox summary::-webkit-details-marker{display:none}
 .editbox summary::before{content:'▸ ';color:var(--muted)}
@@ -971,7 +1016,10 @@ function openCard(name){
     if (!imgs){ box.innerHTML = `<div class="ph">No image bundled for this card. Open it on Scryfall to see it.</div>`; return; }
     let i=0; const show=()=>{ box.innerHTML = `<img src="${imgs[i]}" alt="${esc(nm)}${imgs.length>1?(i?' (back face)':' (front face)'):''}">${imgs.length>1?`<button class="btn sm" data-flip>Show ${i?'front':'back'} face</button>`:''}`; const f=box.querySelector('[data-flip]'); if (f) f.onclick=()=>{ i=1-i; show(); }; }; show(); });
 }
-document.addEventListener('keydown', e=>{ if (e.key==='Escape' && modalEl) closeCard(); });
+document.addEventListener('keydown', e=>{ if (e.key!=='Escape') return; if (modalEl){ closeCard(); return; }
+  const d = curDeck(); if (!d || S.tab!=='list' || !e.target.closest) return;
+  if (e.target.id==='cv-q' && e.target.value){ e.target.value=''; S.cvQ=''; const r=$('#cv-res'); if (r) r.innerHTML=''; return; }
+  if (S.cvSel && S.cvSel[d.id] && e.target.closest('.cv')){ const n = S.cvSel[d.id]; delete S.cvSel[d.id]; render(); const el = [...document.querySelectorAll('.cst')].find(x=>x.dataset.n===n); if (el) el.focus(); } });
 document.addEventListener('toggle', e=>{ if (e.target.classList && e.target.classList.contains('calls')) S.callsOpen = e.target.open; if (e.target.classList && e.target.classList.contains('splurge')) S.splurgeOpen = e.target.open; if (e.target.classList && e.target.classList.contains('morefits')) S.moreOpen = e.target.open; if (e.target.classList && e.target.classList.contains('fbox')){ if (e.target.classList.contains('fitf')) S.fitFiltersOpen = e.target.open; else S.filtersOpen = e.target.open; } if (e.target.classList && e.target.classList.contains('mbench')) S.mbenchOpen = e.target.open; if (e.target.classList && e.target.classList.contains('editbox')) S.editOpen = e.target.open; if (e.target.classList && e.target.classList.contains('revmore')) S.revOpen = e.target.open; }, true);
 
 /* ---------- parsing ---------- */
@@ -2672,7 +2720,7 @@ function queueRetarget(d){
 }
 
 /* ---------- undo: every change to a deck can be taken back, newest first; the history is saved with the deck ---------- */
-const UNDO_ACTS = new Set(['cp-apply','cp-undo','revive','revive-now','revive-all','lock','cons-swap','cons-plan','cons-add','plan-keep','trim-cut','trim-maybe','trim-all','gf-swap','gf-dismiss','gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','land-plan','land-plan-all','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext']);
+const UNDO_ACTS = new Set(['cp-apply','cp-undo','revive','revive-now','revive-all','lock','cons-swap','cons-plan','cons-add','plan-keep','trim-cut','trim-maybe','trim-all','gf-swap','gf-dismiss','gl-save','gl-del','ver-restore','colorfix','colorfix-all','gf-plan','land-plan','land-plan-all','gf-add','gf-maybe','apply','swap','swap-plan','swap-group','maybe','dismiss','reopen','apply-all','dismiss-dir','nextrep','altuse','pb-keep','pb-skip','pb-alt','cfix','cfix-all','tapfix','setpath','unkeep-rev','unlike','list-save','cprof','fit-add','fit-maybe','madd','mremove','mswap','mnext','cv-add','cv-rm','cv-inc','cv-dec','cv-move']);
 function undoSnap(d){ return {cards:JSON.stringify(d.cards), sugg:new Map(d.suggestions.map(x=>[x.id, JSON.stringify(x)])), ids:d.suggestions.map(x=>x.id), likes:JSON.stringify(d.likes||null), maybeRep:JSON.stringify(d.maybeRep||{}), review:JSON.stringify(d.review||null), path:d.path||null, curveProfile:d.curveProfile||null, recFrom:d.recFrom||null, games:JSON.stringify(d.games||[]), bracket:d.bracket, powerGoal:d.powerGoal||null, goalBr:goalBr(d), sig:d.analysis?d.analysis.sig:null}; }
 function undoRecord(d, b, label){
   const e = {at:Date.now(), label:String(label||'Last change').slice(0,160)}; let any=false;
@@ -6575,26 +6623,73 @@ function deckGroups(d, by){
   const cards = d.cards.main.map(c=>({c, i:card(c.name)}));
   const key = x => { if (!x.i) return 'Not found'; if (by==='mv') return x.i.ptype==='land' ? 'Lands' : `Mana value ${Math.min(7, Math.round(x.i.cmc))}${x.i.cmc>=7?'+':''}`;
     if (by==='role'){ if (x.i.ptype==='land') return LABEL.land; const r = ['finisher','removal','sweeper','interaction','protection','recursion','draw','ramp','tutor'].find(t=>x.i.tags.includes(t)); return r ? LABEL[r] : 'Synergy & threats'; }
-    return cap(x.i.ptype)+'s'; };
+    return x.i.ptype==='sorcery' ? 'Sorceries' : cap(x.i.ptype)+'s'; };
   const g = new Map(); for (const x of cards){ const k = key(x); if (!g.has(k)) g.set(k, []); g.get(k).push(x); }
   const order = by==='mv' ? k => k==='Lands' ? 99 : parseInt(k.replace(/\D/g,''),10)||0 : by==='role' ? k => k===LABEL.land ? 99 : 0 : k => ({Creatures:0,Instants:1,Sorceries:2,Artifacts:3,Enchantments:4,Planeswalkers:5,Battles:6,Lands:9}[k] ?? 7);
   return [...g.entries()].sort((a,b)=>order(a[0])-order(b[0]) || b[1].length-a[1].length).map(([k, arr])=>[k, arr.sort((a,b)=>(a.i?.cmc||0)-(b.i?.cmc||0) || a.c.name.localeCompare(b.c.name))]);
 }
-function dtile(d, c, i){
-  const k = norm(c.name); const img = IMG_INDEX && IMG_INDEX.has(k);
-  return `<div class="dtile ${isLocked(d, c.name)?'locked':''}"><button type="button" class="cardlink dimg ${img?'ptcard':'gfnoimg'}" data-card="${esc(c.name)}" ${img?`data-img="${esc(k)}"`:''} aria-label="${esc(c.name)} details">${img?'':`<span>${esc(c.name)}</span>`}</button>
-    <div class="dcap"><span class="dname">${c.q>1?`<b>${c.q}×</b> `:''}${esc(c.name)}</span>${isCmdName(d, c.name)?'':lockBtn(d, c.name)}</div>
-    <div class="dmeta">${i?`${i.ptype==='land'?'Land':'MV '+i.cmc} ${priceTag(i.price)}${i.flags.includes('G')?' <span class="pill warn">GC</span>':''}`:'<span class="pill bad">not found</span>'}</div></div>`;
+/* ---------- decklist: Cards view, stacked by group, with a card panel to change the deck ---------- */
+function cvBoard(d, n){ const k = norm(n); for (const b of ['cmd','main','maybe']){ const c = d.cards[b].find(x=>norm(x.name)===k); if (c) return {b, c}; } return null; }
+function cvSel(d){ const n = (S.cvSel||{})[d.id]; if (!n) return null; const f = cvBoard(d, n); return f ? {name:f.c.name, ...f} : null; }
+// cards the current plan cuts, and what each one makes room for
+function cvPlanCuts(d){ const m = new Map(); if (dbStatus!=='ok' || !d.cards.cmd.length || !d.suggestions.length) return m;
+  try{ for (const r of planRows(d).rows) if (IN_PLAN(r) && r.rp) m.set(norm(r.rp.name), r.s.card); }catch(e){} return m; }
+function cvCard(d, c, i, board, sel, cuts){
+  const k = norm(c.name); const img = IMG_INDEX && IMG_INDEX.has(k); const u = img && imgReady.get(k);
+  const lk = board!=='cmd' && isLocked(d, c.name), cut = board==='main' && cuts.get(k);
+  const chips = [c.q>1?`<span class="cst-chip q">${c.q}×</span>`:'', lk?'<span class="cst-chip" title="Locked">🔒</span>':'', cut?`<span class="cst-chip cut" title="Your plan swaps this for ${esc(cut)}">−</span>`:'', !i?'<span class="cst-chip cut" title="Not in the card database">?</span>':''].join('');
+  return `<button type="button" class="cst ${sel?'sel':''} ${u?'hasimg':''}" data-act="cv-sel" data-n="${esc(c.name)}" ${img&&!u?`data-img="${esc(k)}"`:''} ${u?`data-done="1" style="background-image:url('${u}')"`:''} aria-pressed="${sel}" aria-label="${esc(c.name)}${c.q>1?`, ${c.q} copies`:''}${lk?', locked':''}${cut?', cut in your plan':''}">
+    <span class="cst-fb"><span class="cst-nm">${esc(c.name)}</span>${i&&i.cost?`<span class="cst-cost">${syms(i.cost)}</span>`:''}<span class="cst-ty">${i?esc(i.type):'Not found'}</span></span>${chips?`<span class="cst-chips">${chips}</span>`:''}</button>`;
+}
+function cvGroup(d, label, arr, board, sel, cuts){
+  const n = sum(arr.map(x=>x.c.q));
+  return `<section class="cv-grp ${board==='maybe'?'maybe':''}" aria-label="${esc(label)}"><h4 class="cv-h"><span>${esc(label)}</span><span class="num">${n}</span></h4>
+    <div class="cv-stack">${arr.map(x=>cvCard(d, x.c, x.i, board, sel && sel.b===board && norm(sel.name)===norm(x.c.name), cuts)).join('')}</div></section>`;
+}
+function cvPanel(d, sel, cuts){
+  if (!sel) return `<aside class="cv-insp empty" aria-label="Card details"><div class="cv-ph" aria-hidden="true">🂠</div><p class="muted small" style="margin:0">Pick a card to read it, change how many you run, move it to the maybeboard or take it out.</p></aside>`;
+  const nm = sel.name, i = card(nm), k = norm(nm), u = imgReady.get(k), b = sel.b, q = sel.c.q;
+  const e = i && edhOf(d), ex = e && !e.claude && e.map.get(k); const o = i ? ownInfo(nm, d) : null;
+  const cut = b==='main' && cuts.get(k); const many = b!=='cmd' && (q>1 || isBasic(nm));
+  const txt = TEXTS ? TEXTS.get(k) : null; if (!TEXTS) loadTexts().then(T=>{ if (T && S.tab==='list' && curDeck()===d) softRender(); });
+  if (IMG_INDEX && IMG_INDEX.has(k) && !u) imgSrc(k).then(x=>{ if (x && S.tab==='list' && curDeck()===d) softRender(); });
+  return `<aside class="cv-insp" aria-label="${esc(nm)}">
+    <div class="row cv-top"><span class="eyebrow" style="flex:1">${b==='cmd'?'Commander':b==='maybe'?'Maybeboard':'In the deck'}</span><button type="button" class="iconbtn" data-act="cv-close" aria-label="Close card panel">✕</button></div>
+    <div class="cv-big ${u?'hasimg':''}" ${u?`style="background-image:url('${u}')"`:''} role="img" aria-label="${esc(nm)}">${u?'':`<span class="cst-nm">${esc(nm)}</span>`}</div>
+    <div><h3 style="margin:0">${esc(nm)} ${i&&i.cost?`<span class="cv-cost">${syms(i.cost)}</span>`:''}</h3>${i?`<div class="muted small">${esc(i.type)}</div>`:'<p class="muted small" style="margin:2px 0 0">Not in the Commander card database: check the spelling.</p>'}</div>
+    ${i?`<div class="oracle cv-or">${txt ? txt.split('\n//\n').map(syms).join('<hr>').replace(/\n\[([^\]]+)\]$/, '\n<b>$1</b>') : TEXTS ? '<span class="muted">No rules text.</span>' : '<span class="muted">Loading rules text…</span>'}</div>`:''}
+    ${i?`<div class="cv-facts small"><span>${i.ptype==='land'?'Land':`MV <b class="num">${i.cmc}</b>`}</span>${o&&o.basic?'':`<span>${priceTag(i.price)}</span>`}${ex?`<span>In <b class="num">${ex.inc}%</b> of ${esc(e.name.split(',')[0])} decks</span>`:''}${o&&!o.basic?(o.binder?`<span>${o.binder} spare in your collection</span>`:o.decks.length?`<span>Also in ${esc(o.decks.join(', '))}</span>`:b==='maybe'?'<span class="muted">Not in your collection</span>':''):''}${i.flags.includes('G')?'<span class="pill warn">Game Changer</span>':''}</div>
+      ${i.tags.filter(t=>t!=='land').length?`<div>${i.tags.filter(t=>t!=='land').map(t=>`<span class="tag">${esc(LABEL[t]||t)}</span>`).join('')}</div>`:''}`:''}
+    ${cut?`<div class="cv-note">Your plan swaps this for <b>${cl(cut)}</b>. <button type="button" class="linkbtn" data-act="tab" data-t="sugg">See the plan</button></div>`:''}
+    ${b==='cmd'?'':`<div class="cv-acts">
+      ${many?`<div class="cv-qty" role="group" aria-label="Copies"><button type="button" class="btn sm" data-act="cv-dec" data-n="${esc(nm)}" data-b="${b}" aria-label="One fewer">−</button><span class="num" aria-live="polite">${q}</span><button type="button" class="btn sm" data-act="cv-inc" data-n="${esc(nm)}" data-b="${b}" aria-label="One more">+</button></div>`:''}
+      ${b==='main'?`<button type="button" class="btn sm" data-act="cv-move" data-n="${esc(nm)}" data-b="main">Move to maybeboard</button>`:`<button type="button" class="btn sm primary" data-act="cv-move" data-n="${esc(nm)}" data-b="maybe">Move into the deck</button>`}
+      <button type="button" class="btn sm danger" data-act="cv-rm" data-n="${esc(nm)}" data-b="${b}">${b==='main'?'Take out of deck':'Remove'}</button>
+      ${b==='main'?lockBtn(d, nm, true):''}</div>`}
+    <div class="row small" style="gap:10px">${i?`<button type="button" class="linkbtn cardlink" data-card="${esc(nm)}">All details</button>`:''}<a class="linkbtn" href="https://scryfall.com/search?q=${encodeURIComponent('!"'+nm+'"')}" target="_blank" rel="noopener">Scryfall ↗</a></div>
+  </aside>`;
+}
+function cvSearch(d, q){ q = String(q||'').trim().toLowerCase(); if (q.length<2) return '';
+  const ci = ciOf(d); const out = []; const seen = new Set();
+  for (const c of CARDS.values()){ if (seen.has(c.name)) continue; seen.add(c.name); if (!c.name.toLowerCase().includes(q) || c.flags.includes('B') || (ci.size && [...c.ci].some(ch=>!ci.has(ch)))) continue; out.push(c); if (out.length>=60) break; }
+  out.sort((a,b)=>(a.name.toLowerCase().startsWith(q)?0:1)-(b.name.toLowerCase().startsWith(q)?0:1) || (a.rank||99999)-(b.rank||99999));
+  const res = out.slice(0,7); if (!res.length) return `<div class="cv-res-empty muted small">No card in this deck’s colors matches “${esc(q)}”.</div>`;
+  return res.map(c=>{ const f = cvBoard(d, c.name); const o = ownInfo(c.name, d);
+    return `<div class="cv-opt"><div style="flex:1;min-width:0"><b class="cv-optn">${esc(c.name)}</b><div class="muted small">${esc(cardMeta(c))}${o&&o.owned?' · you own it':''}${f?` · <b>in the ${f.b==='maybe'?'maybeboard':'deck'}</b>`:''}</div></div>
+      ${f && f.b!=='maybe' && !isBasic(c.name) ? '' : `<button type="button" class="btn sm primary" data-act="cv-add" data-n="${esc(c.name)}" data-b="main">Add</button>`}${f?'':`<button type="button" class="btn sm ghost" data-act="cv-add" data-n="${esc(c.name)}" data-b="maybe">Maybe</button>`}</div>`; }).join('');
 }
 function visualList(d){
   const by = S.groupBy || 'type'; setTimeout(()=>fillTileImages(), 0);
-  return `<div class="panel" style="display:flex;flex-direction:column;gap:12px"><div class="row"><h3 style="flex:1">${sum(d.cards.main.map(c=>c.q))+sum(d.cards.cmd.map(c=>c.q))} cards</h3>
+  const sel = cvSel(d); if ((S.cvSel||{})[d.id] && !sel) delete S.cvSel[d.id];
+  const cuts = cvPlanCuts(d); const total = sum(d.cards.main.map(c=>c.q))+sum(d.cards.cmd.map(c=>c.q));
+  const groups = [...(d.cards.cmd.length?[cvGroup(d, d.cards.cmd.length>1?'Commanders':'Commander', d.cards.cmd.map(c=>({c, i:card(c.name)})), 'cmd', sel, cuts)]:[]),
+    ...deckGroups(d, by).map(([k, arr])=>cvGroup(d, k, arr, 'main', sel, cuts)),
+    ...(d.cards.maybe.length?[cvGroup(d, 'Maybeboard', d.cards.maybe.map(c=>({c, i:card(c.name)})), 'maybe', sel, cuts)]:[])];
+  return `<div class="panel cv-wrap"><div class="row cv-bar"><h3 style="margin:0">${total} cards${total!==100?` <span class="pill ${total>100?'bad':'warn'}">${total>100?total-100+' over':100-total+' open'}</span>`:''}</h3><span class="spacer"></span>
       <div class="seg" role="group" aria-label="Group by">${[['type','Type'],['role','Job'],['mv','Mana value']].map(([k,l])=>`<button type="button" data-act="groupby" data-v="${k}" class="${by===k?'on':''}" aria-pressed="${by===k}">${l}</button>`).join('')}</div>
       <div class="seg" role="group" aria-label="View">${[['visual','Cards'],['table','Table']].map(([k,l])=>`<button type="button" data-act="listview" data-v="${k}" class="${(S.listView||'visual')===k?'on':''}" aria-pressed="${(S.listView||'visual')===k}">${l}</button>`).join('')}</div></div>
-    <p class="muted small" style="margin:0">🔓 Lock a card and no suggestion will ever cut it.</p>
-    ${d.cards.cmd.length?`<div class="dgroup"><div class="eyebrow">Commander</div><div class="dgrid">${d.cards.cmd.map(c=>dtile(d, c, card(c.name))).join('')}</div></div>`:''}
-    ${deckGroups(d, by).map(([k, arr])=>`<div class="dgroup"><div class="eyebrow">${esc(k)} <span class="num">(${sum(arr.map(x=>x.c.q))})</span></div><div class="dgrid">${arr.map(x=>dtile(d, x.c, x.i)).join('')}</div></div>`).join('')}
-    ${d.cards.maybe.length?`<div class="dgroup"><div class="eyebrow">Maybeboard <span class="num">(${sum(d.cards.maybe.map(c=>c.q))})</span></div><div class="dgrid">${d.cards.maybe.map(c=>dtile(d, c, card(c.name))).join('')}</div></div>`:''}
+    <form class="cv-add" id="cv-form" autocomplete="off" role="search"><input id="cv-q" placeholder="Add a card: type its name" aria-label="Add a card" value="${esc(S.cvQ||'')}"><div class="cv-res" id="cv-res">${cvSearch(d, S.cvQ)}</div></form>
+    <div class="cv ${sel?'has-sel':''}"><div class="cv-cols">${groups.join('')}</div>${cvPanel(d, sel, cuts)}</div>
   </div>`;
 }
 function cutReason(d, add, rep, because){
@@ -6825,6 +6920,9 @@ function scrollHints(){
 addEventListener('resize', ()=>scrollHints());
 
 /* ---------- events ---------- */
+// the add-a-card results close when you click elsewhere and come back when you return to the box
+document.addEventListener('pointerdown', e => { const r = document.getElementById('cv-res'); if (r && !r.hidden && !e.target.closest('.cv-add')) r.hidden = true; });
+document.addEventListener('focusin', e => { if (e.target.id==='cv-q'){ const r = document.getElementById('cv-res'); if (r) r.hidden = false; } });
 document.addEventListener('click', e => {
   const link = e.target.closest('.cardlink'); if (link){ e.preventDefault(); openCard(link.dataset.card); modalOpener = link; return; }
   const b = e.target.closest('[data-act]'); if (!b || b.disabled) return;
@@ -6996,6 +7094,25 @@ document.addEventListener('click', e => {
     case 'smart-clear': delete S.smart[d.id]; render(); break;
     case 'groupby': S.groupBy=b.dataset.v; render(); break;
     case 'listview': S.listView=b.dataset.v; render(); break;
+    case 'cv-sel': { (S.cvSel = S.cvSel||{})[d.id] = b.dataset.n; render(); const p = document.querySelector('.cv-insp'); if (p && matchMedia('(max-width:900px)').matches) p.scrollTop = 0; break; }
+    case 'cv-close': { if (S.cvSel) delete S.cvSel[d.id]; render(); break; }
+    case 'cv-add': { const c = card(b.dataset.n); if (!c) return; const n = c.name, to = b.dataset.b==='maybe' ? 'maybe' : 'main';
+      if (to==='main' && d.cards.main.some(x=>norm(x.name)===norm(n)) && !isBasic(n)){ toast(`${n} is already in the deck`); return; }
+      if (to==='main'){ addTo(d.cards.main, n, 1); removeFrom(d.cards.maybe, n, 99); if (d.maybeRep) delete d.maybeRep[norm(n)]; for (const x of d.suggestions) if (x.status==='open' && x.kind==='add' && norm(x.card)===norm(n)) x.status='applied'; }
+      else addTo(d.cards.maybe, n, 1);
+      dedupeSuggestions(d); ensurePairs(d); (S.cvSel = S.cvSel||{})[d.id] = n; S.cvQ = ''; saveDeck(d); render(); const q = $('#cv-q'); if (q) q.focus();
+      toast(to==='main' ? `Added ${n}. The deck has ${deckStatus(d).total} cards.` : `${n} added to the maybeboard`); break; }
+    case 'cv-rm': { const n = b.dataset.n, from = b.dataset.b==='maybe' ? 'maybe' : 'main'; const got = removeFrom(d.cards[from], n, 99); if (!got) return;
+      if (from==='maybe' && d.maybeRep) delete d.maybeRep[norm(n)]; dedupeSuggestions(d); ensurePairs(d); if (S.cvSel) delete S.cvSel[d.id]; saveDeck(d); render();
+      toast(from==='main' ? `Took ${n} out. The deck has ${deckStatus(d).total} cards.` : `${n} removed from the maybeboard`); break; }
+    case 'cv-inc': case 'cv-dec': { const n = b.dataset.n, from = b.dataset.b==='maybe' ? 'maybe' : 'main';
+      if (act==='cv-inc') addTo(d.cards[from], n, 1); else { removeFrom(d.cards[from], n, 1); if (!cvBoard(d, n) && S.cvSel) delete S.cvSel[d.id]; }
+      dedupeSuggestions(d); ensurePairs(d); saveDeck(d); render(); toast(`${act==='cv-inc'?'One more':'One fewer'} ${n}${from==='main'?`. The deck has ${deckStatus(d).total} cards.`:''}`); break; }
+    case 'cv-move': { const n = b.dataset.n, from = b.dataset.b==='maybe' ? 'maybe' : 'main', to = from==='main' ? 'maybe' : 'main';
+      if (to==='main' && d.cards.main.some(x=>norm(x.name)===norm(n)) && !isBasic(n)){ removeFrom(d.cards.maybe, n, 99); }
+      else { const q = removeFrom(d.cards[from], n, to==='maybe' ? 99 : 1); if (!q) return; addTo(d.cards[to], n, to==='maybe' ? 1 : q); }
+      if (to==='main'){ if (d.maybeRep) delete d.maybeRep[norm(n)]; for (const x of d.suggestions) if (x.status==='open' && x.kind==='add' && norm(x.card)===norm(n)) x.status='applied'; }
+      dedupeSuggestions(d); ensurePairs(d); saveDeck(d); render(); toast(to==='maybe' ? `Moved ${n} to the maybeboard. The deck has ${deckStatus(d).total} cards.` : `Moved ${n} into the deck. It has ${deckStatus(d).total} cards.`); break; }
     case 'cmp-paste': { const t=$('#cmp-text'); S.cmpText[d.id]=t?t.value:''; render(); break; }
     case 'cmp-copy': navigator.clipboard.writeText(S.cmpDiff||'').then(()=>toast('Differences copied'), ()=>toast('Couldn’t copy')); break;
     case 'gf-swap': { const n=b.dataset.n, r=b.dataset.r; if (!r || !d.cards.main.some(c=>norm(c.name)===norm(r))) return; const i=card(n);
@@ -7131,6 +7248,7 @@ document.addEventListener('input', e => {
   if (t.id==='coll-filter'){ S.collFilter=t.value; clearTimeout(S._ft); S._ft=setTimeout(render,150); }
   else if (t.id==='dk-q'){ S.dk.q=t.value; clearTimeout(S._ft); S._ft=setTimeout(render,150); }
   else if (t.id==='chat-in'){ S.chatDraft=t.value; }
+  else if (t.id==='cv-q'){ S.cvQ=t.value; const r=$('#cv-res'), d=curDeck(); if (r && d){ r.innerHTML = cvSearch(d, t.value); r.hidden = false; } }
   else if (t.id==='maybe-in'){ const q=t.value.trim().toLowerCase(); const dl=$('#maybe-dl'); const d=curDeck(); if (!dl||!d||q.length<2) return; const ci=ciOf(d); const out=[]; const seen=new Set();
     for (const c of CARDS.values()){ if (seen.has(c.name)) continue; seen.add(c.name); if (!c.name.toLowerCase().includes(q) || [...c.ci].some(ch=>!ci.has(ch))) continue; out.push(c); if (out.length>=40) break; }
     out.sort((a,b)=>(a.name.toLowerCase().startsWith(q)?0:1)-(b.name.toLowerCase().startsWith(q)?0:1) || (a.rank||99999)-(b.rank||99999));
@@ -7147,7 +7265,8 @@ document.addEventListener('input', e => { const t = e.target;
     const btn = document.querySelector('[data-act=nd-create]'); if (btn && S.nd.cmd) btn.textContent = S.nd.text.trim() ? 'Create deck' : 'Create with just the commander'; }, 250); }
 });
 document.addEventListener('submit', e => { if (e.target.id==='nd-form' || e.target.id==='ndc-form'){ e.preventDefault(); const first = e.target.parentElement.querySelector('.ndres .ndopt'); if (first) first.click(); return; } });
-document.addEventListener('submit', e => { if (e.target.id==='maybe-form'){ e.preventDefault(); const d=curDeck(); const v=$('#maybe-in').value.trim(); if(!d||!v) return; const c=card(v);
+document.addEventListener('submit', e => { if (e.target.id==='cv-form'){ e.preventDefault(); const f = document.querySelector('#cv-res [data-act=cv-add]'); if (f) f.click(); return; }
+  if (e.target.id==='maybe-form'){ e.preventDefault(); const d=curDeck(); const v=$('#maybe-in').value.trim(); if(!d||!v) return; const c=card(v);
     if (!c){ toast(`“${v}” isn’t in the Commander card database`); return; }
     if ([...c.ci].some(ch=>!ciOf(d).has(ch))){ toast(`${c.name} is outside this commander’s colors`); return; }
     if (d.cards.maybe.some(x=>norm(x.name)===norm(c.name))){ toast(`${c.name} is already in the maybeboard`); return; }
@@ -7165,7 +7284,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, curDeck, cvBoard, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date

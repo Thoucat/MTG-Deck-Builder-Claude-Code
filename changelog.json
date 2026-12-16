@@ -1,6 +1,17 @@
 [
  {
   "date": "2026-12-16",
+  "title": "Change your deck right from the Cards view",
+  "items": [
+   "The Decklist's Cards view now shows your deck as stacks of cards by type (or by job or mana value), each card tucked under the next so you see the whole deck at once. Hover a stack to lift a card out.",
+   "Pick any card to open it in a side panel (a sheet at the bottom on phones): its picture, rules text, mana value, price, how often it's played with your commander, and whether your plan swaps it out.",
+   "From that panel you can take the card out, move it to or from the maybeboard, change how many copies you run (basic lands), or lock it. Every change has Undo.",
+   "Add a card by typing its name in the box above the stacks: it only offers cards in your commander's colors, and Enter adds the top match.",
+   "Small badges on the stacks show copies, locked cards and cards your plan cuts."
+  ]
+ },
+ {
+  "date": "2026-12-16",
   "title": "Lighter tabs, no more flicker",
   "items": [
    "Every deck tab now leads with its grades, gauges and charts. Longer explanations (Claude's full read, how a grade is worked out, the full matchup table, a sample game, the roast's receipts) fold away under ▸ links you can open. Settings has a switch to show them all open.",
