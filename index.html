@@ -170,6 +170,9 @@ a.btn{color:inherit;text-decoration:none}
 .hbar .n{text-align:right;font:500 12px var(--f-mono)}
 
 .ratings{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
+.dualgrade{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:10px}.dgcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:8px}.dgcard.dgon{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}.dghead{display:flex;gap:10px;align-items:center}.dgbars{display:flex;flex-direction:column;gap:3px}
+.pattern{display:flex;flex-direction:column;gap:6px}.pattern h4{margin:0}.patbar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--sunk)}.patbar i{display:block;height:100%}.patkey{display:flex;flex-wrap:wrap;gap:4px 14px}.patkey b{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}.pxrow.samerow{display:flex;gap:12px;align-items:center}.samerow .pxbar{width:120px;flex:none}.samerow b{white-space:nowrap}
+.opttog{gap:8px 12px;align-items:center;flex-wrap:wrap;margin:4px 0 8px}.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}.segb{border:0;background:transparent;color:var(--fg);font:inherit;font-size:13px;padding:4px 12px;cursor:pointer}.segb.on{background:var(--accent);color:var(--accent-fg)}
 .pxbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
 .pxgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 16px;margin-top:6px}
 .pxrow{display:grid;grid-template-columns:minmax(0,1fr) 90px 30px;gap:8px;align-items:center;font-size:13px}
@@ -1061,7 +1064,7 @@ function fixDeck(d){
 /* ---------- storage ---------- */
 const LS_KEY = 'spellbook-deck-lab:v2';
 const writeQ = {};
-function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,brV:d.brV||2,declRec:d.declRec||null,pathProj:d.pathProj||null,pathBest:d.pathBest||null,ruleOff:d.ruleOff||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,goalBr:goalBr(d),budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).filter((x,i,a)=>i>=a.length-120 || isUserDecline(x)),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
+function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,brV:d.brV||2,declRec:d.declRec||null,pathProj:d.pathProj||null,pathBest:d.pathBest||null,ruleOff:d.ruleOff||null,optFor:d.optFor||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,goalBr:goalBr(d),budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).filter((x,i,a)=>i>=a.length-120 || isUserDecline(x)),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
 function serialColl(){ return {undo:S.collUndo||null, diff:S.collDiff||null, items:[...S.collection.values()].map(c=>[c.name,c.q]), at:S.collectionAt, baseline: S.baseline ? [...S.baseline].filter(([,q])=>q>0) : null}; }
 let lsTimer=null;
 function saveLocal(){ clearTimeout(lsTimer); lsTimer=setTimeout(()=>{ try{ localStorage.setItem(LS_KEY, JSON.stringify({coll:serialColl(), prefs:S.prefs, decks:S.decks.map(d=>({id:d.id,...serialDeck(d)}))})); }catch(e){ toast('Could not save in this browser'); } },400); }
@@ -1482,6 +1485,7 @@ function playtestLine(d){
   if (r.mull) t += `  Mulligans in ${r.mull.pct}% of games; win rate ${r.mull.keep7}% when keeping 7 vs ${r.mull.after}% after a mulligan.\n`;
   t += `  Commander lands around turn ${r.cmdTurn} and is removed at least once in ${r.cmdRemoved}% of games.\n`;
   if (r.feel) t += `  How it feels to play (measured from the games): fun ${r.feel.fun}/10 (${FUN_LABEL(r.feel.fun)}), variety ${r.feel.variety}/10 (${VAR_LABEL(r.feel.variety)}). Good: ${r.feel.good.join(' ') || 'nothing stands out.'} Not so good: ${r.feel.bad.join(' ') || 'nothing stands out.'}\n`;
+  if (r.feel && r.feel.pattern){ const P = r.feel.pattern; t += `  Play pattern (how games end): combat ${P.combat}%, non-infinite engine/drain ${P.engine}%, deterministic combo ${P.combo}%, outpaced ${P.lost}%, stall ${P.stall}%, mana screw ${P.screw}%.${r.feel.same!=null?` Sameness ${r.feel.same}/100 (${SAME_LABEL(r.feel.same)}).`:''}\n`; }
   if (r.after) t += `  With the current plan applied: 1-on-1 ${r.after.win[2]}%, 3-player ${r.after.win[3]}%, 4-player ${r.after.win[4]}%${r.planSig!==planSigOf(d)?' (plan changed since)':''}.\n`;
   t += `  Use this: favor swaps that lift the win rate past the fair share, starting with the worst matchup and the biggest cause of losses; add redundancy (similar effects or ways to find them) for the swing cards; fix slow rebuilding after wipes with draw, recursion or protection; and add a way to close games if many stall.\n`;
   return t;
@@ -1499,7 +1503,7 @@ function philosophyText(d){
   if (r.noTutors) rules.push('no tutors'+tag('noTutors')); if (r.noCombos) rules.push('no two-card infinite combos'+tag('noCombos'));
   if (r.bigCreatures) rules.push('every non-token creature must be a big, high-impact one (mana value 5+ or power 5+)'+tag('bigCreatures')); else if (r.noCheapCreatures) rules.push('no cheap utility creatures'+tag('noCheapCreatures'));
   if (r.noExtraTurns) rules.push('no extra turns'); if (r.noMLD) rules.push('no land destruction'); if (r.noStax) rules.push('no stax');
-  if (r.companion) rules.push(`companion ${r.companion.name}: ${r.companion.say}`); if (r.budget) rules.push(`no card over $${r.budget} unless the player owns it`);
+  if (r.companion) rules.push(`companion ${r.companion.name}: ${r.companion.say}`); if (r.budget) rules.push(`no card over $${r.budget.cap} unless the player owns it`);
   if (r.avoid.length) rules.push(`never suggest ${r.avoid.map(k=>card(k)?.name||k).join(', ')}`);
   return (notes ? `THE PLAYER'S DECK PHILOSOPHY AND CONSTRAINTS (written by the player; binding, and they outrank popularity data, the playtest and your defaults):
 ${notes}
@@ -1547,6 +1551,7 @@ function deckContext(d, withText){
     t += `  Weakest cards (best cuts), with why: ${vals.slice(0,15).map(x=>`${x.i.name} (${[...x.w.notes.slice(0,1), ...(x.w.jobs||[]).map(r=>LABEL[r].toLowerCase())].join(', ')||'no job'})`).join('; ')}.\n`;
     t += `  Rules: never cut a card from a SHORT job unless the add does the same job; spell for spell and land for land unless the land count is off; each card can be cut only once; prefer cuts from the weakest list.\n`; }
   t += FUN_RULES + '\n';
+  if (optFor(d)==='fun') t += `OPTIMIZE FOR FUN & VARIANCE (the player's choice on the Plan tab): rank swaps by how much they improve the play experience first and power second. Avoid tutors, two-card combos, extra turns and auto-include staples; prefer cards that make each game different, keep turns short and interact with the table.\n`;
   if (d.likes && (d.likes.keep.length || d.likes.avoid.length)) t += `PLAYER PREFERENCES (from push back; always respect):${d.likes.keep.length?`\n  Never cut: ${d.likes.keep.map(x=>x.name+(x.why?` (${x.why})`:'')).join('; ')}`:''}${d.likes.avoid.length?`\n  Never suggest adding: ${d.likes.avoid.map(x=>x.name+(x.why?` (${x.why})`:'')).join('; ')}`:''}\n`;
   if (d.review){ normalizeReview(d); const rk=reviewKeeps(d), pk=(d.review.picks||[]).filter(p=>p.status==='open');
     t += `HALL OF FAME REVIEW (grade ${d.review.grade}): ${d.review.headline}.${rk.length?` Protected cards, never cut or suggest cutting: ${rk.join(', ')}.`:''}${pk.length?` ★ Pro picks already in the plan: ${pk.map(p=>`add ${p.card}${p.replaces?` replacing ${p.replaces}`:''}`).join('; ')}.`:''} Don't contradict these.\n`; }
@@ -1812,12 +1817,11 @@ function listRules(d){
     if (d.cards.maybe.some(x=>norm(x.name)===norm(k)) || (/companion/.test(notes) && notes.includes(short))){
       const broken = [...d.cards.cmd, ...d.cards.main].map(x=>card(x.name)).filter(i=>i && !c.ok(i)).length; const nm = card(k)?.name || k;
       if (broken <= 3){ out.companion = {name:nm, say:c.say, ok:c.ok, why:`${nm} as companion: ${c.say}${broken?` (${broken} card${broken===1?'':'s'} in the list break it)`:''}`}; break; } } }
-  // a budget cap: from the notes ("$5 per card", "cards under $3") or from a list that stays cheap
+  // a budget cap: from the notes ("$5 per card", "cards under $3") or from a list that stays cheap. Prices are tiers (PRICE_TXT): 1 under $1, 2 $1-5, 3 $5-20, 4 over $20
   const m = notes.match(/\$\s?(\d+(?:\.\d+)?)\s*(?:per card|a card|each|or less|max)|(?:cards?|everything|nothing)\s+(?:under|below|over|above)\s+\$\s?(\d+(?:\.\d+)?)/);
-  if (m){ const cap = +(m[1]||m[2]); out.budget = {cap, why:`your notes cap cards at $${cap}`}; }
-  else { const priced = nonland.filter(i=>i.price!=null && i.price>0).map(i=>i.price).sort((a,b)=>a-b);
-    if (priced.length >= 50){ const p95 = priced[Math.floor(priced.length*0.95)], top = priced[priced.length-1];
-      if (p95 <= 3 && top <= 6){ const cap = top <= 1 ? 1 : top <= 2 ? 2 : top <= 3 ? 3 : 6; out.budget = {cap, why:`every spell in the list costs $${top.toFixed(2)} or less`}; } } }
+  if (m){ const usd = +(m[1]||m[2]); const tier = usd <= 1 ? 1 : usd <= 5 ? 2 : usd <= 20 ? 3 : 4; if (tier < 4) out.budget = {tier, cap:usd, why:`your notes cap cards at $${usd}`}; }
+  else { const tiers = nonland.map(i=>i.price||0).filter(t=>t>0).sort((a,b)=>a-b);
+    if (tiers.length >= 50 && tiers[tiers.length-1] <= 2) out.budget = {tier:2, cap:5, why:'every spell in the list costs under $5'}; }
   return out;
 }
 // the rules every suggestion follows: the notes' rules, plus what the list itself shows (unless switched off in Settings)
@@ -1833,7 +1837,7 @@ function deckRules(d){
   if (on('noTutors') && !r.noTutors){ r.noTutors = true; r.src.noTutors = 'list'; }
   if (on('noCombos') && !r.noCombos){ r.noCombos = true; r.src.noCombos = 'list'; }
   if (on('companion')) r.companion = L.companion;
-  if (on('budget')) r.budget = L.budget.cap;
+  if (on('budget')) r.budget = L.budget;
   r.has = n.has || Object.keys(L).some(k=>!off[k]);
   Object.defineProperty(d, '_allRules', {value:r, writable:true, configurable:true, enumerable:false}); return r;
 }
@@ -1851,7 +1855,7 @@ function noteBreaks(d, i){
   if (r.noMLD && /destroy all lands|each player sacrifices [^.]*lands/.test(t)) return 'your deck notes say no land destruction';
   if (r.noStax && /(costs? \{\d\} more|can't untap|don't untap)/.test(t) && i.ptype!=='instant' && i.ptype!=='sorcery') return 'your deck notes say no stax';
   if (r.companion && !r.companion.ok(i)) return `it breaks your companion’s rule (${r.companion.name}: ${r.companion.say})`;
-  if (r.budget && i.price!=null && i.price > r.budget && ownedQ(i.name) <= 0) return `it costs more than your budget of $${r.budget} a card`;
+  if (r.budget && i.price && i.price > r.budget.tier && ownedQ(i.name) <= 0) return `it costs more than your budget of $${r.budget.cap} a card`;
   return '';
 }
 // a deck card the notes build around: the planner won't cut it to make room
@@ -2096,7 +2100,7 @@ function pickReplacementOld(d, addName, exclude){
 const CMD_HOOKS = [['sacrifice a land',/sacrific\w* (a|another|target) land|sacrifice .{0,20}lands?\b/], ['lands entering',/land enters|landfall/], ['gaining life',/you gain life|gain \d+ life|lifelink/], ['+1/+1 counters',/\+1\/\+1 counter/], ['tokens',/create .{0,40}token/], ['creatures dying',/dies|died/], ['casting big creatures',/power 4 or greater|total power/], ['equipment',/equip/], ['the graveyard',/from your graveyard/]];
 const PCTX = new Map();
 function planCtx(d){
-  const key = [deckSig(d), !!TEXTS, !!EDH, EDH&&Object.keys(EDH.commanders).length, d.simReport&&d.simReport.at, d.bracket, goalBr(d), JSON.stringify(d.likes||{}), (d.review&&d.review.at)||0, d.analysis?.at||0, d.strategy||'', JSON.stringify(d.ruleOff||{})].join('|');
+  const key = [deckSig(d), !!TEXTS, !!EDH, EDH&&Object.keys(EDH.commanders).length, d.simReport&&d.simReport.at, d.bracket, goalBr(d), JSON.stringify(d.likes||{}), (d.review&&d.review.at)||0, d.analysis?.at||0, d.strategy||'', JSON.stringify(d.ruleOff||{}), optFor(d)].join('|');
   const hit = PCTX.get(d.id); if (hit && hit.key===key) return hit.val;
   const st = deckStatus(d); const all = [...d.cards.cmd, ...d.cards.main]; const ms = manaStats(all); const edh = edhOf(d);
   const cmdText = TEXTS ? d.cards.cmd.map(c=>(TEXTS.get(norm(c.name))||'').toLowerCase()).join(' ') : '';
@@ -2105,7 +2109,7 @@ function planCtx(d){
     hooks: CMD_HOOKS.filter(([,re])=>re.test(cmdText)), themes: Object.entries(st.themes).filter(([,v])=>v>=6).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([k])=>k), tribe:[...tribeOf(d)],
     comboPieces: new Set(cs.have.filter(c=>!comboBreaks(d, c)).flatMap(c=>c.cards.map(norm))), comboAdds: new Map(cs.near.filter(c=>!comboBreaks(d, c)).map(c=>[norm(c.add.name), c])),
     swing: new Set(((simFresh(d) && d.simReport.swing) || []).map(x=>norm(x.name))), keep: keepSet(d), sn: simFresh(d) ? simNeeds(d) : {}, cmd: new Set(d.cards.cmd.map(c=>norm(c.name))),
-    goal: goalBr(d), rules: deckRules(d), noteBreaks: i=>noteBreaks(d, i), noteCore: i=>noteCore(d, i), avg: avgOf(d)};
+    goal: goalBr(d), rules: deckRules(d), noteBreaks: i=>noteBreaks(d, i), noteCore: i=>noteCore(d, i), avg: avgOf(d), opt: optFor(d)};
   if (val.rules.noCombos){ val.comboAdds = new Map(); }
   PCTX.set(d.id, {key, val}); return val;
 }
@@ -2125,6 +2129,16 @@ function cardWorth(ctx, i, mode, roles){
     return {v, notes};
   }
   const txt0 = TEXTS ? (TEXTS.get(k)||'').toLowerCase() : '';
+  if (ctx.opt==='fun'){   // Optimize for Fun & Variance: games that go differently, short turns, interaction; staples and tutors lose their pull
+    if (i.tags.includes('tutor') && !i.tags.includes('ramp')){ v -= 1.5; notes.push('fun mode: a tutor makes games alike'); }
+    if (mode==='add' && ctx.comboAdds.has(k)) v -= 2.5;
+    if (mode==='cut' && ctx.comboPieces.has(k)) v -= 2;
+    if (i.flags.includes('T')){ v -= 1.5; notes.push('fun mode: extra turns are long solo turns'); }
+    if (e && e.inc >= 50 && !(e.syn >= 0.2)){ v -= 0.6; notes.push('an auto-include: most decks run it'); }
+    if (ctx.avg && ctx.avg.set.has(k)) v -= 0.6;
+    if (i.rank && i.rank <= 400) v -= 0.8;
+    if (/\b(random|at random|reveal|cascade|flip a coin|roll a|exile the top|discover \d|each player|vote|chaos|choose one at random)\b/.test(txt0)){ v += 0.7; notes.push('plays out differently each game'); }
+    if ((i.tags.includes('removal') || i.tags.includes('interaction')) && (i.ptype==='instant' || /\bflash\b/.test(txt0))) v += 0.3; }
   const ritual = (i.ptype==='instant'||i.ptype==='sorcery') && i.tags.includes('ramp') && txt0 && !/search your library|onto the battlefield/.test(txt0) && !i.tags.some(t=>t==='interaction'||t==='removal'||t==='sweeper'||t==='draw');   // a counterspell that makes Treasure is interaction first   // one-shot mana: not a ramp card at a casual table
   const jobs = i.tags.filter(t=>ROLES.includes(t) && t!=='land' && ctx.tg[t] && !(ritual && t==='ramp'));
   if (ritual) v -= 1.2;
@@ -4132,8 +4146,8 @@ function simStrip(d){
 function pxPanel(d, px){
   const c = d.simReport && d.simReport.cover; if (!px && !c) return '';
   const bar = (k, v) => `<div class="pxrow"><span>${PX_LABEL[k]}</span><span class="pxbar"><i style="width:${Math.round(v*10)}%"></i></span><b class="num">${v.toFixed(1)}</b></div>`;
-  return `<div class="pxbox">${px?`<div class="eyebrow">Play experience · ${PGR(px.score)} ${px.score.toFixed(1)}/10</div>
-    <div class="pxgrid">${['fun','variance','pacing','resilience'].map(k=>bar(k, px[k])).join('')}</div>
+  if (px && !(px.notes&&px.notes.length) && !(px.claude&&px.claude.note) && !(c && c.level!=='high')) return '';
+  return `<div class="pxbox">${px?`<div class="eyebrow">Play experience notes</div>
     ${px.notes&&px.notes.length?`<ul class="pxnotes">${px.notes.map(n=>`<li><span class="${n.bad?'down':'up'}">${n.bad?'−':'+'}</span> ${esc(n.t)}</li>`).join('')}</ul>`:''}
     ${px.claude&&px.claude.note?`<p class="small" style="margin:4px 0 0"><b>Claude:</b> ${esc(px.claude.note)}</p>`:''}`:''}
     ${c && c.level!=='high'?`<p class="muted small" style="margin:6px 0 0">The playtest fully reads ${c.share}% of this deck${c.cmdRead?'':', and not your commander’s main ability'}, so the power grade leans on the cards more than on its win rate.${c.unread.length?` It can’t model ${esc(c.unread.slice(0,6).join(', '))}${c.unread.length>6?'…':''}.`:''}</p>`:''}</div>`;
@@ -4153,11 +4167,43 @@ function feelCard(d){
       <div><h4>The not so good</h4>${f.bad.length ? `<ul>${f.bad.slice(0,2).map(x=>li('−', x)).join('')}</ul>` : '<p class="muted small" style="margin:0">Nothing stands out.</p>'}</div></div>
   </div>`;
 }
+// Plan tab toggle: Optimize for Power (default) or for Fun & Variance; the planner, the grades' emphasis and Claude follow it
+const optFor = d => d.optFor==='fun' ? 'fun' : 'power';
+/* Dual grading: Power & Synergy next to Play Experience, each with the parts it's made of.
+   Power parts come from the scorecard's benchmarks (curve and mana, ramp, card draw, interaction, how efficiently it wins)
+   plus synergy: how many of the deck's spells work with the commander, its themes or its notes. */
+const BGV = {'S+':10, S:9, A:8, B:6.5, C:5, D:3.5, F:2};
+const POWER_LABEL = {curve:'Curve & mana', ramp:'Ramp', draw:'Card draw', interaction:'Interaction', wincon:'Win-con efficiency', synergy:'Synergy'};
+function synergyScore(d){
+  if (dbStatus!=='ok' || !d.cards.cmd.length) return null; const ctx = planCtx(d);
+  const cs = d.cards.main.map(c=>card(c.name)).filter(i=>i && i.ptype!=='land'); if (cs.length < 20) return null;
+  const syn = cs.filter(i=>{ const w = cardWorth(ctx, i, 'cut'); const e = ctx.real ? ctx.edh.map.get(norm(i.name)) : null;
+    return w.hook || (w.th && w.th.length) || w.tribe || (e && e.syn >= 0.15) || noteCore(d, i); }).length;
+  return Math.max(1, Math.min(10, Math.round(syn/cs.length*12*10)/10));
+}
+function powerParts(d){
+  const B = benchmarks(d).flatMap(g=>g.items); const gv = id => { const x = B.find(y=>y.id===id); return x && x.grade ? BGV[x.grade] : null; };
+  const avg = xs => { const v = xs.filter(x=>x!=null); return v.length ? Math.round(v.reduce((a,b)=>a+b,0)/v.length*10)/10 : null; };
+  return {curve:avg([gv('curve'), gv('colors'), gv('lands')]), ramp:gv('ramp'), draw:gv('draw'), interaction:avg([gv('removal'), gv('sweeper'), gv('interaction')]),
+    wincon:avg([gv('finisher'), gv('speed'), gv('wins')]), synergy:synergyScore(d)};
+}
+function dualGrade(d){
+  const live = liveRatings(d); const px = deckPX(d); const pp = powerParts(d);
+  const bar = (l, v) => v==null ? '' : `<div class="pxrow"><span>${l}</span><span class="pxbar"><i style="width:${Math.round(v*10)}%"></i></span><b class="num">${v.toFixed(1)}</b></div>`;
+  const head = (t, sc, sub) => `<div class="dghead"><span class="pgrade big ${gradeCls(PGR(sc))}">${PGR(sc)}</span><div><div class="eyebrow">${t}</div><div class="small muted"><span class="num">${r1(sc).toFixed(1)}</span>/10 · ${sub}</div></div></div>`;
+  const opt = optFor(d);
+  return `<div class="dualgrade">
+    <div class="dgcard ${opt==='power'?'dgon':''}">${head('Power & Synergy', live.power, 'how well it wins')}
+      <div class="dgbars">${Object.keys(POWER_LABEL).map(k=>bar(POWER_LABEL[k], pp[k])).join('')}</div></div>
+    <div class="dgcard ${opt==='fun'?'dgon':''}">${px ? head('Play Experience', px.score, 'how good the games feel') + `<div class="dgbars">${['variance','resilience','pacing','fun'].map(k=>bar(PX_LABEL[k], px[k])).join('')}</div>`
+      : `<div class="dghead"><span class="pgrade big">…</span><div><div class="eyebrow">Play Experience</div><div class="small muted">${simPending(d)?'Playtesting to measure it…':'Run the playtest to measure it.'}</div></div></div>`}</div>
+  </div>`;
+}
 function ratingsHtml(d){
   const a = d.analysis; const live = liveRatings(d); const hasPlan = planRows(d).rows.length; const after = hasPlan ? planRatings(d) : null;
   const delta = (x, y) => { const v=r1(x-y); return Math.abs(x-y)<0.05 ? '' : `<span class="dl ${v>0?'up':'down'}">${v>0?'+':''}${v.toFixed(1)}</span>`; };
   const px = deckPX(d);
-  return `<div class="ratings">${px?`<div class="rating" title="How enjoyable it is to pilot and to play against: variance, pacing, resilience and the fun of the games"><div class="eyebrow">Play experience</div><div class="v"><span class="pgrade big ${gradeCls(PGR(px.score))}">${PGR(px.score)}</span> <small class="num muted">${px.score.toFixed(1)}/10</small></div></div>`:''}${RATE_KEYS.map(([k,l])=>`<div class="rating"><div class="eyebrow">${l}</div><div class="v"><span class="pgrade big ${gradeCls(PGR(live[k]))}">${PGR(live[k])}</span> <small class="num muted">${r1(live[k]).toFixed(1)}/10</small> ${a&&a.rating&&a.rating[k]?delta(live[k], a.rating[k]):''}</div>${after?`<div class="muted small">→ ${PGR(after[k])} <span class="num">(${r1(after[k]).toFixed(1)})</span> after the plan</div>`:''}</div>`).join('')}</div>
+  return `${dualGrade(d)}<div class="ratings">${RATE_KEYS.map(([k,l])=>`<div class="rating"><div class="eyebrow">${l}</div><div class="v"><span class="pgrade big ${gradeCls(PGR(live[k]))}">${PGR(live[k])}</span> <small class="num muted">${r1(live[k]).toFixed(1)}/10</small> ${a&&a.rating&&a.rating[k]?delta(live[k], a.rating[k]):''}</div>${after?`<div class="muted small">→ ${PGR(after[k])} <span class="num">(${r1(after[k]).toFixed(1)})</span> after the plan</div>`:''}</div>`).join('')}</div>
     ${d.simReport?`<p class="small" style="margin:0"><b>Playtest:</b> wins ${d.simReport.win[4]}% of 4-player games (fair share 25%), ${d.simReport.win[2]}% 1-on-1${d.simReport.after?`; ${d.simReport.after.win[4]}% / ${d.simReport.after.win[2]}% with the plan`:''}. <button class="linkbtn" data-act="tab" data-t="play">See the report</button></p>`:''}
     ${pxPanel(d, px)}
     <p class="muted small" style="margin:0">${a&&a.rating?`Live: Claude rated it ${esc(ago(a.at))}; the colored numbers show how your changes since have moved each rating.`:'Estimated from the cards’ roles, curve and how often they’re played.'}</p>`;
@@ -5123,6 +5169,7 @@ function tabSugg(d){
       <details class="howplan"><summary class="small">How the plan is chosen</summary><p class="small muted">Every card you own that fits the colors is scored for this deck, together with Claude’s ideas, what ${esc(edhOf(d)?edhOf(d).name.split(',')[0]:'this commander')}’s players run on EDHREC, combos and the playtest’s weak spots. First the planner makes the deck as strong as it can with your cards; then it adds the purchases that help most on top of that. Each add replaces the card that does least for the deck. No card is cut twice; locked cards and combo pieces stay; a job the deck is short on never shrinks; the land count stays right. The numbers above come from the live ratings and a 1,000-game playtest of each version.</p></details>
       ${S.pathPicker?pathPicker(d, dirs, p, rec):''}
     </div>
+    ${optToggle(d)}
     ${planSection(d, 'own', I.ownR, rows.filter(r=>r.own && r.conf==='more'))}
     ${planSection(d, 'buy', I.buyR, rows.filter(r=>!r.own && r.conf==='more'))}
     ${considerPanel(d)}
@@ -5255,6 +5302,9 @@ function landSuggestions(d){
   return {list, tapped, tapAfter: tapN, landsMatter, none: !cuts.length ? 'Every land in the deck is locked, planned or already a good one.' : 'No land you own or could buy clearly beats the ones in the deck.'};
 }
 // Plan tab: this deck next to EDHREC's average deck for the commander, every card tagged with the plan's verdict
+function optToggle(d){ const o = optFor(d);
+  return `<div class="opttog row"><span class="small"><b>Optimize for</b></span><div class="seg" role="group" aria-label="Optimize the plan for">${[['power','Power'],['fun','Fun & Variance']].map(([k,l])=>`<button class="segb ${o===k?'on':''}" data-act="opt-for" data-v="${k}" aria-pressed="${o===k}">${l}</button>`).join('')}</div>
+    <span class="muted small">${o==='fun'?'Swaps that make games different and interactive rank first; tutors, combos and auto-includes drop.':'Swaps that raise the win rate rank first, within your deck’s rules and the play-experience rules.'}</span></div>`; }
 function avgPanel(d){
   const av = avgOf(d); if (!av) return ''; const edh = edhOf(d); const inD = new Set([...d.cards.cmd, ...d.cards.main].map(c=>norm(c.name)));
   const lack = av.cards.filter(n=>!inD.has(norm(n))); const mine = d.cards.main.filter(c=>!isBasic(c.name) && !av.set.has(norm(c.name))).map(c=>c.name);
@@ -5782,7 +5832,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     if (tc + F.trig - trig0 >= 9) F.long++;   // a long turn: many spells and triggers while the table waits
     if (cmdTurn && !cmdOnBoard){ F.offT++; if (tc || F.inter > inter0) F.offAct++; }   // turns without your commander: can you still do something?
     if (!alive().length){ result='win'; endT=t; break; }
-    F.turns++; if (t>=3 && !tc && F.inter===inter0) F.idle++; if (t>=4){ F.waste += Math.max(0, Math.min(4, mana)); if (!tc && hand.filter(c=>!c.land).length>=3) F.stuck++; }   // mana left unused, and turns holding cards you can't cast
+    F.turns++; if (t===5) F.l5 = lands; if (t>=3 && !tc && F.inter===inter0) F.idle++; if (t>=4){ F.waste += Math.max(0, Math.min(4, mana)); if (!tc && hand.filter(c=>!c.land).length>=3) F.stuck++; }   // mana left unused, and turns holding cards you can't cast
     if (tc>=3 || bigNow) F.big++;
     if (t>=3){ const a = boardPow() + (cmdOnBoard ? 2 : 0) > Math.max(0, ...alive().map(o=>o.pow)); if (ahead!==null && a!==ahead) F.swings++; ahead = a; }   // who has the biggest board: changes of lead make a swingy game
     if (log && t%3===0) L(t, `you: ${board.length+(cmdOnBoard?1:0)} creatures, ${Math.round(boardPow())} power, ${hand.length} card${hand.length===1?'':'s'} in hand, ${Math.round(life)} life · opponents: ${opps.map(o=>o.alive?`${o.T.name} ${Math.round(o.life)} life`:`${o.T.name} out`).join(', ')}`);
@@ -5939,6 +5989,9 @@ function feelStats(games){
   const top = [...seen].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([name,k])=>({name, pct:pct(k, n)}));
   const routes = {}; for (const g of wins) routes[g.how] = (routes[g.how]||0) + 1;
   const route = Object.entries(routes).sort((a,b)=>b[1]-a[1])[0];
+  // how games end (Play Pattern Summary): combat, a non-infinite engine (drain), a deterministic combo, mana screw, a stall, or outpaced by the table
+  const cat = g => g.result==='win' ? (g.how==='combo' ? 'combo' : g.how==='drain' ? 'engine' : 'combat') : ((g.F.l5!=null && g.F.l5 < 4) || g.F.stuck >= 3) ? 'screw' : g.result==='stall' ? 'stall' : 'lost';
+  const pat = {combat:0, engine:0, combo:0, screw:0, stall:0, lost:0}; for (const g of games) pat[cat(g)]++; for (const k in pat) pat[k] = Math.round(pct(pat[k], n));
   const wt = wins.map(g=>g.endT);
   return {casts: tot('casts')/Math.max(1, tot('turns')), idle: pct(tot('idle'), sum(games.map(g=>Math.max(0, g.F.turns-2)))),
     big: tot('big')/n, waste: tot('waste')/Math.max(1, sum(games.map(g=>Math.max(0, g.F.turns-3)))), stuck: pct(tot('stuck'), sum(games.map(g=>Math.max(0, g.F.turns-3)))),
@@ -5948,7 +6001,7 @@ function feelStats(games){
     comeback: pct(wins.filter(g=>g.F.minLife<=15 || g.wipes>0).length, wins.length), close: pct(games.filter(g=>g.F.minLife<=10 && g.result!=='loss').length, n),
     fastLoss: pct(losses.filter(g=>g.endT<=6).length, n), fastWin: pct(wins.filter(g=>g.endT<=6).length, n), stall: pct(games.filter(g=>g.result==='stall').length, n),
     len: med(games.map(g=>g.endT)), spread: wt.length ? q(wt, 0.75) - q(wt, 0.25) : 0, overlap: m ? J/m : 0, top,
-    route: route ? {k:route[0], pct:pct(route[1], wins.length)} : null, cmdLate: pct(games.filter(g=>!g.cmdTurn || g.cmdTurn>6).length, n), win: pct(wins.length, n),
+    route: route ? {k:route[0], pct:pct(route[1], wins.length)} : null, pattern: pat, cmdLate: pct(games.filter(g=>!g.cmdTurn || g.cmdTurn>6).length, n), win: pct(wins.length, n),
     long: pct(tot('long'), tot('turns')), trig: tot('trig')/Math.max(1, tot('turns')), offT: tot('offT')/n, agency: tot('offT') ? pct(tot('offAct'), tot('offT')) : null,
     wiped: pct(games.filter(g=>g.wipes>0).length, n), never: (()=>{ const w = games.filter(g=>g.wipes>0); return w.length ? pct(w.filter(g=>!g.rebuilt).length, w.length) : 0; })()};
 }
@@ -5973,7 +6026,7 @@ function playExperience(f, fl, list){
   const score = c10((parts.fun + parts.variance + parts.pacing + parts.resilience)/4);
   return {score, ...parts, notes};
 }
-const PX_LABEL = {fun:'Fun of the games', variance:'Variance & replayability', pacing:'Pacing & turn equity', resilience:'Resilience & agency'};
+const PX_LABEL = {fun:'Fun of the games', variance:'Variance & replayability', pacing:'Pacing & turn equity', resilience:'Commander independence'};
 // the list facts the Play Experience grade uses: tutors and two-card infinite combos
 function pxList(d){ const all = [...d.cards.cmd, ...d.cards.main]; const tutors = sum(all.map(c=>{ const i = card(c.name); return i && i.tags.includes('tutor') && i.ptype!=='land' && !(i.tags.includes('ramp')) ? c.q : 0; }));
   const combos = EDH && d.cards.cmd.length ? comboStatus(d).have.filter(c=>c.makes.some(m=>/infinite|win the game/i.test(m))).length : 0; return {tutors, combos}; }
@@ -6155,7 +6208,7 @@ function compactSim(d, P, A, mana){
     swing:(P.swing||[]).filter(x=>x.lift>=8).slice(0,3).map(x=>({name:x.name, with:r1n(x.with), without:r1n(x.without)})), mull:P.mull?{pct:r1n(P.mull.pct), keep7:r1n(P.mull.keep7), after:r1n(P.mull.after)}:null,
     mana: mana ? {cmdMed:mana.cmdMed, four4:r1n(mana.four4), tapped:Math.round(mana.tapped*100)/100} : null,
     seat: P.seat ? {first:r1n(P.seat.first), later:r1n(P.seat.later)} : null, mix: mixSig(),
-    feel: (()=>{ const fl = playFeel(P.feel, d.cards.cmd[0] ? d.cards.cmd[0].name.split(',')[0] : 'the commander'); const txt = x => x.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (m,k)=>({amp:'&',lt:'<',gt:'>',quot:'"','#39':"'"}[k])); return fl ? {fun:fl.fun, variety:fl.variety, summary:fl.summary, good:fl.good.slice(0,4).map(txt), bad:fl.bad.slice(0,4).map(txt)} : null; })(),
+    feel: (()=>{ const fl = playFeel(P.feel, d.cards.cmd[0] ? d.cards.cmd[0].name.split(',')[0] : 'the commander'); const txt = x => x.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt|quot|#39);/g, (m,k)=>({amp:'&',lt:'<',gt:'>',quot:'"','#39':"'"}[k])); return fl ? {fun:fl.fun, variety:fl.variety, summary:fl.summary, good:fl.good.slice(0,4).map(txt), bad:fl.bad.slice(0,4).map(txt), pattern:P.feel.pattern||null, same:sameness(P.feel)} : null; })(),
     after: A ? {win:{2:r1n(A.sizes[2].win), 3:r1n(A.sizes[3].win), 4:r1n(A.sizes[4].win)}, stall4:r1n(A.sizes[4].stall), types:Object.fromEntries(OPP_KEYS.map(k=>[k, {4:r1n(A.types[k][4])}]))} : null,
     cover: (()=>{ const c = simCover(libraryOf(d), d.cards.cmd[0] ? d.cards.cmd[0].name : ''); return {share:Math.round(c.share*100), level:c.level, cmdRead:c.cmdRead, unread:c.unread.slice(0,12), partial:c.partial.slice(0,12)}; })(),
     px: (()=>{ const fl = playFeel(P.feel, d.cards.cmd[0] ? d.cards.cmd[0].name.split(',')[0] : 'the commander'); const x = playExperience(P.feel, fl, pxList(d)); return x ? {...x, notes:x.notes.map(n=>({...n, t:n.t}))} : null; })()};
@@ -6220,6 +6273,19 @@ function cmdProfileFor(name){
   if (!TOPS){ if (!TOPS_ASKED){ TOPS_ASKED = true; loadTops().then(j=>{ if (j) softRender(); }); } return null; }
   const e = Object.values(TOPS.cmd).find(v=>norm(v[0])===norm(name)); const c = e && card(e[0]);
   return c ? cmdProfile({name:e[0], c, decks:e[1], themes:e[3]}) : null; }
+// Play Pattern Summary: how the simulated games end, and whether the deck plays out the same way every game
+const PAT = [['combat','Combat','var(--accent)'], ['engine','Engine (drain)','var(--good)'], ['combo','Combo','var(--warn)'], ['lost','Outpaced','var(--line)'], ['stall','Stall','var(--muted)'], ['screw','Mana screw','var(--bad)']];
+function sameness(f){ if (!f || f.overlap==null) return null; const r = f.route ? f.route.pct/100 : 0; return Math.round(100*(0.6*Math.min(1, f.overlap*1.6) + 0.4*r)); }
+const SAME_LABEL = x => x >= 60 ? 'Plays out alike' : x >= 40 ? 'Some repetition' : 'Different every game';
+function patternHtml(f){
+  if (!f || !f.pattern) return ''; const P = f.pattern; const same = sameness(f);
+  const wins = P.combat + P.engine + P.combo; const top = PAT.filter(([k])=>['combat','engine','combo'].includes(k)).sort((a,b)=>P[b[0]]-P[a[0]])[0];
+  return `<div class="pattern"><h4>Play pattern summary</h4>
+    <div class="patbar" role="img" aria-label="${esc(PAT.map(([k,l])=>`${l} ${P[k]}%`).join(', '))}">${PAT.filter(([k])=>P[k]>0).map(([k,l,c])=>`<i style="width:${P[k]}%;background:${c}" title="${esc(l)}: ${P[k]}% of games"></i>`).join('')}</div>
+    <div class="patkey small">${PAT.filter(([k])=>P[k]>0).map(([k,l,c])=>`<span><b style="background:${c}"></b>${esc(l)} <span class="num">${P[k]}%</span></span>`).join('')}</div>
+    ${same!=null?`<div class="pxrow samerow"><span>Plays the same every game?</span><span class="pxbar"><i style="width:${same}%"></i></span><b class="small">${SAME_LABEL(same)}</b></div>`:''}
+    <p class="muted small" style="margin:2px 0 0">${wins?`Wins come mostly from ${esc(top[1].toLowerCase())} (${Math.round(100*P[top[0]]/Math.max(1,wins))}% of wins). `:''}${P.screw>=12?`${P.screw}% of games stumble on mana: lands or cheap ramp would help. `:''}${same!=null&&same>=60?'Games follow the same script often: tutors, combos or one dominant engine make that happen.':same!=null&&same<40?'Different cards and routes show up from game to game.':''}</p></div>`;
+}
 function feelPanel(d, P){
   const cmdName = d.cards.cmd[0] ? d.cards.cmd[0].name.split(',')[0] : 'Your commander';
   const fl = playFeel(P.feel, cmdName); if (!fl) return '';
@@ -6229,6 +6295,7 @@ function feelPanel(d, P){
   return `<div class="feel"><h3>How it feels to play</h3>
     <div class="gauges">${gauge(fl.fun, 'Fun to play, from the games', 'fun')}${gauge(fl.variety, 'Variety from game to game', 'var')}${pr ? gauge(pr.cx, 'Complexity', 'cx') : ''}</div>
     <p style="margin:0;max-width:80ch">${esc(fl.summary)}</p>
+    ${patternHtml(P.feel)}
     <div class="feel-cols"><div><h4>The good</h4>${fl.good.length ? `<ul class="list-plain">${fl.good.slice(0,5).map(x=>li('+', x)).join('')}</ul>` : '<p class="muted small" style="margin:0">Nothing stands out.</p>'}</div>
       <div><h4>The not so good</h4>${fl.bad.length ? `<ul class="list-plain">${fl.bad.slice(0,5).map(x=>li('−', x)).join('')}</ul>` : '<p class="muted small" style="margin:0">Nothing stands out.</p>'}</div></div>
     <p class="muted small" style="margin:0">Measured from the same 3,000 games: turns with nothing to cast, big turns, interaction you used, setbacks, lead changes, how alike games are and how they end. Fun is on the same scale as Build a deck.${cmp}${pr ? ' Complexity is the commander’s, from Build a deck.' : ''}</p></div>`;
@@ -7069,6 +7136,7 @@ document.addEventListener('click', e => {
       if (!nx){ toast('No other card to suggest'); break; } d.maybeRep=d.maybeRep||{}; d.maybeRep[k]={n:nx.name, s:nx.src}; saveDeck(d); render(); break; }
     case 'whytog': { const id=b.dataset.id; if (S.whyOpen.has(id)) S.whyOpen.delete(id); else S.whyOpen.add(id); render(); break; }
     case 'deep': { const s=sg(); if (s) deepExplain(d,s); break; }
+    case 'opt-for': { const v = b.dataset.v==='fun' ? 'fun' : null; if ((d.optFor||null)===v) break; d.optFor = v; saveDeck(d); render(); toast(v ? 'Optimizing for Fun & Variance' : 'Optimizing for Power', false, 'The plan re-ranks its swaps.'); break; }
     case 'rule-toggle': { const k = b.dataset.v; d.ruleOff = {...(d.ruleOff||{})}; if (d.ruleOff[k]) delete d.ruleOff[k]; else d.ruleOff[k] = true; saveDeck(d); render(); toast(d.ruleOff[k] ? `${LIST_RULES[k]} is off for this deck` : `${LIST_RULES[k]} is on again`, false, 'The plan re-ranks with it.'); break; }
     case 'fit-add': case 'fit-maybe': { const n=b.dataset.n; if (act==='fit-add') addTo(d.cards.main,n,1); else addTo(d.cards.maybe,n,1); saveDeck(d); render(); toast(`${n} added to the ${act==='fit-add'?'deck':'maybeboard'}`); break; }
     case 'fit-more': S.fit.limit=Math.min(60, S.fit.limit+12); render(); break;
@@ -7265,7 +7333,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, listRules, planVerdict, chatVerdicts, avgOf, avgPanel, rulesPanel, COMPANIONS, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, powerParts, dualGrade, optFor, patternHtml, sameness, synergyScore, listRules, planVerdict, chatVerdicts, avgOf, avgPanel, rulesPanel, COMPANIONS, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date

@@ -1,6 +1,15 @@
 [
  {
   "date": "2026-12-16",
+  "title": "Two grades side by side, how your games end, and a Power or Fun switch",
+  "items": [
+   "The Overview leads with two grades: Power & Synergy (curve and mana, ramp, card draw, interaction, win-con efficiency, synergy) and Play Experience (variance and replayability, commander independence, pacing and turn equity, fun of the games).",
+   "The Playtest tab has a Play pattern summary: how games end (combat, a drain engine, a combo, outpaced by the table, a stall or mana screw) and a meter for whether the deck plays out the same every game.",
+   "Optimize for Power or for Fun & Variance on the Plan tab. Fun & Variance ranks swaps that make games different and interactive first, and tutors, combos, extra turns and auto-include staples drop."
+  ]
+ },
+ {
+  "date": "2026-12-16",
   "title": "One set of recommendations, rules read from your list, and EDHREC's average deck",
   "items": [
    "Every tab now agrees: the Overview's improvement ideas, the Roast, land suggestions, Card of the day and Claude's chat replies tag each card with where it stands in your plan (In plan #3, Next in line, Not in plan, or Not for this deck).",
