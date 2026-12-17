@@ -1,5 +1,15 @@
 [
  {
+  "date": "2026-12-17",
+  "title": "Sturdier saved decks and steadier suggestions",
+  "items": [
+   "A deck saved by an older version, or with a damaged field, no longer stops everything at \u201cLoading your decks\u2026\u201d: odd values are repaired as the deck opens.",
+   "A deck with no commander yet opens its Curve & mana tab without an error.",
+   "Switching \u201ccards in my decks count as owned\u201d updates every plan right away, instead of after your next change.",
+   "Card pills agree with the plan: a basic land the plan swaps out says so, and a banned card says it's banned."
+  ]
+ },
+ {
   "date": "2026-12-16",
   "title": "Share a build, and playtest your pod",
   "items": [

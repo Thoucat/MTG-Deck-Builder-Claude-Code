@@ -1113,8 +1113,46 @@ const S = {
 function blankDeck(){ return {id:uid6(), name:'New deck', strategy:'', bracket:3, budget:2, ownedOnly:false, cards:{cmd:[],main:[],maybe:[]}, analysis:null, suggestions:[], chat:[], updatedAt:Date.now()}; }
 // a saved playtest report this version can read: every opponent type present, with the fields the app uses
 function simReportOk(r){ return !!(r && r.win && r.types && r.lossBy4 && r.wipe && OPP_KEYS.every(k=>r.types[k])); }
+// Saved documents come from every older version (and, rarely, a half-finished save): every field is brought back to the shape
+// this version reads, so one odd value can never stop the decks loading.
+const isObj = v => !!v && typeof v==='object' && !Array.isArray(v);
+const listOf = (v, keep) => Array.isArray(v) ? v.filter(keep || (x=>x!=null)) : [];
+function cleanCards(v){ const out=[]; for (const c of Array.isArray(v)?v:[]){ if (!isObj(c) || typeof c.name!=='string' || !c.name.trim()) continue; const q = c.q==null || c.q==='' ? 1 : Math.floor(Number(c.q)); if (Number.isNaN(q)) c.q = 1; else if (q>0) c.q = q; else continue; out.push(c); } return out; }
+function fixShape(d){
+  const cards = isObj(d.cards) ? d.cards : {};
+  d.cards = {...cards, cmd:cleanCards(cards.cmd), main:cleanCards(cards.main), maybe:cleanCards(cards.maybe||cards.side)};
+  d.suggestions = listOf(d.suggestions, x=>isObj(x) && typeof x.card==='string' && !!x.card);
+  for (const k of ['chat','history','games','versions']) d[k] = listOf(d[k], isObj);
+  d.considered = listOf(d.considered);
+  d.versions = d.versions.filter(v=>Array.isArray(v.cmd) && Array.isArray(v.main));
+  for (const g of d.games){ g.opp = listOf(g.opp); g.problems = listOf(g.problems); }   // logged games from older versions
+  for (const h of d.history) if (typeof h.label!=='string') h.label = h.label!=null ? String(h.label) : 'a change';
+  if (!isObj(d.maybeRep)) d.maybeRep = {};
+  if (d.likes!=null){ const L = isObj(d.likes) ? d.likes : {}; const named = v => listOf(v).map(x=>typeof x==='string' ? {name:x} : x).filter(x=>isObj(x) && typeof x.name==='string' && x.name);
+    d.likes = {...L, keep:named(L.keep), avoid:named(L.avoid)}; }
+  if (d.analysis!=null){ const a = d.analysis;
+    if (!isObj(a)) d.analysis = null;
+    else { a.rating = isObj(a.rating) ? a.rating : {}; a.targets = isObj(a.targets) ? a.targets : {};
+      for (const k of ['strengths','weaknesses']) a[k] = listOf(a[k]).map(String);
+      a.directions = listOf(a.directions, x=>isObj(x) && x.id!=null).map(x=>({...x, id:String(x.id), name:String(x.name||x.id), summary:String(x.summary||'')}));
+      for (const k of ['archetype','summary','identity','gameplan']) if (a[k]!=null && typeof a[k]!=='string') a[k] = String(a[k]);
+      if (a.sig!=null && typeof a.sig!=='string') delete a.sig;
+      if (a.recommended!=null && !a.directions.some(x=>x.id===a.recommended)) a.recommended = a.directions[0] ? a.directions[0].id : null; } }
+  if (typeof d.name!=='string' || !d.name.trim()) d.name = d.name!=null && String(d.name).trim() ? String(d.name) : 'Untitled deck';
+  if (d.strategy!=null && typeof d.strategy!=='string') d.strategy = String(d.strategy);
+  for (const k of ['bracket','budget','goalBr']) if (d[k]!=null && !Number.isFinite(Number(d[k]))) delete d[k]; else if (d[k]!=null) d[k] = Number(d[k]);
+  if (!Number.isFinite(d.updatedAt)) d.updatedAt = Number(d.updatedAt) || 0;
+  if (d.path!=null && typeof d.path!=='string') d.path = null;
+  for (const k of ['pathProj','pathBest','ruleOff','popular','fitPicks','prime','original','review']) if (d[k]!=null && !isObj(d[k])) d[k] = null;
+  if (d.optFor!=null && typeof d.optFor!=='string') d.optFor = null;
+  if (d.curveProfile!=null && typeof d.curveProfile!=='string') d.curveProfile = null;
+  if (d.recFrom!=null && typeof d.recFrom!=='string') d.recFrom = null;
+  if (d.simReport!=null && !isObj(d.simReport)) d.simReport = null;
+  if (d.original && !(Array.isArray(d.original.cmd) && Array.isArray(d.original.main))) d.original = null;
+  return d;
+}
 function fixDeck(d){
-  d.cards = d.cards || {}; d.cards.cmd=d.cards.cmd||[]; d.cards.main=d.cards.main||[]; d.cards.maybe=d.cards.maybe||d.cards.side||[]; delete d.cards.side;
+  fixShape(d);
   d.suggestions=d.suggestions||[];
   for (const x of d.suggestions){ if (x.status==='dismissed' && /^Doesn’t fit your target/.test(x.dropNote||'')){ x.status='open'; delete x.dropNote; } if (x.status==='open' && x.source==='target') x.status='dismissed'; }   // old saved target cuts: the plan now works out what breaks the desired bracket live
   if (d.history) d.history = d.history.filter(e=>!((e.hasRec||e.hasTarget) && !e.cards && !e.sugg && !('likes' in e) && !('maybeRep' in e) && !('review' in e) && !e.hasPath && !e.hasProf && !e.games));   // undo steps for settings that no longer exist
@@ -1219,13 +1257,15 @@ const DELETED = new Set();
 function removeDeckDoc(d){ DELETED.add('deck_'+d.id); clearTimeout(AUTO_T[d.id]); clearTimeout(FIRST_T[d.id]); persist('deck_'+d.id, ()=>null); }
 
 function ingest(coll, prefs, decks){
-  if (coll && Array.isArray(coll.baseline)) S.baseline = new Map(coll.baseline.map(([k,q])=>[norm(k),q]));
-  if (coll && coll.diff) S.collDiff = coll.diff;
+  if (coll && Array.isArray(coll.baseline)) S.baseline = new Map(coll.baseline.filter(x=>Array.isArray(x) && typeof x[0]==='string').map(([k,q])=>[norm(k),Number(q)||0]));
+  if (coll && isObj(coll.diff) && Array.isArray(coll.diff.added) && Array.isArray(coll.diff.removed)) S.collDiff = coll.diff;
   if (coll && coll.undo && Array.isArray(coll.undo.items)) S.collUndo = coll.undo;
-  if (coll && coll.items){ S.collection=new Map(); for (const [n,q] of coll.items){ const k=norm(n); const e=S.collection.get(k); if(e) e.q+=q; else S.collection.set(k,{name:n,q}); } S.collectionAt=coll.at||0; }
-  if (prefs) S.prefs = {...S.prefs, ...prefs};
-  if (S.prefs.anaMs > ANA_MS_MAX) delete S.prefs.anaMs;   // learned from a run that sat in a background tab; start over
-  S.decks = decks.map(fixDeck).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  if (coll && Array.isArray(coll.items)){ S.collection=new Map(); for (const it of coll.items){ if (!Array.isArray(it) || typeof it[0]!=='string' || !it[0]) continue; const n=it[0], q=Math.max(0, Math.floor(Number(it[1]))||0); if (!q) continue; const k=norm(n); const e=S.collection.get(k); if(e) e.q+=q; else S.collection.set(k,{name:n,q}); } S.collectionAt=Number(coll.at)||0; }
+  if (isObj(prefs)) S.prefs = {...S.prefs, ...prefs};
+  if (!(Number(S.prefs.anaMs) > 0) || S.prefs.anaMs > ANA_MS_MAX) delete S.prefs.anaMs;   // learned from a run that sat in a background tab; start over
+  // one deck that can't be read is left out (its saved copy is untouched) instead of stopping every deck from loading
+  const ok = []; for (const d of Array.isArray(decks)?decks:[]){ if (!isObj(d) || !d.id) continue; try{ ok.push(fixDeck(d)); }catch(e){ S.unread = (S.unread||0) + 1; console.warn('Could not read saved deck', d.id, e); } }
+  S.decks = ok.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
 }
 const withTimeout = (p,ms) => Promise.race([p, new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
 async function initStore(){
@@ -2091,12 +2131,12 @@ function applyAnalysis(d, r){
   const rating = {}; for (const k of ['power','speed','consistency','interaction','resilience','card_advantage']) rating[k] = Math.max(0,Math.min(10,Number(r.rating&&r.rating[k])||0));
   const targets = {}; if (r.targets && typeof r.targets==='object') for (const [k,v] of Object.entries(r.targets)) if (ROLES.includes(k) && Array.isArray(v)) targets[k]=[Number(v[0])||0, Number(v[1])||0];
   const dirs = (Array.isArray(r.directions)?r.directions:[]).filter(x=>x&&x.id&&x.name).slice(0,6).map(x=>({id:String(x.id),name:String(x.name),summary:String(x.summary||'')}));
-  d.analysis = {at:Date.now(), sig:deckSig(d), archetype:String(r.archetype||''), summary:String(r.summary||''), identity:String(r.identity||''), gameplan:String(r.gameplan||''), rating, bracket: r.bracket&&typeof r.bracket==='object'?{estimate:Number(r.bracket.estimate)||0, reason:String(r.bracket.reason||'')}:null, strengths:(r.strengths||[]).map(String).slice(0,8), weaknesses:(r.weaknesses||[]).map(String).slice(0,8), targets, directions:dirs, recommended: dirs.some(z=>z.id===r.recommended) ? String(r.recommended) : (dirs[0]?dirs[0].id:null), mana: r.mana && typeof r.mana==='object' ? {lands:Number(r.mana.lands)||null, note:String(r.mana.note||'')} : null};
+  d.analysis = {at:Date.now(), sig:deckSig(d), archetype:String(r.archetype||''), summary:String(r.summary||''), identity:String(r.identity||''), gameplan:String(r.gameplan||''), rating, bracket: r.bracket&&typeof r.bracket==='object'?{estimate:Number(r.bracket.estimate)||0, reason:String(r.bracket.reason||'')}:null, strengths:(Array.isArray(r.strengths)?r.strengths:[]).map(String).slice(0,8), weaknesses:(Array.isArray(r.weaknesses)?r.weaknesses:[]).map(String).slice(0,8), targets, directions:dirs, recommended: dirs.some(z=>z.id===r.recommended) ? String(r.recommended) : (dirs[0]?dirs[0].id:null), mana: r.mana && typeof r.mana==='object' ? {lands:Number(r.mana.lands)||null, note:String(r.mana.note||'')} : null};
   d.analysis.base = localScores([...d.cards.cmd, ...d.cards.main]).s;
   if (r.fun && typeof r.fun==='object'){ const n = x => Math.max(0, Math.min(10, Number(x)||0)); d.analysis.fun = {score:n(r.fun.score), variance:n(r.fun.variance), pacing:n(r.fun.pacing), resilience:n(r.fun.resilience), note:String(r.fun.note||'')}; }
   const keep = d.suggestions.filter(s=>(s.source==='chat' || s.source==='review') && s.status==='open');
   let dropped = 0; const fresh=[];
-  for (const x of (r.suggestions||[])){
+  for (const x of (Array.isArray(r.suggestions)?r.suggestions:[])){
     if (!x || !x.card) continue;
     const s = {id:uid6(), kind:x.kind==='cut'?'cut':'add', card:String(x.card).trim(), qty:Math.max(1,parseInt(x.qty,10)||1), category:CATS.includes(x.category)?x.category:'synergy', direction:String(x.direction||'core'), reason:String(x.reason||''), source:'analysis', status:'open', replaces: x.kind!=='cut' && x.replaces ? String(x.replaces) : null, swapWhy: x.kind!=='cut' && x.swap_reason ? String(x.swap_reason) : ''};
     if (s.direction!=='core' && !dirs.some(z=>z.id===s.direction)) s.direction='core';
@@ -4279,7 +4319,7 @@ function renderDeck(d){
       <button class="pill acc" style="border:0;cursor:pointer" data-act="tab" data-t="maybe" title="Cards you’re considering">Maybeboard <span class="num">${sum(d.cards.maybe.map(c=>c.q))}</span></button>
       ${d.analysis?`<span class="pill ${st.stale?'':'acc'}" title="${st.stale?'The ratings and stats update live as you change the deck. Re-analyze for fresh suggestions and a new verdict.':''}"><span class="dot"></span>${st.stale?'Changed since analysis · stats are live':'Analyzed '+esc(ago(d.analysis.at))}</span>`:''}
       <span class="spacer"></span>
-      ${(d.history||[]).length?(()=>{ const h=d.history[d.history.length-1]; return `<button class="btn" data-act="undo" title="Undo: ${esc(h.label)} (Ctrl+Z)" aria-label="Undo: ${esc(h.label)}">↶ Undo <span class="muted small undo-what">${esc(h.label.length>38?h.label.slice(0,36)+'…':h.label)}</span></button>`; })():''}
+      ${(d.history||[]).length?(()=>{ const h=d.history[d.history.length-1], lb=String(h.label||'last change'); return `<button class="btn" data-act="undo" title="Undo: ${esc(lb)} (Ctrl+Z)" aria-label="Undo: ${esc(lb)}">↶ Undo <span class="muted small undo-what">${esc(lb.length>38?lb.slice(0,36)+'…':lb)}</span></button>`; })():''}
       ${S.sampleState==='none'?'<span class="muted small">Claude isn’t available in this view</span>':''}
       ${d.autoFirst==='wait'&&!d.analysis&&!busy&&!claudeOff()&&S.prefs.autoAna!==false?`<span class="muted small" id="first-note">${firstReady(d)?'Claude starts the analysis in a moment…':'Claude analyzes it on its own once it has 100 cards'}</span>`:''}
       <button class="btn askbtn" data-act="chat-toggle" aria-expanded="${S.chatOpen}" aria-controls="chat">${S.chatOpen?'Close chat':'✦ Ask Claude'}</button>
@@ -4444,7 +4484,9 @@ function planVerdict(d, name){
   const rows = planRows(d).rows || []; const inPlan = rows.filter(IN_PLAN);
   if (d.cards.cmd.some(c=>norm(c.name)===k)) return {k:'deck', t:'Your commander'};
   if (!isBasic(i.name) && d.cards.main.some(c=>norm(c.name)===k)){ const r = inPlan.find(x=>x.rp && norm(x.rp.name)===k); return r ? {k:'cut', t:`Your plan cuts it for ${r.s.card}`} : {k:'deck', t:'In the deck'}; }
+  if (isBasic(i.name) && d.cards.main.some(c=>norm(c.name)===k) && !inPlan.some(x=>norm(x.s.card)===k)){ const r = inPlan.find(x=>x.rp && norm(x.rp.name)===k); if (r) return {k:'cut', t:`Your plan cuts one for ${r.s.card}`}; }   // a basic the plan swaps out
   if ([...i.ci].some(ch=>!ciOf(d).has(ch))) return {k:'no', t:'Outside this deck’s colors'};
+  if (i.flags.includes('B')) return {k:'no', t:'Banned in Commander'};
   const ix = inPlan.findIndex(x=>norm(x.s.card)===k);
   if (ix >= 0){ const r = inPlan[ix]; return {k:'plan', short:`In plan #${ix+1}`, t:`In your plan (#${ix+1}${r.rp?`, for ${r.rp.name}`:''})`}; }
   const nb = noteBreaks(d, i); if (nb) return {k:'no', t:`Not for this deck: ${nb}`};
@@ -5456,7 +5498,7 @@ function curveFixes(d){
 }
 // Better lands for this deck, each paired with the weakest land it should replace: tapped single-color lands first, then a basic of the color with the most spare sources
 function landSuggestions(d){
-  if (dbStatus!=='ok' || !d.cards.cmd.length) return {list:[], why:''};
+  if (dbStatus!=='ok' || !d.cards.cmd.length) return {list:[], why:'', none:d.cards.cmd.length?'':'Pick a commander first: land suggestions follow its colors.', tapped:[], tapAfter:0};
   const ci = ciOf(d), st = deckStatus(d); const all = [...d.cards.cmd, ...d.cards.main];
   const planned = new Set(planRows(d).rows.filter(IN_PLAN).flatMap(r=>[norm(r.s.card), r.rp?norm(r.rp.name):'']));
   const cn = colorNeeds(d, all);
@@ -7550,7 +7592,7 @@ document.addEventListener('change', e => {
   if (t.id==='pref-rec'){ S.prefs.recFrom = t.value || undefined; savePrefs(); render(); return; }
   if (t.id==='dk-cmode' || t.id==='dk-br' || t.id==='dk-legal' || t.id==='dk-sort'){ S.dk[{'dk-cmode':'cmode','dk-br':'br','dk-legal':'legal','dk-sort':'sort'}[t.id]] = t.value; render(); return; }
   if (t.id==='pref-rail-min'){ S.railMin=t.checked; try{ localStorage.setItem('sb-rail-min', S.railMin?'1':''); }catch(e){} renderRail(); return; }
-  if (t.id==='pref-decks-owned'){ S.prefs.decksOwned=t.checked; savePrefs(); render(); return; }
+  if (t.id==='pref-decks-owned'){ S.prefs.decksOwned=t.checked; savePrefs(); S.planNonce=(S.planNonce||0)+1; PLAN_CACHE.clear(); GF_CACHE.clear(); PCTX.clear(); DECL_CACHE.clear(); ROAST_CACHE.clear(); render(); return; }   // what counts as owned changes every plan's own/buy picks
   if (t.id==='pref-open-more'){ S.prefs.openMore=t.checked; savePrefs(); render(); return; }
   const fmap = {'f-cat':'cat','f-type':'type','f-own':'own','f-price':'price','f-show':'show'};
   if (fmap[t.id]){ S.f[fmap[t.id]]=t.value; render(); return; }
@@ -7626,7 +7668,11 @@ document.addEventListener('keydown', e => {
 render();
 if (location.hostname==='localhost') window.__lab = {S, shareCode, readShareCode, shareData, deckArch, runPod, podDecks, powerParts, dualGrade, optFor, patternHtml, sameness, synergyScore, listRules, planVerdict, chatVerdicts, avgOf, avgPanel, rulesPanel, COMPANIONS, curDeck, cvBoard, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
-Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
+Promise.all([loadCards(), initStore()]).catch(e=>{ console.warn('load', e); }).then(()=>{
+  // each deck's tidy-up runs on its own: one that fails leaves that deck as saved and the rest still open
+  if (dbStatus==='ok') for (const d of S.decks){ try{ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); }catch(e){ console.warn('Could not tidy deck', d.id, e); } }
+  for (const d of S.decks){ try{ scheduleFirst(d, 8000); }catch(e){} } S.loading=false; render(); if (S.unread) toast(`${S.unread} saved deck${S.unread===1?'':'s'} couldn’t be opened by this version. ${S.unread===1?'Its':'Their'} saved copy is left as it was.`);
+  getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date
 });
 })();
