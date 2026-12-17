@@ -1,6 +1,16 @@
 [
  {
   "date": "2026-12-17",
+  "title": "More filters in the Card tracker",
+  "items": [
+   "Filter the Card tracker by card type, job (ramp, draw, removal…), price, mana value, deck, and colors (cards that fit inside the colors you pick).",
+   "Show only Game Changers, only the cards from your last import, or the cards you own but don't use anywhere.",
+   "Sort by most spare, most owned or mana value, and search matches the type line too (try “Elf”).",
+   "A Clear button says how many filters are on and resets them all."
+  ]
+ },
+ {
+  "date": "2026-12-17",
   "title": "Panels open where you can see them",
   "items": [
    "Playstyle opens its picker right under the plan's buttons, not at the bottom of the plan, and scrolls it into view.",

@@ -4202,13 +4202,28 @@ function renderSettings(){
       <p>${S.store==='db'?'Your decks, collection and settings are saved to your account. Only you can see them.':S.readOnly?'Your decks, collection and settings are saved in this browser only, because this page was shared with you to view.':'Your decks, collection and settings are saved in this browser only.'} Card data from Scryfall, ${DATA_DATE.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}.</p>
       <p>Backups are made every week. <button class="linkbtn" data-act="go" data-v="health">Open the Health check</button> to restore one.</p></section>`;
 }
+// Card tracker filters. Colors: the card's color identity must fit inside the picked colors (C alone = colorless cards only).
+function trkDefaults(tf){ for (const [k,v] of [['type','all'],['job','all'],['price','all'],['mv','all'],['deck','all'],['colors',[]],['gc',false],['recent',false]]) if (tf[k]===undefined) tf[k] = Array.isArray(v) ? [] : v;
+  if (tf.deck!=='all' && !S.decks.some(d=>d.id===tf.deck)) tf.deck = 'all'; }
+const trkActive = tf => ['type','job','price','mv','deck'].filter(k=>tf[k]!=='all').length + (tf.colors.length?1:0) + (tf.gc?1:0) + (tf.recent && S.collDiff && S.collDiff.added.length?1:0) + (S.collFilter?1:0) + (tf.where!=='all'?1:0);
 function renderCollection(){
-  const all = trackerData(); const f = S.collFilter.toLowerCase(); const tf = S.trk || (S.trk={where:'all', sort:'name', limit:150});
+  const all = trackerData(); const f = S.collFilter.toLowerCase(); const tf = S.trk || (S.trk={where:'all', sort:'name', limit:150}); trkDefaults(tf);
   const owned = all.filter(e=>e.owned>0);
-  let rows = all.filter(e=>!f || e.name.toLowerCase().includes(f));
-  const W = {all:()=>true, spare:e=>e.spare>0, decks:e=>e.inDecks>0, multi:e=>e.decks.length>1, plans:e=>e.adds.length||e.cuts.length, buy:e=>e.need>0||(e.adds.length&&e.owned===0), maybe:e=>e.maybe.length>0};
+  let rows = all.filter(e=>!f || e.name.toLowerCase().includes(f) || (e.i && e.i.type.toLowerCase().includes(f)));
+  const W = {all:()=>true, spare:e=>e.spare>0, unused:e=>e.owned>0&&!e.inDecks&&!e.adds.length&&!e.maybe.length, decks:e=>e.inDecks>0, multi:e=>e.decks.length>1, plans:e=>e.adds.length||e.cuts.length, buy:e=>e.need>0||(e.adds.length&&e.owned===0), maybe:e=>e.maybe.length>0};
   rows = rows.filter(W[tf.where]||W.all);
-  rows.sort(tf.sort==='decks' ? (a,b)=>b.decks.length-a.decks.length||a.name.localeCompare(b.name) : tf.sort==='price' ? (a,b)=>(b.i?.price||0)-(a.i?.price||0)||a.name.localeCompare(b.name) : tf.sort==='type' ? (a,b)=>(a.i?.ptype||'z').localeCompare(b.i?.ptype||'z')||a.name.localeCompare(b.name) : (a,b)=>a.name.localeCompare(b.name));
+  const recent = tf.recent && S.collDiff && S.collDiff.added.length ? new Set(S.collDiff.added.map(x=>norm(x[0]))) : null;
+  if (tf.colors.length) rows = rows.filter(e=>e.i && [...e.i.ci].every(ch=>tf.colors.includes(ch)));
+  if (tf.type!=='all') rows = rows.filter(e=>e.i && e.i.ptype===tf.type);
+  if (tf.job!=='all') rows = rows.filter(e=>e.i && e.i.tags.includes(tf.job));
+  if (tf.price!=='all') rows = rows.filter(e=>e.i && String(e.i.price)===tf.price);
+  if (tf.deck!=='all') rows = rows.filter(e=>[...e.decks.map(x=>x.d), ...e.adds, ...e.cuts, ...e.maybe].some(d=>d.id===tf.deck));
+  if (tf.mv!=='all'){ const [lo,hi] = {'0':[0,1],'2':[2,2],'3':[3,3],'4':[4,4],'5':[5,5],'6':[6,99]}[tf.mv]||[0,99]; rows = rows.filter(e=>e.i && e.i.ptype!=='land' && e.i.cmc>=lo && e.i.cmc<=hi); }
+  if (tf.gc) rows = rows.filter(e=>e.i && e.i.flags.includes('G'));
+  if (recent) rows = rows.filter(e=>recent.has(e.k));
+  const nf = trkActive(tf);
+  const byName = (a,b)=>a.name.localeCompare(b.name), mvOf = e => e.i && e.i.ptype!=='land' ? e.i.cmc : 99;
+  rows.sort(tf.sort==='decks' ? (a,b)=>b.decks.length-a.decks.length||byName(a,b) : tf.sort==='price' ? (a,b)=>(b.i?.price||0)-(a.i?.price||0)||byName(a,b) : tf.sort==='type' ? (a,b)=>(a.i?.ptype||'z').localeCompare(b.i?.ptype||'z')||byName(a,b) : tf.sort==='spare' ? (a,b)=>b.spare-a.spare||byName(a,b) : tf.sort==='owned' ? (a,b)=>b.owned-a.owned||byName(a,b) : tf.sort==='mv' ? (a,b)=>mvOf(a)-mvOf(b)||byName(a,b) : byName);
   const shown = rows.slice(0, tf.limit);
   const deckChip = x => `<button class="chip-d" data-act="go" data-v="deck:${esc(x.d.id)}" title="Open ${esc(x.d.name)}">${pips(ciOf(x.d))} ${esc(x.d.name)}${x.q>1?` ×${x.q}`:''}${x.cmd?' (commander)':''}</button>`;
   const status = e => e.owned===0 ? '<span class="pill warn">Not owned</span>' : e.inDecks===0 ? '<span class="pill good">Spare</span>' : e.spare ? `<span class="pill acc">In deck · ${e.spare} spare</span>` : `<span class="pill">In ${e.decks.length>1?`${e.decks.length} decks`:'deck'}</span>`;
@@ -4246,11 +4261,24 @@ function renderCollection(){
       ${S.collUndo?`<div class="row" style="margin-top:8px;gap:8px;flex-wrap:wrap"><button class="btn" data-act="coll-undo">Undo this import</button>${S.collUndo.kind==='replace'&&S.collDiff.removed.length?`<button class="btn" data-act="coll-undo-add">Keep old cards and add these instead</button>`:''}</div>`:''}</div>` : ''}
     <div class="panel" style="display:flex;flex-direction:column;gap:10px">
       <div class="filters">
-        <div class="field" style="flex:2 1 220px;max-width:none"><label for="coll-filter">Search</label><input id="coll-filter" type="search" placeholder="Card name" value="${esc(S.collFilter)}"></div>
-        ${sel2('trk-where','Show',tf.where,[['all','Everything'],['spare','Spare copies'],['decks','In a deck'],['multi','In 2+ decks'],['plans','In a plan'],['buy','Plans need to buy'],['maybe','In a maybeboard']])}
-        ${sel2('trk-sort','Sort',tf.sort,[['name','Name'],['decks','Most decks'],['type','Card type'],['price','Price']])}
+        <div class="field" style="flex:2 1 220px;max-width:none"><label for="coll-filter">Search</label><input id="coll-filter" type="search" placeholder="Card name or type (e.g. Elf)" value="${esc(S.collFilter)}"></div>
+        ${sel2('trk-where','Show',tf.where,[['all','Everything'],['spare','Spare copies'],['unused','Owned, not used anywhere'],['decks','In a deck'],['multi','In 2+ decks'],['plans','In a plan'],['buy','Plans need to buy'],['maybe','In a maybeboard']])}
+        ${sel2('trk-sort','Sort',tf.sort,[['name','Name'],['spare','Most spare'],['owned','Most owned'],['decks','Most decks'],['type','Card type'],['mv','Mana value'],['price','Price']])}
       </div>
-      <p class="muted small" style="margin:0">${rows.length} card${rows.length===1?'':'s'}. Plans: <span class="pl add">+ adds</span> <span class="pl cut">− cuts</span> <span class="pl">? maybeboard</span></p>
+      <div class="filters">
+        ${sel2('trk-type','Card type',tf.type,[['all','Any type'],...['creature','instant','sorcery','artifact','enchantment','planeswalker','battle','land'].map(t=>[t,cap(t)])])}
+        ${sel2('trk-job','Job',tf.job,[['all','Any job'],...ROLES.filter(r=>r!=='land').map(r=>[r,LABEL[r]])])}
+        ${sel2('trk-price','Price',tf.price,[['all','Any price'],['1','Under $1'],['2','$1–5'],['3','$5–20'],['4','Over $20']])}
+        ${sel2('trk-mv','Mana value',tf.mv,[['all','Any'],['0','0–1'],['2','2'],['3','3'],['4','4'],['5','5'],['6','6+']])}
+        ${sel2('trk-deck','Deck',tf.deck,[['all','Any deck'],...S.decks.map(d=>[d.id,esc(d.name)])])}
+      </div>
+      <div class="row trk-more-f" style="gap:6px 14px;align-items:center">
+        <span class="row" style="gap:4px;align-items:center"><span class="small muted" title="Cards whose color identity fits inside the colors you pick, the way a Commander deck checks them">Fits colors</span>${'WUBRGC'.split('').map(ch=>`<button type="button" class="pipbtn ${tf.colors.includes(ch)?'on':''}" data-act="trk-color" data-v="${ch}" aria-pressed="${tf.colors.includes(ch)}" aria-label="${ch==='C'?'Colorless only':COLOR_NAME[ch]}">${pips(new Set([ch]))}</button>`).join('')}</span>
+        <label class="row small" style="gap:6px;align-items:center"><input type="checkbox" id="trk-gc" ${tf.gc?'checked':''}> Game Changers</label>
+        ${S.collDiff && S.collDiff.added.length ? `<label class="row small" style="gap:6px;align-items:center"><input type="checkbox" id="trk-recent" ${tf.recent?'checked':''}> Only cards from the last import (${S.collDiff.added.length})</label>` : ''}
+        ${nf ? `<button class="linkbtn small" data-act="trk-clear">Clear ${nf} filter${nf===1?'':'s'}</button>` : ''}
+      </div>
+      <p class="muted small" style="margin:0">${rows.length} card${rows.length===1?'':'s'}${nf?` match${rows.length===1?'es':''} your filters`:''}. Plans: <span class="pl add">+ adds</span> <span class="pl cut">− cuts</span> <span class="pl">? maybeboard</span></p>
       ${rows.length?`<div class="tbl-wrap"><table class="trk"><thead><tr><th>Card</th><th class="r">Owned</th><th class="r">Spare</th><th>Where</th><th>Plans</th><th>Price</th></tr></thead><tbody>
         ${shown.map(e=>`<tr><td class="nm">${cl(e.name)}${e.i&&e.i.flags.includes('G')?' <span class="pill warn">GC</span>':''}${!e.i?' <span class="pill bad">not Commander-legal</span>':''}<div class="muted small">${e.i?esc(cap(e.i.ptype)):''}</div></td>
           <td class="r num">${e.owned}</td><td class="r num">${e.spare||'<span class="muted">0</span>'}</td>
@@ -7347,6 +7375,8 @@ document.addEventListener('click', e => {
     case 'cotd-open': { const dd=S.decks.find(x=>x.id===b.dataset.v); if (!dd) return; S.view='deck:'+dd.id; S.tab='sugg'; considerCard(dd, b.dataset.n); break; }
     case 'cotd-add': { const dd=S.decks.find(x=>x.id===b.dataset.v); if (dd){ addTo(dd.cards.maybe, b.dataset.n, 1); saveDeck(dd); render(); toast(`${b.dataset.n} added to ${dd.name}’s maybeboard`); } break; }
     case 'trk-more': S.trk.limit+=150; render(); break;
+    case 'trk-color': { const c=b.dataset.v, cs=S.trk.colors; const i=cs.indexOf(c); i>=0?cs.splice(i,1):cs.push(c); S.trk.limit=150; render(); break; }
+    case 'trk-clear': S.trk = {where:'all', sort:S.trk.sort, limit:150}; S.collFilter=''; render(); break;
     case 'cprof': d.curveProfile=b.dataset.v; saveDeck(d); render(); break;
     case 'cfix': { const f=curveFixes(d).fixes[+b.dataset.i]; if (f && addCurveFix(d,f)){ ensurePairs(d); saveDeck(d); render(); toast(`Added to the plan: ${f.add} for ${f.cut}`); } else toast('Already in the plan'); break; }
     case 'tapfix': { const tl0=tappedLands(d); const tl=tl0.map(c=>({c,i:card(c.name)})).filter(x=>!utilityLand(x.i)).sort((a,b)=>(a.i.produced.length-b.i.produced.length)||(b.i.rank||99999)-(a.i.rank||99999)); const st=deckStatus(d); const ci=[...ciOf(d)]; const pipTot=sum(Object.values(st.pips))||1; const basicOf={W:'Plains',U:'Island',B:'Swamp',R:'Mountain',G:'Forest'};
@@ -7576,6 +7606,8 @@ document.addEventListener('change', e => {
   const fmap = {'f-cat':'cat','f-type':'type','f-own':'own','f-price':'price','f-show':'show'};
   if (fmap[t.id]){ S.f[fmap[t.id]]=t.value; render(); return; }
   if (t.id && t.id.startsWith('pbt-')){ const st=S.pb[t.id.slice(4)]; if (st) st.text=t.value; return; }
+  if (['trk-type','trk-job','trk-price','trk-mv','trk-deck'].includes(t.id)){ S.trk[t.id.slice(4)]=t.value; S.trk.limit=150; render(); return; }
+  if (t.id==='trk-gc' || t.id==='trk-recent'){ S.trk[t.id.slice(4)]=t.checked; S.trk.limit=150; render(); return; }
   if (t.id==='trk-where' || t.id==='trk-sort'){ S.trk=S.trk||{where:'all',sort:'name',limit:150}; S.trk[t.id==='trk-where'?'where':'sort']=t.value; S.trk.limit=150; render(); return; }
   const om = {'odds-k':'k','odds-cat':'cat','odds-card':'card','odds-turn':'turn','odds-draw':'draw'};
   if (om[t.id]){ const k = om[t.id]; S.odds[k] = k==='k'||k==='turn' ? parseInt(t.value,10) : k==='draw' ? t.value==='draw' : t.value; if (k==='cat' && t.value==='card' && d && !S.odds.card) S.odds.card = d.cards.main.map(c=>c.name).sort((a,b)=>a.localeCompare(b))[0]; render(); return; }
