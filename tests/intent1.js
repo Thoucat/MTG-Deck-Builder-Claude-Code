@@ -40,6 +40,11 @@ const dir=process.argv[2], shots=process.argv[3]; const docs={}; for (const f of
   ok('a plan that wins at least as often never shows lower power', !(pp.fresh && pp.winAfter>=pp.win) || pp.after >= pp.now - 1e-9, JSON.stringify(pp));
   ok('win rate maps to power smoothly through the grade lines', pp.w.every((x,i)=>!i || x>pp.w[i-1]) && Math.abs(pp.w[1]-4)<1e-9, JSON.stringify(pp.w));
   console.log('plan adds:', q.adds.join(', '));
+  // big-creature decks (Ghalta): team pumps, doubling, cost reducers, haste, team trample and fight spells are read, and so is trample with reminder text
+  const gh = await p.evaluate(()=>{ const L=window.__lab; const r=n=>{ const o=L.podCard(n); return !!(o.read && (o.eff || !o.abil)); };
+    return {reads:['Overwhelming Stampede','Unnatural Growth',"Rhonas's Monument",'Goreclaw, Terror of Qal Sisma','Surrak, the Hunt Caller','Surrak and Goreclaw',"Garruk's Uprising",'Managorger Hydra','Ram Through','Bite Down','Monstrous Onslaught'].filter(n=>!r(n)),
+      tramp:L.podCard('Ghalta, Primal Hunger').evasive, stamp:L.podCard('Overwhelming Stampede').pumpX, red:L.podCard('Goreclaw, Terror of Qal Sisma').costRed}; });
+  ok('big-creature support cards are read by the playtest', !gh.reads.length && gh.tramp && gh.stamp==='gp' && gh.red && gh.red.minP===4, JSON.stringify(gh));
   // Ashling: a strong list the playtest only roughly models. With Claude rating it 8, a low simulated win rate can't drag it below a B.
   const ash = await p.evaluate(async()=>{ const L=window.__lab; const d=L.S.decks.find(x=>x.cards.cmd.some(c=>c.name==='Ashling, the Limitless')); if (!d) return null;
     for (let k=0;k<60 && !(d.simReport&&d.simReport.cover);k++){ if (k===0) document.querySelector(`[data-v="deck:${d.id}"]`)?.click(); await new Promise(r=>setTimeout(r,1000)); }
