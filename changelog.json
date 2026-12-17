@@ -1,6 +1,15 @@
 [
  {
   "date": "2026-12-17",
+  "title": "Fairer grades for big-creature decks",
+  "items": [
+   "The playtest now reads the cards that make stompy decks win: team pumps like Overwhelming Stampede, power doubling like Unnatural Growth, cost reducers like Goreclaw and Rhonas's Monument, haste from Surrak, team trample from Garruk's Uprising, growing creatures like Managorger Hydra, and fight spells like Ram Through.",
+   "Trample and other keywords written with reminder text (Ghalta's own trample) now count, so big tramplers aren't treated as easy to chump-block.",
+   "A finisher the playtest can't read now lowers its coverage more, so the grade relies less on a simulated win rate that misses how the deck wins."
+  ]
+ },
+ {
+  "date": "2026-12-17",
   "title": "Your to-buy list",
   "items": [
    "To-buy list in the menu (cart icon): every card your deck plans want that you don't own, with the deck that wants it and the card it would replace.",

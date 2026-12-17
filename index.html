@@ -5793,6 +5793,16 @@ function simReadsMore(o, c, t){
   // creatures entering hurt the table: Impact Tremors, Purphoros, Witty Roastmaster
   const ed = o.perm && t.match(/whenever (a|another) (nontoken )?creatures? (you control )?enters?[^.]{0,80}(deals (\d+) damage to each opponent|each opponent loses (\d+) life)/);
   if (ed) o.etbDmg = +(ed[5]||ed[6]);
+  // big-creature support: Unnatural Growth, Goreclaw and Rhonas's Monument, Surrak, Garruk's Uprising, Managorger Hydra, Ram Through
+  if (o.perm && /double the power (and toughness )?of each creature you control/.test(t)) o.dbl = true;
+  const cr = o.perm && t.match(/creature spells you cast( with power (\d+) or greater)? cost \{(\d+)\} less/);
+  if (cr) o.costRed = {n:+cr[3], minP: cr[2] ? +cr[2] : 0};
+  if (o.perm && /(target creature you control|it) gains haste|other creatures you control have haste|creatures you control have haste/.test(t)) o.hasteGive = /whenever another nontoken creature you control enters[^.]*\. it gains haste|creatures you control have haste/.test(t) ? 'all' : 'one';
+  if (o.perm && /^(other )?creatures you control have [^.]{0,30}trample/m.test(t)) o.trampleAll = true;
+  const gr = o.creature && t.match(/whenever (a player|an opponent|you) casts? (a|an) [a-z ]{0,20}spell, put (a|two) \+1\/\+1 counters? on (this creature|~)/);
+  if (gr) o.grow = gr[1]==='you' ? 1 : 2;
+  if (o.perm && /whenever you cast a creature spell, target creature you control gets \+(\d+)\/\+/.test(t)) o.cast = {kind:'cr', minMv:0, pumpOne: +t.match(/whenever you cast a creature spell, target creature you control gets \+(\d+)/)[1], draw:0, dmg:0};
+  if (!o.perm && !o.removal && /target creature you control (deals damage equal to its power|fights)|damage [^.]{0,80}where x is the greatest power among creatures you control/.test(t)){ o.removal = true; o.interaction = true; o.bite = true; }
 }
 // how much of a list the playtest can read: cards it models, cards it reads only as a body (their abilities aren't modeled), and cards it can't read at all.
 // Low coverage means the simulated win rate says little about the deck, so the power grade isn't held to it.
@@ -5800,7 +5810,9 @@ function simCover(names, cmdName){
   const seen = new Set(); let n = 0, read = 0, part = 0; const unread = [], partial = [];
   for (const nm of names){ const o = podCard(nm); if (o.land) continue; n++; if (!o.read){ if (!seen.has(nm)) unread.push(nm); }
     else if (o.creature && o.abil && !o.eff){ part++; if (!seen.has(nm)) partial.push(nm); } else read++; seen.add(nm); }
-  const share = n ? (read + 0.5*part)/n : 1;
+  // a finisher the playtest can't read (Overwhelming Stampede, Unnatural Growth) is how the deck wins, so it counts three times
+  const finMiss = unread.filter(nm=>podCard(nm).finisher).length;
+  const share = n ? (read + 0.5*part)/(n + 2*finMiss) : 1;
   const c = cmdName ? podCard(cmdName) : null, h = cmdName ? cmdHooks(cmdName) : {}, e = cmdName ? cmdEngine(cmdName, h) : {};
   const cmdRead = !c || !c.abil || !!(c.eff || h.cmdOutlet || h.landDrain || h.lifeCounters || h.tribe || h.evokeType || e.drawEngine || e.tokenEngine || e.drainEngine || e.cast || e.drawTok || e.anthem);
   // a commander whose engine is only roughly modeled (Ashling's evoke copies) caps it at mid: its win rates are an estimate
@@ -5809,7 +5821,7 @@ function simCover(names, cmdName){
 }
 // does the playtest model what this card does? (a card it can't read only takes up a slot in the simulated games)
 const simReadsCard = o => !!(o.land || simRamp(o) || (o.creature && o.p>0) || o.removal || o.sweeper || o.interaction || o.draw || o.drawEngine || o.tokens || o.tokenEngine || o.drain || o.drainEngine || o.lifeEngine
-  || o.recursion || o.protInstant || o.protPerm || o.pump || o.anthem || o.comboA || o.comboB || o.gyHate || o.sacOutlet || o.cast || o.drawTok || o.etbDmg || o.poly || o.tutor || o.landSacOutlet || o.artEnch || o.cascade);
+  || o.recursion || o.protInstant || o.protPerm || o.pump || o.anthem || o.comboA || o.comboB || o.gyHate || o.sacOutlet || o.cast || o.drawTok || o.etbDmg || o.poly || o.tutor || o.landSacOutlet || o.artEnch || o.cascade || o.dbl || o.costRed || o.hasteGive || o.trampleAll || o.grow);
 const PODCARD = new Map();
 function podCard(name, txt){
   if (txt==null && PODCARD.has(name)) return PODCARD.get(name);
@@ -5820,7 +5832,7 @@ function podCard(name, txt){
   if (c){
     const t = txt!=null ? txt : ((TEXTS && TEXTS.get(norm(c.name))) || '').toLowerCase(); const tags = c.tags;
     o.types = c.main; o.perm = !/^(instant|sorcery)$/.test(c.ptype);
-    const kw = t.split('\n').filter(l=>l.length<70 && !/[.:]/.test(l)).join(',');
+    const kw = t.replace(/\s*\([^)]*\)/g, '').split('\n').filter(l=>l.length<70 && !/[.:]/.test(l)).join(',');   // keyword lines, minus reminder text
     const pt = t.match(/\[(\d+|\*)\/(\d+|\*)\]/);
     o.creature = /creature/i.test(c.main.split('//')[0]) && !!pt;
     if (o.creature){ o.p = pt[1]==='*' ? 2 : +pt[1]; if (/double strike/.test(kw)) o.p *= 2; }
@@ -5833,8 +5845,9 @@ function podCard(name, txt){
     o.protPerm = tags.includes('protection') && o.perm && !o.creature;
     if (tags.includes('draw')){ const m = t.match(/draws? (a|one|two|three|four|x) cards?/); const n = m ? NUMW[m[1]]||1 : 1;
       if (o.perm && /whenever|at the beginning/.test(t)) o.drawEngine = Math.min(2, n); else o.draw = Math.max(1, n); }
-    const pm = t.match(/creatures you control get \+(\d+|x)\/\+/);
-    if (pm){ const n = pm[1]==='x' ? 3 : +pm[1]; if (/until end of turn/.test(t)) o.pump = n; else if (o.perm) o.anthem = n; }
+    const pm = t.match(/creatures you control (gain [^.]{0,40}?and )?get \+(\d+|x)\/\+/);
+    if (pm){ const n = pm[2]==='x' ? 3 : +pm[2]; if (/until end of turn/.test(t)){ o.pump = n; if (pm[2]==='x') o.pumpX = /greatest power/.test(t) ? 'gp' : /number of creatures you control/.test(t) ? 'n' : ''; if (/trample/.test(pm[1]||'')) o.pumpTr = true; }
+      else if (o.perm && !/as long as|seven or more/.test(t)) o.anthem = n; }
     const tk = t.match(/create (a|an|one|two|three|four|five|x|\d+) .{0,40}?(\d+)\/(\d+)/);
     if (tk && !o.land){ const n = (NUMW[tk[1]] || +tk[1] || 1) * Math.max(1, +tk[2]); if (o.perm && /whenever|at the beginning/.test(t)) o.tokenEngine = Math.min(3, n); else o.tokens = Math.min(8, n); }
     const dr = t.match(/each opponent loses (\d+|x) life/);
@@ -5860,7 +5873,7 @@ function podCard(name, txt){
   if (c){ const t = ((TEXTS && TEXTS.get(norm(c.name))) || '').toLowerCase();
     o.abil = /\bwhen(ever)? |at the beginning of|\{t\}[^:]{0,24}:|^[^(\n]{0,40}: /m.test(t.replace(/\([^)]*\)/g, ''));   // has abilities beyond its body
     o.eff = !!(simRamp(o) || o.removal || o.sweeper || o.interaction || o.draw || o.drawEngine || o.tokens || o.tokenEngine || o.drain || o.drainEngine || o.lifeEngine || o.recursion || o.protInstant || o.protPerm
-      || o.pump || o.anthem || o.comboA || o.comboB || o.gyHate || o.sacOutlet || o.cast || o.drawTok || o.etbDmg || o.poly || o.tutor || o.landSacOutlet || o.artEnch || o.drawDmg || o.cascade); }
+      || o.pump || o.anthem || o.comboA || o.comboB || o.gyHate || o.sacOutlet || o.cast || o.drawTok || o.etbDmg || o.poly || o.tutor || o.landSacOutlet || o.artEnch || o.drawDmg || o.cascade || o.dbl || o.costRed || o.hasteGive || o.trampleAll || o.grow); }
   if (TEXTS && txt==null) PODCARD.set(name, o); return o;
 }
 function cmdHooks(name){
@@ -5877,7 +5890,7 @@ function cmdHooks(name){
 function cmdEngine(name, hooks){
   const t = ((TEXTS && TEXTS.get(norm(name))) || '').toLowerCase().split('\n').map(l=>l.replace(/\([^)]*\)/g, ''))
     .filter(l=>!/whenever [^.]{0,40}(attacks?|deals combat damage|blocks|becomes blocked)|tap (two|three|four|five|six|seven|eight|nine|ten|x|\d+) untapped|^(\{[\dwubrgcx]\})+[^:]{0,30}:/.test(l)).join('\n');   // and abilities that cost mana to use
-  const o = podCard(name, t); const e = {name:o.name, drawEngine:o.drawEngine, tokenEngine:o.tokenEngine, drainEngine:o.drainEngine, lifeEngine:o.lifeEngine, anthem:o.anthem, cast:o.cast, drawTok:o.drawTok, drawDmg:o.drawDmg, drawDmgEach:o.drawDmgEach};
+  const o = podCard(name, t); const e = {name:o.name, drawEngine:o.drawEngine, tokenEngine:o.tokenEngine, drainEngine:o.drainEngine, lifeEngine:o.lifeEngine, anthem:o.anthem, cast:o.cast, drawTok:o.drawTok, drawDmg:o.drawDmg, drawDmgEach:o.drawDmgEach, dbl:o.dbl, costRed:o.costRed, hasteGive:o.hasteGive, trampleAll:o.trampleAll};
   if (hooks.cmdOutlet || hooks.landDrain){ e.drawEngine = 0; e.drainEngine = 0; }
   return e;
 }
@@ -5917,8 +5930,8 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   const blockers = o => Math.floor(o.pow/(3*s)*0.6);   // their untapped creatures each chump the biggest ground attacker left
   const hitOpp = (o, n, src, t) => { if (!o.alive || n<=0) return; o.life -= n; o.took += n; dmg[src] += n; if (o.life<=0 || o.cmdDmg>=21){ o.alive=false; L(t, `${o.T.name} is out${o.cmdDmg>=21?' to commander damage':''}`); } };
   const enter = (c, t) => { castSet.add(norm(c.name)); F.casts++; tc++; if (t<=6 && !c.land) early.add(c.name); if (log && (c.creature && c.p>=4 || c.drawEngine || c.drainEngine || c.anthem || c.comboA || c.comboB || c.tokenEngine || c.landSacOutlet || c.lifeEngine && t<=4)) L(t, `casts ${c.name}`);
-    if (c.creature){ const x = {name:c.name, p:c.p + (hooks.tribe && c.types.includes(hooks.tribe[0].toUpperCase()+hooks.tribe.slice(1)) ? tribeN() : 0), evasive:c.evasive, sick:!c.haste, tribe: hooks.tribe && c.types.toLowerCase().includes(hooks.tribe)}; board.push(x); }
-    if (c.perm && (c.landDrop || c.anthem || c.drawEngine || c.tokenEngine || c.drainEngine || c.lifeEngine || c.landSacOutlet || c.comboA || c.comboB || c.protPerm || c.gyHate || c.sacOutlet || c.cast || c.drawTok || c.drawDmg || c.polyEngine || c.etbDmg)) perms.push(c);
+    if (c.creature){ const x = {name:c.name, p:c.p + (hooks.tribe && c.types.includes(hooks.tribe[0].toUpperCase()+hooks.tribe.slice(1)) ? tribeN() : 0), evasive:c.evasive, sick:!c.haste && !eng().some(e=>e.hasteGive==='all'), tribe: hooks.tribe && c.types.toLowerCase().includes(hooks.tribe), grow:c.grow||0}; board.push(x); }
+    if (c.perm && (c.landDrop || c.anthem || c.drawEngine || c.tokenEngine || c.drainEngine || c.lifeEngine || c.landSacOutlet || c.comboA || c.comboB || c.protPerm || c.gyHate || c.sacOutlet || c.cast || c.drawTok || c.drawDmg || c.polyEngine || c.etbDmg || c.dbl || c.costRed || c.hasteGive || c.trampleAll)) perms.push(c);
     if (c.tokens) board.push({name:'tokens', p:c.tokens, evasive:false, sick:true, token:true});
     if (c.draw) drawN(c.draw, t);
     if (c.tutor) tutorFetch();
@@ -5932,7 +5945,11 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   const drawN = (k, t) => { for (let j=0;j<k && deck.length;j++){ hand.push(deck.shift()); for (const e of eng()){ if (e.drawTok && drawToks < 4){ drawToks++; mkTok(e.drawTok, 1, 0); } if (e.drawDmg){ F.trig++; if (e.drawDmgEach) for (const o of alive()) hitOpp(o, e.drawDmg, 'drain', t); else { const o = alive().sort((a,b)=>a.life-b.life)[0]; if (o) hitOpp(o, e.drawDmg, 'drain', t); } } } } };
   // a spell was cast: Talrand, Young Pyromancer, Shark Typhoon, Guttersnipe and the like trigger
   const onCast = (c, t) => { if (c.land) return; if (c.cascade) cascade(c, t); for (const e of eng()){ const x = e.cast; if (!x || e===c || e.name===c.name || c.cmc < x.minMv) continue; if (x.kind==='is' && c.perm) continue; if (x.kind==='nc' && c.creature) continue;
+    if (x.kind==='cr' && !c.creature) continue;
+    if (x.pumpOne){ const b = board.filter(y=>!y.sick).sort((a,b)=>b.p-a.p)[0]; if (b){ b.p += x.pumpOne; b.pumped = (b.pumped||0) + x.pumpOne; b.evasive = b.evasive || 'turn'; F.trig++; } }
     if (x.tok) mkTok(x.tok, 1, c.cmc); if (x.draw) drawN(x.draw, t); if (x.dmg){ F.trig++; for (const o of alive()) hitOpp(o, x.dmg, 'drain', t); } } };
+  // what a spell costs after Goreclaw, Rhonas's Monument and the like (never less than one)
+  const costOf = c => { if (!c.creature || !c.cmc) return c.cmc; let r = 0; for (const e of eng()) if (e.costRed && c.p >= e.costRed.minP) r += e.costRed.n; return Math.max(1, c.cmc - r); };
   // cascade: a free spell from the library that costs less
   const cascade = (c, t) => { for (let j=0;j<(c.cascade||0);j++){ const i = deck.findIndex(x=>!x.land && x.cmc < c.cmc); if (i<0) break; const x = deck.splice(i,1)[0]; F.trig++; enter(x, t); if (x.removal && !x.sweeper) hitWith(x, t); }
     if (c.cascade) shuf(deck); };
@@ -5963,7 +5980,8 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     for (const o of opps){ if (o.seat < mySeat && o.alive && !result){ oppTurn(o, t); F.minLife = Math.min(F.minLife, life); } }   // the players before you in turn order
     if (result) break;
     // ---- our turn ----
-    tc = 0; drawToks = 0; let bigNow = false; const inter0 = F.inter, trig0 = F.trig;
+    tc = 0; drawToks = 0; let bigNow = false, trT = false, cmdPumped = 0; const inter0 = F.inter, trig0 = F.trig;
+    for (const x of board) if (x.grow) x.p += x.grow*(nOpp+1)/2;   // Managorger Hydra: a counter for each spell cast around the table
     if (t>1 || mySeat>0){ if (deck.length) drawN(1, t); else { const m = opps.find(o=>o.k===millBy); lose(m, 'mill', t, m ? `${m.T.name} mills you out: no cards left to draw` : 'you have no cards left to draw'); break; } }
     { const lg = Math.min(1.5, 0.5*perms.filter(p=>p.lifeEngine).length); if (lg) life += lg; }   // lifegain engines buy time against drain and burn
     for (const p of eng()) if (p.drawEngine) drawN(p.drawEngine, t);
@@ -5982,7 +6000,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     for (const c of hand.filter(x=>!x.land && simRamp(x)).sort((a,b)=>a.cmc-b.cmc)) if (c.cmc<=mana && castLeft>0){ mana-=c.cmc; castLeft--; hand.splice(hand.indexOf(c),1); rocksNext+=c.ramp; lands += c.fetchOpp ? alive().length : c.fetch;
       for (let k=0;k<c.handLand;k++){ const x = hand.find(y=>y.land); if (!x) break; hand.splice(hand.indexOf(x),1); lands++; }
       enter(c,t); onCast(c, t); if (c.removal) hitWith(c, t); }
-    const ccost = (cmd.reduce ? Math.max(2, cmd.cmc - boardPow()) : cmd.cmc) + 2*tax;
+    const ccost = (cmd.reduce ? Math.max(2, costOf(cmd) - boardPow()) : costOf(cmd)) + 2*tax;
     if (!cmdOnBoard && ccost<=mana && castLeft>0){ mana-=ccost; castLeft--; tc++; if (counter(cmd)){ L(t, `${cmd.name} is countered`); tax++; F.setback++; } else { cmdOnBoard=true; cmdPow=cmd.p; if (!cmdTurn){ cmdTurn=t; } L(t, `casts ${cmd.name}${ccost<cmd.cmc?` for ${ccost}`:''}`); onCast(cmd, t); } }
     const oppPow = sum(alive().map(o=>o.pow)); const myPow = boardPow();
     const comboSoon = alive().some(o=>o.T.combo && o.comboT - t <= 2);
@@ -6003,7 +6021,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
         if (hooks.sacCopy && cmdOnBoard && c.types.toLowerCase().includes(hooks.evokeType||'elemental')){ etb(c, t); board.push({name:c.name, p:c.p, evasive:c.evasive, sick:false, token:true, temp:true}); F.trig++; L(t, `evokes ${c.name}; ${cmd.name} makes a hasty copy`); }
         else L(t, `evokes ${c.name}`);
         continue; }
-      if (c.cmc>mana) continue;
+      const cost = costOf(c); if (cost>mana) continue;
       // polymorph your own token into a big creature; with nothing of yours to transform, it's removal (or waits)
       if (c.poly && !c.perm){ const need = c.poly==='mass' ? 3 : 1;
         if (fodder().length >= need && deck.some(x=>x.creature)){ mana -= c.cmc; castLeft--; hand.splice(hand.indexOf(c),1);
@@ -6015,16 +6033,18 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
       else if (c.gyHate && !c.perm && reanOn) continue;   // held for the reanimation
       else if (c.removal && !c.creature){ if (comboSoon && c.instant && !heldInteraction){ heldInteraction = true; continue; }
         const tg = alive().sort((a,b)=>b.pow-a.pow)[0]; if (!comboSoon && !(ultSoon && c.anyPerm) && (!tg || tg.pow < 3*s)) continue; }
-      else if (c.pump && !c.creature){ if (board.filter(x=>!x.sick).length < 3) continue; }
+      else if (c.pump && !c.creature){ if (board.filter(x=>!x.sick).length + (cmdOnBoard && t>cmdTurn ? 1 : 0) < (c.pumpX==='gp' ? 2 : 3)) continue; }
+      else if (c.bite && !board.length && !cmdOnBoard) continue;   // fight spells need a creature of yours
       else if (c.recursion && !c.creature && !gy.length) continue;
       else if (c.protInstant) continue;   // held for a board wipe
-      mana -= c.cmc; castLeft--; hand.splice(hand.indexOf(c),1);
+      mana -= cost; castLeft--; hand.splice(hand.indexOf(c),1);
       if (counter(c)){ L(t, `${c.name} is countered`); F.setback++; tc++; continue; }
       enter(c, t); onCast(c, t);
       if (c.sweeper){ for (const o of opps) o.pow *= (o.T.wipeKeep ?? 0.2); gy.push(...board.splice(0).filter(x=>!x.token)); if (cmdOnBoard){ cmdOnBoard=false; tax++; } F.inter++; L(t, `wipes the board with ${c.name}`); }
       if (c.removal) hitWith(c, t, comboSoon, ultSoon);
       if (c.recursion && gy.length){ gy.sort((a,b)=>b.p-a.p); const back = gy.splice(0, 2); for (const x of back){ x.sick=true; board.push(x); } }
-      if (c.pump) for (const x of board) x.p += c.pump, x.pumped = (x.pumped||0)+c.pump;
+      if (c.pump){ const n = c.pumpX==='gp' ? Math.max(0, ...board.map(x=>x.p), cmdOnBoard ? cmdPow : 0) : c.pumpX==='n' ? board.length + (cmdOnBoard ? 1 : 0) : c.pump;
+        for (const x of board) x.p += n, x.pumped = (x.pumped||0)+n; if (cmdOnBoard){ cmdPow += n; cmdPumped += n; } if (c.pumpTr) trT = true; if (n>=5) L(t, `${c.name} gives your team +${n}/+${n}${c.pumpTr?' and trample':''}`); }
     }
     // engines
     for (const p of eng()){ if (p.tokenEngine) board.push({name:'tokens', p:p.tokenEngine, evasive:false, sick:true, token:true}); }
@@ -6044,10 +6064,16 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     if (perms.some(p=>p.comboA) && perms.some(p=>p.comboB)){ combo = true; for (const o of alive()){ o.life = 0; o.alive = false; } L(t, `assembles ${perms.find(p=>p.comboA).name} + ${perms.find(p=>p.comboB).name}: every opponent drains out`); result='win'; endT=t; break; }
     // combat: hit the opponent we can hurt most, finishing one off when possible
     const anth = sum(eng().map(p=>p.anthem));
+    // Surrak: a creature (or your commander) that just came down attacks anyway
+    const hg = eng().filter(e=>e.hasteGive);
+    if (hg.length && boardPow() >= 8){ if (cmdOnBoard && cmdTurn===t && cmdPow>0) cmdTurn = t - 1; else { const x = board.filter(y=>y.sick).sort((a,b)=>b.p-a.p)[0]; if (x) x.sick = false; } }
+    const mult = eng().some(e=>e.dbl) ? 2 : 1, trAll = trT || eng().some(e=>e.trampleAll), cmdEv = cmd.evasive || trAll;
+    if (mult>1 || trAll) for (const x of board){ if (mult>1){ const d = x.p + anth; x.p += d; x.pumped = (x.pumped||0) + d; } if (trAll && !x.evasive) x.evasive = 'turn'; }
+    if (mult>1 && cmdOnBoard){ cmdPumped += cmdPow; cmdPow *= 2; }
     const att = board.filter(x=>!x.sick); const cmdAtt = cmdOnBoard && cmdPow>0 && t>cmdTurn;
-    const E = sum(att.filter(x=>x.evasive).map(x=>x.p+anth)) + (cmdAtt && cmd.evasive ? cmdPow : 0);
-    const ground = [...att.filter(x=>!x.evasive).map(x=>({p:x.p+anth})), ...(cmdAtt && !cmd.evasive ? [{p:cmdPow, cmd:true}] : [])].sort((a,b)=>b.p-a.p);
-    const through = o => { const got = ground.slice(blockers(o)); return {thru: (E + sum(got.map(x=>x.p)))*(1 - (o.T.fort||0)), cmdIn: cmdAtt && (cmd.evasive || got.some(x=>x.cmd))}; };
+    const E = sum(att.filter(x=>x.evasive).map(x=>x.p+anth)) + (cmdAtt && cmdEv ? cmdPow : 0);
+    const ground = [...att.filter(x=>!x.evasive).map(x=>({p:x.p+anth})), ...(cmdAtt && !cmdEv ? [{p:cmdPow, cmd:true}] : [])].sort((a,b)=>b.p-a.p);
+    const through = o => { const got = ground.slice(blockers(o)); return {thru: (E + sum(got.map(x=>x.p)))*(1 - (o.T.fort||0)), cmdIn: cmdAtt && (cmdEv || got.some(x=>x.cmd))}; };
     const targets = alive().map(o=>({o, ...through(o)})).sort((a,b)=>(a.o.life-a.thru)-(b.o.life-b.thru));
     if (targets.length && targets[0].thru>0){ const {o, thru, cmdIn} = targets[0];
       for (const x of ground.slice(0, blockers(o))) if (!x.cmd && x.p <= 3*s && rnd()<0.4){ const i = board.findIndex(y=>!y.sick && y.p+anth===x.p && !y.evasive); if (i>=0){ const dead = board.splice(i,1)[0]; if (!dead.token) gy.push(dead); } }   // blocked attackers sometimes trade
@@ -6056,7 +6082,8 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
       o.cmdDmg += cmdShare; dmg.cmd += cmdShare; hitOpp(o, thru-cmdShare, 'combat', t);
       if (thru>=15) bigNow = true; F.maxHit = Math.max(F.maxHit, thru);
       if (thru>=10) L(t, `attacks ${o.T.name} for ${Math.round(thru)}${cmdShare>=5?` (${Math.round(cmdShare)} from ${cmd.name})`:''}`); }
-    for (const x of board) if (x.pumped){ x.p -= x.pumped; x.pumped = 0; }
+    for (const x of board){ if (x.pumped){ x.p -= x.pumped; x.pumped = 0; } if (x.evasive==='turn') x.evasive = false; }
+    if (cmdPumped){ cmdPow = Math.max(0, cmdPow - cmdPumped); cmdPumped = 0; }
     for (let i=board.length-1;i>=0;i--) if (board[i].temp){ if (mana>=5){ mana -= 5; board[i].temp = false; } else board.splice(i,1); }   // Ashling's copies: pay {W}{U}{B}{R}{G} or sacrifice them
     if (tc + F.trig - trig0 >= 9) F.long++;   // a long turn: many spells and triggers while the table waits
     if (cmdTurn && !cmdOnBoard){ F.offT++; if (tc || F.inter > inter0) F.offAct++; }   // turns without your commander: can you still do something?
