@@ -700,6 +700,9 @@ details.diffbox>summary{cursor:pointer}
 /* ---------- v50: one plan, one reason per card ---------- */
 .chip{display:inline-flex;align-items:center;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:500;background:var(--sunk);color:var(--muted);white-space:nowrap}
 .chip.own{color:var(--good);background:var(--good-soft)} .chip.buy{color:var(--fg)} .chip.warn{background:var(--warn-soft);color:var(--warn)}
+.chip.wk{background:var(--warn-soft);color:var(--warn);font-weight:600}
+.wkbox{margin:10px 0 0;padding:8px 12px;border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:10px;background:color-mix(in srgb,var(--warn-soft) 45%,transparent)}
+.wkbox p{margin:3px 0 0}.wk-head{font-weight:700;font-size:1.05em;margin-top:2px}.wk-head .pgrade{font-size:.9em}
 .chip.new{background:color-mix(in srgb,var(--accent-2) 22%,transparent);color:var(--accent-2);font-weight:600}
 .chip.acc{background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);font-weight:600}
 .chip.long{white-space:normal;max-width:100%;text-align:left}
@@ -4639,6 +4642,78 @@ function roastLine(d){
   let R = null; try { R = roastOf(d); } catch(e){ return ''; } if (!R || !R.burns.length) return '';
   return `ROAST (the deck's glaring weak spots, worst first; aim your suggestions at these and say which one each swap fixes):\n${R.burns.slice(0,8).map((b,i)=>`  ${i+1}. ${b.title} [${['','mild','bad','glaring'][b.heat]}]: ${b.said} ${b.facts}`).join('\n')}\n`;
 }
+// ---- Biggest weakness: the scorecard's lowest grade and the playtest's worst matchup, at the top of the Plan, with the swaps that answer them marked ----
+// Computed from what the deck already has (benchmarks, simReport, planRows); nothing is stored. Returns null without a commander or the card data.
+const WK_CACHE = new Map();
+const WK_ROLE_IDS = ['ramp','draw','removal','sweeper','interaction','protection','recursion','finisher'];
+function weaknessOf(d){
+  if (!d || dbStatus!=='ok' || !d.cards || !(d.cards.cmd||[]).length) return null;
+  let P = null; try { P = planRows(d); } catch(e){ return null; } if (!P || P.pending) return null;
+  const rows = (P.rows||[]).filter(x=>x && x.s && x.conf!=='call');
+  const r = simFresh(d) ? d.simReport : null;
+  const key = [deckSig(d), r?r.at:0, rows.map(x=>x.s.id+':'+x.s.card+'>'+(x.rp?x.rp.name:'')).join(','), !!TEXTS, S.collection.size].join('|');
+  const hit = WK_CACHE.get(d.id); if (hit && hit.key===key) return hit.val;
+  const hasTag = (n, tags) => { const i = card(n); return !!i && tags.some(t=>(i.tags||[]).includes(t)); };
+  const addsJob = tags => x => hasTag(x.s.card, tags) && !(x.rp && hasTag(x.rp.name, tags));
+  const rank = g => g ? GRADES.indexOf(g) : -1;
+  // 1. the scorecard's lowest grade. Win rate and Clock are outcomes of every other grade (and the playtest's long pods grade most decks'
+  // Clock low), so they only lead when no deck-building grade is below A; the worst matchup below covers the playtest. Ties go to the earlier benchmark.
+  let B = []; try { B = benchmarks(d).flatMap(g=>g.items).filter(x=>x && x.grade && x.id!=='wins'); } catch(e){ B = []; }
+  const worstOf = L => { let w = null; for (const x of L) if (rank(x.grade) > rank('A') && (!w || rank(x.grade) > rank(w.grade))) w = x; return w; };
+  let grade = worstOf(B.filter(x=>x.id!=='speed')) || worstOf(B.filter(x=>x.id==='speed'));
+  if (grade){
+    const id = grade.id; let match = null;
+    if (WK_ROLE_IDS.includes(id)) match = addsJob([grade.tag || id]);
+    else if (id==='lands'){ const ms = manaStats([...d.cards.cmd, ...d.cards.main]); const diff = ms.lands - ms.rec;
+      match = diff < 0 ? x=>{ const a = card(x.s.card), c = x.rp && card(x.rp.name); return !!a && a.ptype==='land' && !(c && c.ptype==='land'); }
+        : diff > 0 ? x=>{ const a = card(x.s.card), c = x.rp && card(x.rp.name); return !!c && c.ptype==='land' && !!a && a.ptype!=='land'; } : null; }
+    else if (id==='colors'){ const cn = colorNeeds(d, [...d.cards.cmd, ...d.cards.main]); const short = cn ? cn.ci.filter(c=>cn.gap[c]<0) : [];
+      match = short.length ? x=>{ const a = card(x.s.card); return !!a && short.some(ch=>(a.produced||'').includes(ch)) && (a.ptype==='land' || a.tags.includes('ramp')); } : null; }
+    else if (id==='curve') match = x=>{ const a = card(x.s.card), c = x.rp && card(x.rp.name); return !!a && !!c && c.ptype!=='land' && c.cmc>=5 && a.cmc <= c.cmc-2; };
+    else if (id==='speed') match = x=>{ const a = card(x.s.card); return !!a && a.ptype!=='land' && ((a.tags.includes('ramp') && a.cmc<=2) || a.tags.includes('finisher')) && !(x.rp && hasTag(x.rp.name, ['finisher'])); };
+    else if (id==='wipe') match = addsJob(['recursion','protection','draw']);
+    grade = {id, name:grade.name, grade:grade.grade, why:grade.why||'', match};
+  }
+  // 2. the playtest's worst matchup (4-player win rate with that opponent at the table)
+  let opp = null;
+  if (r && r.types){
+    const ws = OPP_KEYS.map(k=>[k, r.types[k] ? r.types[k][4] : null, r.types[k] ? r.types[k][2] : null]).filter(x=>typeof x[1]==='number' && isFinite(x[1])).sort((a,b)=>a[1]-b[1]);
+    if (ws.length){ const [k, w4, w2] = ws[0]; const o = ROAST_OPP[k] || {fix:'more interaction', tags:['removal','interaction']};
+      const bad = w4 < FAIR[4] && w4 < (r.win ? r.win[4] : 100);
+      const hitsOk = n => { if (!o.hits || !TEXTS) return true; const i = card(n); if (!i) return false; if (o.tags.some(t=>t!=='removal' && i.tags.includes(t))) return true; return o.hits.test(TEXTS.get(norm(i.name))||''); };
+      opp = {k, name: OPP_TYPES[k] ? OPP_TYPES[k].name : k, w4, w2, avg: r.win ? r.win[4] : null, fix:o.fix, bad, match: bad ? x=>addsJob(o.tags)(x) && hitsOk(x.s.card) : null}; }
+  }
+  // 3. which plan swaps answer each
+  const tags = new Map();
+  for (const x of rows){ const t = [];
+    try { if (grade && grade.match && grade.match(x)) t.push({k:'grade', label:grade.name}); } catch(e){}
+    try { if (opp && opp.match && opp.match(x)) t.push({k:'opp', label:`vs ${opp.name}`}); } catch(e){}
+    if (t.length) tags.set(x.s.id, t); }
+  const inPlan = rows.filter(x=>IN_PLAN(x) && tags.has(x.s.id)).length;
+  const val = {grade, opp, tags, inPlan, next: tags.size - inPlan, sim: !!r};
+  WK_CACHE.set(d.id, {key, val}); return val;
+}
+function weaknessPanel(d){
+  let W = null; try { W = weaknessOf(d); } catch(e){ W = null; } if (!W) return '';
+  const g = W.grade, o = W.opp && W.opp.bad ? W.opp : null;
+  const head = g ? `${esc(g.name)} <span class="pgrade ${gradeCls(g.grade)}">${esc(g.grade)}</span>` : o ? `Folds to ${esc(o.name)}` : 'Nothing stands out';
+  const lines = [];
+  if (g) lines.push(`<span class="wk-why">${esc(g.why)}</span> <button class="linkbtn small" data-act="bench-go" data-v="${esc(g.id)}">Why this grade</button>`);
+  else if (!o) lines.push('Every graded benchmark is A or better.');
+  if (W.opp) lines.push(o ? `<b>Worst matchup: ${esc(o.name)}.</b> Wins ${esc(o.w4)}% of 4-player games with it at the table${o.w2!=null?` and ${esc(o.w2)}% of 1-on-1s`:''} (fair share 25%${o.avg!=null?`, your average ${esc(o.avg)}%`:''}). What helps: ${esc(o.fix)}.`
+    : `Worst matchup: ${esc(W.opp.name)}, and even that one wins ${esc(W.opp.w4)}% of 4-player games, a fair share or better.`);
+  else lines.push(S.simRunning[d.id] ? 'The worst matchup shows once the playtest finishes.' : '<span class="muted">No playtest yet, so no matchup.</span> <button class="linkbtn small" data-act="tab" data-t="play">Open the playtest</button>');
+  const n = W.inPlan, m = W.next;
+  const tagged = (g && g.match) || (o && o.match);
+  const foot = !tagged ? '' : n ? `<b>${n} swap${n===1?'':'s'} in your plan</b> answer${n===1?'s':''} it${m?`, ${m} more next in line`:''}, marked <span class="chip wk">Weakness</span> below.`
+    : m ? `${m} swap${m===1?'':'s'} next in line answer${m===1?'s':''} it, marked <span class="chip wk">Weakness</span>.` : 'No swap in the plan answers it yet; the grade’s details list cards that would.';
+  return `<div class="wkbox" role="note"><div class="eyebrow">Biggest weakness</div><div class="wk-head">${head}</div>${lines.map(l=>`<p class="small">${l}</p>`).join('')}${foot?`<p class="small wk-foot">${foot}</p>`:''}</div>`;
+}
+// the chip on a plan swap that answers the weakness above
+function wkChip(d, r){
+  let W = null; try { W = weaknessOf(d); } catch(e){ return ''; } const t = W && r && r.s ? W.tags.get(r.s.id) : null; if (!t) return '';
+  return `<span class="chip wk" title="${esc('Answers the deck’s biggest weakness: '+t.map(x=>x.label).join(' and '))}">Weakness: ${esc(t.map(x=>x.label).join(' · '))}</span>`;
+}
 const HEAT_TXT = ['','Mild','Bad','Glaring'];
 function roastVerdict(d, R){
   const hot = R.burns.filter(b=>b.heat===3).length, bad = R.burns.filter(b=>b.heat===2).length;
@@ -5045,7 +5120,7 @@ function swapRow2(d, r){
   const imp = swapImpact(d, r);
   return `<div class="swap2 conf-${conf}${open?' open':''}">
     <div class="s-side s-in">${thumb(s.card)}<div class="s-txt"><div class="s-nm"><span class="s-sign">+</span>${cl(s.card)}${i&&i.flags.includes('G')?' <span class="chip warn" title="Counts toward the Game Changer limit for your bracket">Game Changer</span>':''}</div>
-      <div class="s-badges"><span class="conf c-${conf}" title="${esc(CONF[conf][1])}">${CONF[conf][0]}</span>${r.unproven && r.conf!=='call' && S.prefs.provenOwn!==false?'<span class="chip" title="The playtest hasn’t tried this swap on its own yet. It leaves the plan if it doesn’t raise the win rate.">Being playtested</span>':''}${r.picked?'<span class="chip acc" title="You added this to the plan yourself, so it stays even where the planner rates the card it replaces a little higher">Your pick</span>':''}${ownChip(d, s, i)}${r.fresh?'<span class="chip new" title="You added it to your collection recently">New card</span>':''}</div>
+      <div class="s-badges"><span class="conf c-${conf}" title="${esc(CONF[conf][1])}">${CONF[conf][0]}</span>${r.unproven && r.conf!=='call' && S.prefs.provenOwn!==false?'<span class="chip" title="The playtest hasn’t tried this swap on its own yet. It leaves the plan if it doesn’t raise the win rate.">Being playtested</span>':''}${r.picked?'<span class="chip acc" title="You added this to the plan yourself, so it stays even where the planner rates the card it replaces a little higher">Your pick</span>':''}${ownChip(d, s, i)}${r.fresh?'<span class="chip new" title="You added it to your collection recently">New card</span>':''}${wkChip(d, r)}</div>
       <p class="s-why">${esc(r.addWhy||'')}</p>${(()=>{ let bs=[]; try { bs=roastFor(d, r); } catch(e){} return bs.length?`<p class="s-roast small"><button class="linkbtn small" data-act="tab" data-t="roast" title="Open the roast">🔥 Fixes</button> ${bs.slice(0,2).map(b=>esc(b.short)).join(' · ')}</p>`:''; })()}</div></div>
     <div class="s-side s-out">${r.rp?thumb(r.rp.name):'<span class="sthumb empty" aria-hidden="true">＋</span>'}<div class="s-txt">${r.rp?`<div class="s-nm"><span class="s-sign out">−</span>${cl(r.rp.name)} ${lockBtn(d, r.rp.name)}</div><p class="s-why">${esc(r.cutWhy||'')}</p>`:`<div class="s-nm muted">Nothing to cut</div><p class="s-why">${r.s.addOnly?`It fills an open slot (the deck has ${deckStatus(d).total} cards).`:esc(r.note||'')}</p>`}</div></div>
     ${imp?`<p class="s-imp small">${imp}</p>`:''}${r.just?`<p class="s-just small">${esc(r.just)}</p>`:''}
@@ -5352,6 +5427,7 @@ function tabSugg(d){
         <h2>${I.ownR.length||I.buyR.length ? `Make ${esc(d.name)} as strong as it can be` : 'No clear upgrades right now'}</h2>
         <p class="muted small" style="margin:2px 0 0">${goalBr(d)?`Built for bracket ${goalBr(d)}: ${esc(BR_SAY[goalBr(d)])}. Within that, every swap is chosen to raise the win rate.`:'No power limit: every swap raises the win rate. <button class="linkbtn small" data-act="tab" data-t="settings">Set a target bracket</button>'}${busy?' <span class="spin" style="width:10px;height:10px" title="Playtesting your changes"></span>':''}</p></div>
         <div class="row"><button class="btn ghost" data-act="plan-refresh" title="Check your collection and the latest data again">↻ Refresh</button>${dirs.length?`<button class="btn ghost" data-act="pathpick" aria-expanded="${!!S.pathPicker}">Playstyle</button>`:''}${!d.analysis?`<button class="btn" data-act="analyze" ${claudeOff()?'disabled':''}>Ask Claude for ideas too</button>`:''}${declinedPanel(d)}</div></div>
+      ${weaknessPanel(d)}
       ${goalStrip(d, rows)}
       ${benchStrip(d)}
       <div class="impact3">${impactCol(I,'now','Now')}${I.ownR.length?impactCol(I,'own',`With your cards (${I.ownR.length} swap${I.ownR.length===1?'':'s'})`):''}${I.buyR.length?impactCol(I,'all',`${I.ownR.length?'Plus':'With'} ${I.buyR.length} card${I.buyR.length===1?'':'s'} to buy`, '', I.ownR.length?'own':'now'):''}</div>
@@ -7624,7 +7700,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, shareCode, readShareCode, shareData, deckArch, runPod, podDecks, powerParts, dualGrade, optFor, patternHtml, sameness, synergyScore, listRules, planVerdict, chatVerdicts, avgOf, avgPanel, rulesPanel, COMPANIONS, curDeck, cvBoard, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, weaknessOf, weaknessPanel, wkChip, benchmarks, simFresh, shareCode, readShareCode, shareData, deckArch, runPod, podDecks, powerParts, dualGrade, optFor, patternHtml, sameness, synergyScore, listRules, planVerdict, chatVerdicts, avgOf, avgPanel, rulesPanel, COMPANIONS, curDeck, cvBoard, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).then(()=>{ if (dbStatus==='ok') for (const d of S.decks){ if (!d.original) d.original = {cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; const r0=(applyTags(), reviewSync(d)), p0=applyPrefs(d), a=dedupeSuggestions(d), b=ensurePairs(d), rc=recoverDeclines(d); if (r0||a||b||p0||rc) saveDeck(d); } for (const d of S.decks) scheduleFirst(d, 8000); S.loading=false; render(); getSample().then(()=>render()).catch(()=>{});
   if (dbStatus==='ok') S.decks.forEach((d,i)=>setTimeout(()=>scheduleSim(d), 1500 + i*2500));   // playtest any deck whose results are missing or out of date

@@ -5,7 +5,6 @@ The weekly update takes the first item under **Next** (see `MAINTENANCE.md`). Re
 ## Next
 - Similar-deck data: only with Moxfield's written permission (they have no public API). Until then EDHREC, which already aggregates public Moxfield and Archidekt lists, covers it.
 - Build a deck: pick a partner automatically when the best pair covers clearly more of your collection.
-- Plan: show a "biggest weakness" line at the top of the plan, from the scorecard's lowest grade and the playtest's worst matchup, with the swaps that address it marked.
 - Card tracker: group cards by set and show which sets you own the most of.
 - Overview: a printable one-page deck sheet (decklist, curve, game plan) for game night.
 - Playtest: track the mulligan decisions and show which opening hands lose most often.
@@ -13,6 +12,7 @@ The weekly update takes the first item under **Next** (see `MAINTENANCE.md`). Re
 - Guide: short animated tour for first-time users.
 
 ## Done
+- 2026-12-17: Biggest weakness at the top of the Plan (weaknessOf, weaknessPanel, wkChip): lowest scorecard grade (Clock and Win rate only lead when nothing else is below A) and worst 4-player matchup from simReport.types; plan swaps that answer it get a Weakness chip, matched the same way as the Roast. Read-only, nothing stored. tests/weak1.js.
 - 2026-12-16: Share Build codes (shareCode/readShareCode: RF1. + base64url deflate-raw JSON, values clamped on read; sharePanel, shareImportPanel) and pod playtest (podPanel, runPod: per-archetype results vs the other decks' deckArch, blended 60/40 with power). tests/share2.js.
 - 2026-12-16: Dual grade headline (dualGrade, powerParts, synergyScore), Play pattern summary (feelStats.pattern, F.l5, patternHtml, sameness), Optimize for Power / Fun & Variance (d.optFor, ctx.opt in cardWorth, prompt line). tests/dual1.js. Budget rule now uses price tiers (cards.json price is a tier 1-4, not dollars).
 - 2026-12-16: One set of recommendations (planVerdict on every tab and under chat replies), constraints detected from the list (listRules: polymorph, no tutors, no combos, companion, budget; Settings chips, d.ruleOff), EDHREC Average Deck per commander (tools/edh_avg.py, avg in edh shards, avgOf, avgPanel). tests/recs1.js.
