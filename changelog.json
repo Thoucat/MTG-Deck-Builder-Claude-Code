@@ -1,6 +1,15 @@
 [
  {
   "date": "2026-12-17",
+  "title": "Your deck's biggest weakness, at the top of the Plan",
+  "items": [
+   "The Plan now opens with the deck's biggest weakness: its lowest grade on the scorecard and its worst playtest matchup, with what helps against it.",
+   "Swaps that answer that weakness carry a small Weakness tag, and the headline counts how many of your planned swaps do.",
+   "Works before the playtest finishes, with partner commanders and with an empty collection. Nothing new is saved to your decks."
+  ]
+ },
+ {
+  "date": "2026-12-17",
   "title": "Fairer grades for big-creature decks",
   "items": [
    "The playtest now reads the cards that make stompy decks win: team pumps like Overwhelming Stampede, power doubling like Unnatural Growth, cost reducers like Goreclaw and Rhonas's Monument, haste from Surrak, team trample from Garruk's Uprising, growing creatures like Managorger Hydra, and fight spells like Ram Through.",
