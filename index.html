@@ -644,7 +644,7 @@ details.diffbox>summary{cursor:pointer}
 .editbox[open] summary::before{content:'▾ '}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
 .lchip .iconbtn{background:none;border:0;padding:0 4px;color:var(--muted)}
-.optimized{margin:0;padding:12px 14px;border-radius:var(--r);background:var(--good-soft);color:var(--fg)}.declined>summary{list-style:none}.declined>summary::-webkit-details-marker{display:none}.declined[open]{flex-basis:100%}.decllist{display:flex;flex-direction:column;gap:6px}.declrow{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}.declrow:first-child{border-top:0}.declname{min-width:0;flex:1}.declwhy{margin-top:2px;overflow-wrap:anywhere}.declrow .btn{flex:none}.declined[open] .declbox{margin-top:8px;max-height:50vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
+.optimized{margin:0;padding:12px 14px;border-radius:var(--r);background:var(--good-soft);color:var(--fg)}.declined>summary{list-style:none}.declined>summary::-webkit-details-marker{display:none}.declined[open]{flex-basis:100%}.decllist{display:flex;flex-direction:column;gap:6px}.declrow{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)}.declrow:first-child{border-top:0}.declname{min-width:0;flex:1}.declwhy{margin-top:2px;overflow-wrap:anywhere}.declrow .btn{flex:none}.declined .car{display:inline-block;transition:transform .15s}.declined[open]>summary .car{transform:rotate(180deg)}.panelhead{display:flex;align-items:center;gap:8px;justify-content:space-between;margin:0 0 6px}.panelhead .xclose{flex:none}.pathpick{margin-top:12px;padding:12px;border:1px solid var(--accent);border-radius:var(--r);background:var(--panel)}.pathpick .paths{margin-top:10px}.declined[open] .declbox{margin-top:8px;max-height:50vh;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px}
 .lchip{display:inline-flex;align-items:center;gap:4px;border:1px solid var(--line);border-radius:999px;padding:2px 4px 2px 10px;background:var(--bg);font-size:13px}
 .deck-card{position:relative;isolation:isolate;overflow:hidden}
 .deck-card .hero-bg{position:absolute;inset:-30px;z-index:-1;background-size:cover;background-position:center 25%;filter:blur(30px) saturate(1.2);opacity:0;transition:opacity .4s}
@@ -1980,12 +1980,12 @@ function declinedVerdicts(d){
 const DECL_V = {strong:['good','Makes the plan now'], good:['good','Makes the plan now'], more:['acc','Next in line'], call:['','Still not an upgrade']};
 function declinedPanel(d){
   const dv = declinedVerdicts(d);
-  if (!dv.length) return `<details class="declined"${S.declOpen===d.id?' open':''}><summary class="btn ghost" data-act="decl-tog">Declined (0)</summary><div class="declbox"><p class="small muted" style="margin:0">Nothing declined yet. When you press Skip or Dismiss on a suggestion, or push back on it, the card is listed here so you can bring it back later.</p></div></details>`;
+  if (!dv.length) return `<details class="declined"${S.declOpen===d.id?' open':''}><summary class="btn ghost" data-act="decl-tog">Declined (0) <span class="car" aria-hidden="true">▾</span></summary><div class="declbox"><div class="panelhead"><b>Declined cards</b><button class="btn sm ghost xclose" data-act="decl-close" aria-label="Close the declined list" title="Close (Esc)">✕ Close</button></div><p class="small muted" style="margin:0">Nothing declined yet. When you press Skip or Dismiss on a suggestion, or push back on it, the card is listed here so you can bring it back later.</p></div></details>`;
   const now = dv.filter(x=>x.verdict!=='call');   // in the plan, or next in line for it
-  return `<details class="declined"${S.declOpen===d.id?' open':''}><summary class="btn ghost" data-act="decl-tog">Declined (${dv.length})${now.length?` <span class="pill good">${now.length} worth a second look</span>`:''}</summary><div class="declbox">
+  return `<details class="declined"${S.declOpen===d.id?' open':''}><summary class="btn ghost" data-act="decl-tog">Declined (${dv.length})${now.length?` <span class="pill good">${now.length} worth a second look</span>`:''} <span class="car" aria-hidden="true">▾</span></summary><div class="declbox"><div class="panelhead"><b>Declined cards</b><button class="btn sm ghost xclose" data-act="decl-close" aria-label="Close the declined list" title="Close (Esc)">✕ Close</button></div>
     <p class="small muted" style="margin:0 0 8px">Cards you skipped or pushed back on, checked again by today’s planner. Bring one back and it competes for a spot in the plan again.</p>
     <div class="decllist">${dv.map(x=>{ const [cls, lab] = DECL_V[x.verdict]||DECL_V.call; return `<div class="declrow"><div class="declname">${cl(x.name)} <span class="pill ${cls}">${lab}</span>${x.cut&&cls==='good'?`<span class="small muted"> · replaces ${esc(x.cut)}</span>`:''}${x.why?`<div class="small muted declwhy">${esc(x.why)}</div>`:''}</div><button class="btn sm ghost" data-act="revive" data-n="${esc(x.name)}" aria-label="Bring ${esc(x.name)} back" title="Bring back">↺ Bring back</button></div>`; }).join('')}</div>
-    <div class="row" style="margin-top:8px">${now.length?`<button class="btn sm primary" data-act="revive-now">Bring back the ${now.length} worth it</button>`:''}<button class="btn sm" data-act="revive-all">Bring all ${dv.length} back</button></div></div></details>`;
+    <div class="row" style="margin-top:8px">${now.length?`<button class="btn sm primary" data-act="revive-now">Bring back the ${now.length} worth it</button>`:''}<button class="btn sm" data-act="revive-all">Bring all ${dv.length} back</button><span class="spacer"></span><button class="btn sm ghost" data-act="decl-close">Close</button></div></div></details>`;
 }
 function reviveCards(d, names){
   const n = reviveData(d, names); dedupeSuggestions(d); ensurePairs(d); PLAN_CACHE.clear(); GF_CACHE.clear(); PCTX.clear(); DECL_CACHE.clear(); return n;
@@ -5334,7 +5334,7 @@ function pathPicker(d, dirs, p, rec){
   const cl0 = d.analysis?.recommended; const clN = cl0 && cl0!==rec && dirs.find(x=>x.id===cl0);
   const note = pj ? `Each option is this deck after the plan it leads to: the core fixes, that playstyle’s swaps and the planner’s own picks, played ${pj.n} games per table size on the same shuffles as your list now (<b>${pj.base.win[4]}%</b> of 4-player games, power ${pgHtml(pj.base.p, {num:true})}). ${pj.allSame?' <b>Right now every option leads to the same plan:</b> the planner’s strongest picks outrank each playstyle’s own cards, so the choice doesn’t change the deck yet.':` The one that wins most is marked Recommended${d.path?'':' and is the plan you see'}.`}${clN?` Claude’s analysis leaned toward ${esc(clN.name)}; the playtest favors ${esc((opts.find(x=>x.id===rec)||{}).name||'')}.`:''}${busy?` <span class="spin" style="width:10px;height:10px"></span> Updating (${busy.i} of ${busy.n})…`:''}`
     : busy ? `<span class="spin" style="width:10px;height:10px"></span> Playtesting each playstyle against the same tables (${busy.i} of ${busy.n})…` : 'Each playstyle will be playtested to show its win rate and power.';
-  return `<p class="small muted pathnote">${note}</p><div class="paths">${opts.map(x=>pathCard(d, x, x.id===p, x.id===rec, pj)).join('')}</div>`;
+  return `<section class="pathpick" aria-label="Choose a playstyle"><div class="panelhead"><b tabindex="-1">Choose a playstyle</b><button class="btn sm ghost xclose" data-act="pathpick-close" aria-label="Close the playstyle picker" title="Close (Esc)">✕ Close</button></div><p class="small muted pathnote" style="margin:0">${note}</p><div class="paths">${opts.map(x=>pathCard(d, x, x.id===p, x.id===rec, pj)).join('')}</div></section>`;
 }
 function tabSugg(d){
   const dirs = d.analysis?.directions||[]; const p = pathOf(d); const rec = recPath(d);
@@ -5352,6 +5352,7 @@ function tabSugg(d){
         <h2>${I.ownR.length||I.buyR.length ? `Make ${esc(d.name)} as strong as it can be` : 'No clear upgrades right now'}</h2>
         <p class="muted small" style="margin:2px 0 0">${goalBr(d)?`Built for bracket ${goalBr(d)}: ${esc(BR_SAY[goalBr(d)])}. Within that, every swap is chosen to raise the win rate.`:'No power limit: every swap raises the win rate. <button class="linkbtn small" data-act="tab" data-t="settings">Set a target bracket</button>'}${busy?' <span class="spin" style="width:10px;height:10px" title="Playtesting your changes"></span>':''}</p></div>
         <div class="row"><button class="btn ghost" data-act="plan-refresh" title="Check your collection and the latest data again">↻ Refresh</button>${dirs.length?`<button class="btn ghost" data-act="pathpick" aria-expanded="${!!S.pathPicker}">Playstyle</button>`:''}${!d.analysis?`<button class="btn" data-act="analyze" ${claudeOff()?'disabled':''}>Ask Claude for ideas too</button>`:''}${declinedPanel(d)}</div></div>
+      ${S.pathPicker?pathPicker(d, dirs, p, rec):''}
       ${goalStrip(d, rows)}
       ${benchStrip(d)}
       <div class="impact3">${impactCol(I,'now','Now')}${I.ownR.length?impactCol(I,'own',`With your cards (${I.ownR.length} swap${I.ownR.length===1?'':'s'})`):''}${I.buyR.length?impactCol(I,'all',`${I.ownR.length?'Plus':'With'} ${I.buyR.length} card${I.buyR.length===1?'':'s'} to buy`, '', I.ownR.length?'own':'now'):''}</div>
@@ -5362,7 +5363,6 @@ function tabSugg(d){
         return `<p class="small planwarn"><b>Played together, these swaps win ${r.after.win[4]}% of 4-player playtest games, against ${r.win[4]}% for your list now.</b> Swaps from your collection that the playtest doesn’t back up drop out of the plan on their own; skip any other swap you aren’t sure about.</p>`; })()}
       ${fresh.size?`<p class="small planfresh">${freshIn?`<b>${freshIn} of your new card${freshIn===1?'':'s'}</b> made this plan (marked <span class="chip new">New card</span>).`:`Your ${fresh.size} new card${fresh.size===1?' was':'s were'} checked: none beats what’s in this deck right now.`}</p>`:''}
       <details class="howplan"><summary class="small">How the plan is chosen</summary><p class="small muted">Every card you own that fits the colors is scored for this deck, together with Claude’s ideas, what ${esc(edhOf(d)?edhOf(d).name.split(',')[0]:'this commander')}’s players run on EDHREC, combos and the playtest’s weak spots. First the planner makes the deck as strong as it can with your cards; then it adds the purchases that help most on top of that. Each add replaces the card that does least for the deck. No card is cut twice; locked cards and combo pieces stay; a job the deck is short on never shrinks; the land count stays right. The numbers above come from the live ratings and a 1,000-game playtest of each version.</p></details>
-      ${S.pathPicker?pathPicker(d, dirs, p, rec):''}
     </div>
     ${optToggle(d)}
     ${planSection(d, 'own', I.ownR, rows.filter(r=>r.own && r.conf==='more'))}
@@ -5371,7 +5371,7 @@ function tabSugg(d){
     ${avgPanel(d)}
     ${calls.length?`<details class="panel morefits"><summary title="Suggestions the planner rates no better than the card they’d replace. Details shows why."><b>Ideas that didn’t make it (${calls.length})</b></summary><div class="swaps">${calls.map(r=>swapRow2(d, r)).join('')}</div></details>`:''}
     <div class="row"><button class="linkbtn small" data-act="hist-tog">${S.f.show==='all'?'Hide':'Show'} applied and skipped</button></div>
-    ${hist.length?`<section class="group"><div class="sugg">${hist.map(x=>suggItem(d,x)).join('')}</div></section>`:''}`;
+    ${hist.length?`<section class="group histlist"><div class="sugg">${hist.map(x=>suggItem(d,x)).join('')}</div></section>`:''}`;
 }
 // the desired bracket on the Plan tab: what it allows, where the deck and the plan stand, and anything the plan couldn't fix
 function goalStrip(d, rows){
@@ -6360,6 +6360,24 @@ async function runSimRaw(d, quiet){ await edhReady(d);
 // re-render unless the player is typing somewhere (a re-render would reset the text box)
 // background updates (rules text, EDHREC shards, playtest ticks) often arrive in bursts: coalesce them into one redraw
 let SOFT_Q = false;
+// Open panels where you can see them: a button that opens a panel brings the panel's top into view (below the sticky tabs),
+// and closing it puts you back where you were when you opened it.
+const REVEAL_BACK = {};
+const calmScroll = () => matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+function stickyTop(){ const t = document.querySelector('#view .tabs'); const r = t && t.getBoundingClientRect(); return (r && r.bottom > 0 && r.top < 40 ? r.bottom : 0) + 12; }
+function reveal(target, key, focusSel){
+  if (key) REVEAL_BACK[key] = window.scrollY;
+  requestAnimationFrame(()=>{ const el = typeof target==='string' ? document.querySelector(target) : target; if (!el || !el.isConnected) return;
+    const r = el.getBoundingClientRect(), top = stickyTop(), vh = window.innerHeight; let dy = 0;
+    if (r.top < top) dy = r.top - top;                                        // its top is hidden under the tabs or above the screen
+    else if (r.bottom > vh - 12) dy = Math.min(r.bottom - vh + 24, r.top - top);   // it runs off the bottom: show as much as fits, top first
+    if (Math.abs(dy) > 2) window.scrollBy({top:dy, behavior:calmScroll()});
+    const f = focusSel && el.querySelector(focusSel); if (f) f.focus({preventScroll:true}); });
+}
+function revealBack(key, fallback){ const y = REVEAL_BACK[key]; delete REVEAL_BACK[key];
+  if (y!=null) requestAnimationFrame(()=>window.scrollTo({top:y, behavior:calmScroll()})); else if (fallback) reveal(fallback); }
+function closeDeclined(d){ S.declOpen = null; document.querySelectorAll('details.declined').forEach(x=>x.open=false); render(); revealBack('decl:'+d.id); const t = document.querySelector('details.declined>summary'); if (t) t.focus({preventScroll:true}); }
+function closePathPicker(d){ S.pathPicker = false; render(); revealBack('path:'+d.id); const t = document.querySelector('[data-act="pathpick"]'); if (t) t.focus({preventScroll:true}); }
 function softRender(){ if (SOFT_Q) return; SOFT_Q = true; queueMicrotask(()=>{ SOFT_Q = false; softRenderNow(); }); }
 function softRenderNow(){ const a = document.activeElement; if ((a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.id!=='tg-power') || document.querySelector('.glform[open]')){ S.renderLater = true; return; } render(); }
 document.addEventListener('toggle', e=>{ if (e.target.classList && e.target.classList.contains('glform')){ S.glOpen = e.target.open; if (!S.glOpen && S.renderLater){ S.renderLater=false; setTimeout(render, 50); } } }, true);
@@ -7268,7 +7286,7 @@ document.addEventListener('click', e => {
       if (act==='cp-undo'){ for (const a of list) if (a.st==='done' && cpUndo(d, a)){ a.st='undone'; } saveDeck(d); render(); toast(`Undone: ${list.map(cpText).join('; ')}`); break; }
       const notes = []; for (const a of list){ const r = cpDo(d, a); a.st = r.ok ? 'done' : 'fail'; a.note = r.note; if (!r.ok) delete a.prev; notes.push(r.note); }
       saveDeck(d); render(); toast(list.length===1 ? notes[0] : `Applied ${list.filter(a=>a.st==='done').length} of ${list.length} changes`, false, list.length===1?'':notes.join('. ')); break; }
-    case 'target': S.targetOpen=!S.targetOpen; render(); { const el=document.getElementById('target-panel'); if (el && S.targetOpen) el.scrollIntoView({block:'nearest'}); } break;
+    case 'target': S.targetOpen=!S.targetOpen; render(); if (S.targetOpen) reveal('#target-panel'); break;
     case 'dock-min': S.dockMin = true; S.dockOpen = false; render(); break;
     case 'dock-open': S.dockMin = false; S.dockOpen = true; render(); break;
     case 'retarget-now': { const q=S.retarget[d.id]; if (q){ clearTimeout(q.timer); delete S.retarget[d.id]; } fullAnalyze(d); break; }
@@ -7286,14 +7304,14 @@ document.addEventListener('click', e => {
       dedupeSuggestions(d); saveDeck(d); render(); toast(n?`${n} land swap${n===1?'':'s'} added to the plan`:'Already in the plan'); break; }
     case 'rail-tog': { S.railMin = !S.railMin; try{ localStorage.setItem('sb-rail-min', S.railMin?'1':''); }catch(e){} renderRail(); break; }
     case 'bench-go': { S.bench[d.id] = b.dataset.v; S.tab='status'; render(); setTimeout(()=>{ const el=document.querySelector('.bdetail'); if (el) el.scrollIntoView({block:'center'}); }, 50); break; }
-    case 'bench': { const id=b.dataset.v; S.bench[d.id] = S.bench[d.id]===id ? null : id; render(); break; }
+    case 'bench': { const id=b.dataset.v; S.bench[d.id] = S.bench[d.id]===id ? null : id; render(); if (S.bench[d.id]) reveal('.bdetail'); break; }
     case 'dk-color': { const f=S.dk; const c=b.dataset.v; f.colors = f.colors.includes(c) ? f.colors.filter(x=>x!==c) : [...f.colors, c]; render(); break; }
     case 'dk-view': S.dk.view=b.dataset.v; try{ localStorage.setItem('lab.dkView', S.dk.view); }catch(e2){} render(); break;
     case 'dk-clear': Object.assign(S.dk, {q:'', colors:[], cmode:'incl', br:'all', legal:'all'}); render(); break;
     case 'chat-side': S.chatSide = !S.chatSide; try{ localStorage.setItem('lab.chatSide', S.chatSide?'1':''); }catch(e){} render(); break;
     case 'chat-toggle': S.chatOpen = !S.chatOpen; try{ localStorage.setItem('lab.chatOpen', S.chatOpen?'1':'0'); }catch(e){} render(); if (S.chatOpen) setTimeout(()=>{ const ci=$('#chat-in'); if (ci) ci.focus(); scrollChat(); }, 60); break;
-    case 'hist-tog': S.f.show = S.f.show==='all' ? 'open' : 'all'; render(); break;
-    case 'goto-dir': S.tab='sugg'; S.pathPicker=true; render(); break;
+    case 'hist-tog': S.f.show = S.f.show==='all' ? 'open' : 'all'; render(); if (S.f.show==='all') reveal('.histlist'); break;
+    case 'goto-dir': S.tab='sugg'; S.pathPicker=true; delete REVEAL_BACK['path:'+d.id]; render(); reveal('.pathpick', null, '.panelhead b'); break;   // from another tab, so closing has no spot to go back to
     case 'new-deck': S.nd = {cmd:null, partner:null, q:'', text:''}; S.view='new'; render(); window.scrollTo(0,0); setTimeout(()=>{ const q=document.getElementById('nd-q'); if (q) q.focus(); }, 30); break;
     case 'nd-pick': ndPick(b.dataset.n); break;
     case 'nd-change': S.nd.cmd = null; S.nd.partner = null; render(); setTimeout(()=>{ const q=document.getElementById('nd-q'); if (q) q.focus(); }, 30); break;
@@ -7336,7 +7354,7 @@ document.addEventListener('click', e => {
       for (const x of tl.slice(0, Math.max(0, tl0.length-3))){ const why=`${x.c.name} enters tapped; a ${basicOf[need]} enters untapped and adds the color your spells need most.`; d.suggestions.unshift({id:uid6(), kind:'add', card:basicOf[need]||'Wastes', qty:1, category:'mana', direction:'core', reason:why, source:'curve', status:'open', replaces:x.c.name, repSrc:'curve', swapWhy:why, swapWhyFor:x.c.name}); n++; }
       ensurePairs(d); saveDeck(d); render(); toast(`Added ${n} untapped-land swap${n===1?'':'s'} to the plan`); break; }
     case 'cfix-all': { let n=0; for (const f of curveFixes(d).fixes) if (addCurveFix(d,f)) n++; ensurePairs(d); saveDeck(d); render(); toast(`Added ${n} curve fix${n===1?'':'es'} to the plan`); break; }
-    case 'pb': { const id=b.dataset.id; if (S.pb[id]) delete S.pb[id]; else S.pb[id]={}; render(); { const el=document.getElementById('pb-'+id); if (el) el.scrollIntoView({block:'nearest'}); } break; }
+    case 'pb': { const id=b.dataset.id; if (S.pb[id]) delete S.pb[id]; else S.pb[id]={}; render(); if (S.pb[id]) reveal(document.getElementById('pb-'+id)); break; }
     case 'pb-reason': { const st=S.pb[b.dataset.id]; if (st){ st.reason=b.dataset.v; const t=document.getElementById('pbt-'+b.dataset.id); if (t) st.text=t.value; render(); } break; }
     case 'pb-ask': { const s=sg(); const t=document.getElementById('pbt-'+b.dataset.id); if (s && S.pb[s.id]){ if (t) S.pb[s.id].text=t.value; pushBack(d,s); } break; }
     case 'pb-keep': { const s=sg(); if (s){ s.defended = S.pb[s.id]?.reply?.text || ''; s.reason = s.defended || s.reason; delete S.pb[s.id]; saveDeck(d); render(); toast('Kept. The explanation is now the reason on that swap.'); } break; }
@@ -7362,12 +7380,15 @@ document.addEventListener('click', e => {
     case 'plan-refresh': { S.planNonce = (S.planNonce||0)+1; PLAN_CACHE.clear(); GF_CACHE.clear(); PCTX.clear(); render();
       const made = planHits([...newCards()]).filter(x=>x.deck===d.name); toast('Plan refreshed', false, made.length ? `New cards in it: ${made.map(x=>x.card).join(', ')}` : 'It checked your whole collection, the latest data and the playtest.'); break; }
     case 'revive': { const n=b.dataset.n; reviveCards(d, [n]); saveDeck(d); render(); toast(`${n} is back in consideration for the plan`); break; }
-    case 'decl-tog': S.declOpen = S.declOpen===d.id ? null : d.id; break;   // the <details> opens itself; this keeps it open across renders
+    case 'decl-tog': S.declOpen = S.declOpen===d.id ? null : d.id;   // the <details> opens itself; this keeps it open across renders
+      if (S.declOpen) reveal('details.declined[open] .declbox', 'decl:'+d.id); else revealBack('decl:'+d.id); break;
+    case 'decl-close': closeDeclined(d); break;
     case 'revive-now': { const dn=declinedVerdicts(d).filter(x=>x.verdict!=='call'); reviveCards(d, dn.map(x=>x.name)); saveDeck(d); render(); toast(`${dn.length} card${dn.length===1?' is':'s are'} back in consideration: ${dn.map(x=>x.name).join(', ')}`); break; }
     case 'revive-all': { const dc=declinedCards(d); reviveCards(d, dc.map(x=>x.name)); saveDeck(d); render(); toast(`${dc.length} declined card${dc.length===1?' is':'s are'} back in consideration`); break; }
     case 'plansort': S.planSort = S.planSort==='playtest' ? 'plan' : 'playtest'; render(); break;
-    case 'pathpick': S.pathPicker=!S.pathPicker; render(); break;
-    case 'setpath': d.path=b.dataset.v; S.pathPicker=false; saveDeck(d); render(); toast(b.dataset.v==='none'?'Showing core fixes only':`Path changed to ${(d.analysis?.directions||[]).find(x=>x.id===b.dataset.v)?.name||''}`); break;
+    case 'pathpick': if (S.pathPicker){ closePathPicker(d); break; } S.pathPicker=true; render(); reveal('.pathpick', 'path:'+d.id, '.panelhead b'); break;
+    case 'pathpick-close': closePathPicker(d); break;
+    case 'setpath': d.path=b.dataset.v; S.pathPicker=false; saveDeck(d); render(); revealBack('path:'+d.id); toast(b.dataset.v==='none'?'Showing core fixes only':`Path changed to ${(d.analysis?.directions||[]).find(x=>x.id===b.dataset.v)?.name||''}`); break;
     case 'swap-plan': { const only = b.dataset.v; const rows = planRows(d).rows.filter(r=>IN_PLAN(r) && (!only || (only==='own') === !!r.own)).map(r=>{ if (!r.s.transient && !r.s.autoAdd) return r; const ns = {...r.s, id:uid6(), replaces:r.rp?r.rp.name:null, repSrc:r.rp?'auto':null}; delete ns.transient; delete ns.autoAdd; if (r.s.autoAdd) delete ns.addOnly; if (r.s.transient) d.suggestions.push(ns); return {...r, s: r.s.transient ? ns : d.suggestions.find(x=>x.id===r.s.id) || ns}; }); let n=0; for (const r of rows) if (r.rp && doSwap(d,r.s,r.rp.name)) n++; else if (!r.rp && deckStatus(d).total<100 && applySugg(d,r.s,false)) n++; saveDeck(d); render(); toast(`Made ${n} swap${n===1?'':'s'}. The deck size didn’t change.`); break; }
     case 'swap-group': { const g=b.dataset.v; const list=filterSugg(d).filter(x=>x.status==='open');
       const {rows}=buildRows(d, list.filter(x=>x.kind==='add'&&x.direction===g), list.filter(x=>x.kind==='cut'&&inDir(x,g)));
@@ -7396,7 +7417,7 @@ document.addEventListener('click', e => {
       const cur=maybePick(d,n,taken,sk); if (cur) sk.add(norm(cur.name)); if (d.maybeRep) delete d.maybeRep[k];
       let nx=maybePick(d,n,taken,sk); if (!nx){ sk.clear(); if (cur) sk.add(norm(cur.name)); nx=maybePick(d,n,taken,sk); if (nx) toast('Those were all the options; starting over'); }
       if (!nx){ toast('No other card to suggest'); break; } d.maybeRep=d.maybeRep||{}; d.maybeRep[k]={n:nx.name, s:nx.src}; saveDeck(d); render(); break; }
-    case 'whytog': { const id=b.dataset.id; if (S.whyOpen.has(id)) S.whyOpen.delete(id); else S.whyOpen.add(id); render(); break; }
+    case 'whytog': { const id=b.dataset.id; if (S.whyOpen.has(id)) S.whyOpen.delete(id); else S.whyOpen.add(id); render(); if (S.whyOpen.has(id)) reveal(document.getElementById('why-'+id)); break; }
     case 'deep': { const s=sg(); if (s) deepExplain(d,s); break; }
     case 'share-make': { S.share = {id:d.id, text:''}; shareCode(d).then(c=>{ S.share = {id:d.id, text:shareBlock(d, c)}; render(); }).catch(e=>toast('Couldn’t make a code', false, String(e && e.message || e))); break; }
     case 'share-copy': { const t = S.share && S.share.text; if (t) navigator.clipboard.writeText(t).then(()=>toast('Share code copied', false, 'Send it to a friend however you like.')).catch(()=>toast('Couldn’t copy; select the code and copy it')); break; }
@@ -7420,7 +7441,7 @@ document.addEventListener('click', e => {
     case 'gjump': { const el = document.getElementById(b.dataset.v); if (el){ e.preventDefault(); el.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'}); } break; }
     case 'bf-more': S.bf.limit += 12; render(); break;
     case 'bf-tog': { const set=S.bf[b.dataset.k], v=b.dataset.v; set.has(v)?set.delete(v):set.add(v); S.bf.limit=12; render(); break; }
-    case 'bf-open': { const v=b.dataset.v; S.bf.open.has(v)?S.bf.open.delete(v):S.bf.open.add(v); render(); break; }
+    case 'bf-open': { const v=b.dataset.v; S.bf.open.has(v)?S.bf.open.delete(v):S.bf.open.add(v); render(); if (S.bf.open.has(v)){ const bt=[...document.querySelectorAll('[data-act="bf-open"]')].find(x=>x.dataset.v===v); if (bt) reveal(bt.closest('.cmdrow')); } break; }
     case 'bf-sim': bfPlaytest(b.dataset.v); break;
     case 'bf-simbuilds': playtestBuilds(); break;
     case 'bf-buildhow': if (S.build){ S.build.howOpen=!S.build.howOpen; render(); } break;
@@ -7618,6 +7639,7 @@ document.addEventListener('submit', e => { if (e.target.id==='cv-form'){ e.preve
   if (e.target.id==='composer'){ e.preventDefault(); const d=curDeck(); if(d) sendChat(d, $('#chat-in').value); } });
 document.addEventListener('keydown', e => {
   if (e.key==='Enter' && e.target.classList && e.target.classList.contains('dkrow')){ e.preventDefault(); e.target.click(); return; }
+  if (e.key==='Escape' && !modalEl && !e.target.closest('input,textarea,select') && S.view.startsWith('deck:') && S.tab==='sugg' && (S.pathPicker || S.declOpen)){ const d=curDeck(); if (d){ if (S.pathPicker) closePathPicker(d); else closeDeclined(d); return; } }
   if (e.key==='Escape' && S.chatOpen && !modalEl && e.target.closest && (e.target.closest('#chat') || !e.target.closest('input,textarea,select'))){ S.chatOpen=false; try{ localStorage.setItem('lab.chatOpen','0'); }catch(e2){} render(); const f=document.querySelector('.chatfab'); if (f) f.focus(); return; }
   if ((e.ctrlKey||e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase()==='z' && !e.target.closest('input,textarea,select,[contenteditable]')){ const d=curDeck(); if (d && (d.history||[]).length){ e.preventDefault(); doUndo(d); } return; }
   if (e.target.id==='chat-in' && e.key==='Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); const d=curDeck(); if(d) sendChat(d, e.target.value); }
