@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-12-17",
+  "title": "Panels open where you can see them",
+  "items": [
+   "Playstyle opens its picker right under the plan's buttons, not at the bottom of the plan, and scrolls it into view.",
+   "Declined has a Close button at the top and bottom of the list (or press Esc). Closing it, or the Playstyle picker, takes you back to where you were.",
+   "Benchmarks, Why?, Push back and How it plays also scroll their details into view when they'd open off screen."
+  ]
+ },
+ {
   "date": "2026-12-16",
   "title": "Share a build, and playtest your pod",
   "items": [
