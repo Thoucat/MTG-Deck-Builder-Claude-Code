@@ -1,6 +1,16 @@
 [
  {
   "date": "2026-12-17",
+  "title": "Sturdier saved decks and steadier suggestions",
+  "items": [
+   "A deck saved by an older version, or with a damaged field, no longer stops everything at “Loading your decks…”: odd values are repaired as the deck opens.",
+   "A deck with no commander yet opens its Curve & mana tab without an error.",
+   "Switching “cards in my decks count as owned” updates every plan right away, instead of after your next change.",
+   "Card pills agree with the plan: a basic land the plan swaps out says so, and a banned card says it's banned."
+  ]
+ },
+ {
+  "date": "2026-12-17",
   "title": "Your deck's biggest weakness, at the top of the Plan",
   "items": [
    "The Plan now opens with the deck's biggest weakness: its lowest grade on the scorecard and its worst playtest matchup, with what helps against it.",

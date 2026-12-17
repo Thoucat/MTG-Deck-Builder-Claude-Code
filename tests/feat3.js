@@ -28,7 +28,7 @@ const rows = await p.evaluate(()=>[...document.querySelectorAll('.cmdrow')].map(
 ok('commanders ranked against the collection', rows.length>=10 && /coverage/.test(rows[0]), rows.slice(0,3).join(' | '));
 ok('commanders you already have a deck for are left out', !rows.some(r=>/You have this deck/.test(r)));
 await p.evaluate(()=>{ const b=document.querySelector('[data-act=bf-color][data-v="G"]'); b.click(); }); await p.waitForTimeout(300);
-const green = await p.evaluate(()=>[...document.querySelectorAll('.cmdrow b')].slice(0,6).map(b=>window.__lab.card(b.innerText).ci));
+const green = await p.evaluate(()=>[...document.querySelectorAll('.cmdrow')].slice(0,6).map(r=>r.querySelector('[data-card]')).filter(Boolean).map(b=>window.__lab.card(b.dataset.card).ci));
 ok('color filter keeps mono-green commanders', green.length>0 && green.every(c=>c==='G'), green.join(','));
 await click('[data-act=bf-clear]'); await p.waitForTimeout(200);
 await p.fill('#build-q','Edgar Markov'); await click('#build-form button[type=submit]'); await p.waitForFunction(()=>window.__lab.S.build && !window.__lab.S.build.busy, null, {timeout:60000}); await p.waitForTimeout(500);
