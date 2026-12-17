@@ -34,7 +34,8 @@ ok(w+' to-buy: no page overflow', await p.evaluate(()=>document.documentElement.
 // deck Plan tab button opens the list for that deck
 await p.evaluate(id=>{ window.__lab.S.view='deck:'+id; window.__lab.S.tab='sugg'; window.__lab.render(); }, want);await p.waitForTimeout(1500);
 const btn=await p.$('[data-act=shop-for]');
-if (btn){ await btn.click(); await p.waitForTimeout(500); ok(w+' Plan tab "To buy" opens the list for that deck', await p.evaluate(id=>window.__lab.S.view==='shop'&&window.__lab.S.shop.deck===id, want)); }
+if (btn){ await p.click('[data-act=shop-for]');  // the plan re-renders while it playtests, so click by selector, not by a held element
+ await p.waitForTimeout(500); ok(w+' Plan tab "To buy" opens the list for that deck', await p.evaluate(id=>window.__lab.S.view==='shop'&&window.__lab.S.shop.deck===id, want)); }
 ok(w+' no page errors', !errs.length, errs.join('; '));
 await p.close();}
 console.log(out.join('\n'));await b.close();})();
