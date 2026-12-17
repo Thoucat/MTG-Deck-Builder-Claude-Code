@@ -1,5 +1,14 @@
 [
  {
+  "date": "2026-12-17",
+  "title": "More filters in the Card tracker",
+  "items": [
+   "Filter the Card tracker by card type, job (ramp, draw, removal…), price, deck, and colors (cards that fit inside the colors you pick).",
+   "Show only Game Changers, or only the cards from your last import.",
+   "A Clear button says how many filters are on and resets them all."
+  ]
+ },
+ {
   "date": "2026-12-16",
   "title": "Share a build, and playtest your pod",
   "items": [
