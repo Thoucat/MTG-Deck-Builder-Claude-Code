@@ -195,6 +195,10 @@ a.btn{color:inherit;text-decoration:none}
 
 .filters{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end}
 .filters .field{width:auto;min-width:130px;flex:1 1 130px;max-width:220px}
+.filters .field.fpips{flex:0 0 auto;min-width:0}.fpips .dkpick{min-height:36px;align-items:center}
+.fcount{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.fcount .sortsel{margin-left:auto;display:flex;align-items:center;gap:6px}
+.nav .ic .cart{vertical-align:-3px}.hic .cart{width:18px;height:18px}.btn .cart{vertical-align:-3px;margin-right:2px}
+.statlink{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}.statlink:hover{border-color:var(--accent)}.statlink:focus-visible{outline:2px solid var(--accent)}
 .dirs{display:flex;gap:6px;flex-wrap:wrap}
 .dir{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:4px 12px;font-size:13px;font-weight:500}
 .dir[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
@@ -3133,6 +3137,7 @@ function renderRail(){
       <button data-act="go" data-v="decks" aria-current="${v==='decks'}" title="My decks"><span class="ic">▦</span><span class="t">My decks</span>${S.decks.length?`<span class="pill" style="padding:0 7px">${S.decks.length}</span>`:''}</button>
       <button data-act="go" data-v="health" aria-current="${v==='health'}" title="Health check"><span class="ic">✚</span><span class="t">Health check</span>${(()=>{ if (S.loading||dbStatus!=='ok') return ''; const n=S.decks.filter(d=>deckHealth(d).some(i=>i.s==='bad'||i.s==='warn')).length; return n?`<span class="pill warn" style="padding:0 7px">${n}</span>`:'<span class="pill good" style="padding:0 7px">✓</span>'; })()}</button>
       <button data-act="go" data-v="collection" aria-current="${v==='collection'}" title="Card tracker"><span class="ic">▤</span><span class="t">Card tracker</span></button>
+      <button data-act="go" data-v="shop" aria-current="${v==='shop'}" title="To-buy list"><span class="ic">${CART}</span><span class="t">To-buy list</span>${(()=>{ if (S.loading||dbStatus!=='ok') return ''; const n=shoppingItems(null).length; return n?`<span class="pill" style="padding:0 7px">${n}</span>`:''; })()}</button>
       <button data-act="go" data-v="build" aria-current="${v==='build'}" title="Build a deck"><span class="ic">⚒</span><span class="t">Build a deck</span></button>
     </nav></div>
     <div class="sect"><div class="eyebrow">Decks</div><nav class="nav">${decks}
@@ -3179,7 +3184,7 @@ function homeLinks(){
   return `<div class="hlinks" role="group" aria-label="Shortcuts">
     ${L('go','health','✚','Health check', sick?`${sick} deck${sick===1?' needs':'s need'} attention`:'Every deck looks fine')}
     ${L('go','collection','▤','Card tracker', `${spare.toLocaleString()} spare cards${buy?` · ${buy} to buy`:''}`)}
-    ${buy?L('shop-copy','','$','Shopping list', `Copy the ${buy} card${buy===1?'':'s'} your plans want`):''}
+    ${buy?L('go','shop',CART,'To-buy list', `${buy} card${buy===1?'':'s'} your plans want`):''}
     ${L('go','guide','?','Guide & FAQ', 'How everything works')}
     ${L('go','patch','✎','Patch notes', hasNews()?'New: see what changed':'Every update, newest first')}
   </div>`;
@@ -4105,7 +4110,7 @@ function renderGuide(){
       <li><b>Undo:</b> every change can be undone from the header or with Ctrl+Z.</li></ul>`)}
     ${sec('plan', 'The plan', `<p>The plan makes each deck as strong as it can be: every swap is picked to raise the win rate, inside the deck’s target bracket if you set one in Settings (then cards that break it are swapped out first). It has two parts:</p>
       <ul class="list-plain gl"><li><b>From your collection</b>: the best swaps using cards you own. Every card in your collection that fits the colors is checked, spares first, then cards in your other decks (marked with the deck they’d come from).</li>
-      <li><b>Worth buying</b>: the cards you don’t own that push the deck furthest after those swaps, at any price. <b>Shopping list</b> copies them.</li>
+      <li><b>Worth buying</b>: the cards you don’t own that push the deck furthest after those swaps, at any price. <b>To buy</b> opens them on your to-buy list.</li>
       <li><b>Deck grades</b> at the top show each benchmark as imported → now → with the plan, so you can see what your swaps have done and what the plan will still change. Click one to see how to raise it.</li>
       <li>Below them, <b>Now</b>, <b>With your cards</b> and <b>Plus cards to buy</b> show what each step does: playtest win rate, power, where the deck ranks among yours, and how its jobs (ramp, draw, removal…) change. Each swap shows its own effect too.</li>
       <li>A swap that the playtest says costs a little win rate is only kept when it fills a job the deck is short of or completes a combo, and it then says why. Otherwise it drops down the list.</li>
@@ -4117,7 +4122,7 @@ function renderGuide(){
     ${sec('play', 'Playtest', `<p>The playtest plays thousands of games with your deck at 2-, 3- and 4-player tables against these opponents, all strong, tuned decks (power about ${TABLE_POWER}):</p><ul class="list-plain gl cols2">${opp}</ul>
       <p>It reports how the deck usually wins and loses, how it feels to play (a Fun and a Variety gauge, with the good and not so good sides: dead turns, big turns, interaction, swingy games, games that play out the same way), its best and worst matchups, how it recovers from board wipes, mulligans, and which cards it wins more with. Each swap in your plan is also playtested on its own. Its weaknesses feed straight into the suggestions: if Voltron players beat you, cheap instant removal moves up; if wide boards overrun you, board wipes do. Log your real games and it calibrates to your table.</p>`)}
     ${sec('build', 'Build a deck', `<p>Pick a commander, or let the app rank commanders by how much of their most-played cards you already own. Each commander shows a Fun gauge and a Complexity meter (rules of thumb from its themes, colors, abilities and popularity) and, worked out on its own from a deck built with your cards, its power, estimated bracket, a quick playtest win rate and the cost to finish. Press <b>How it plays</b> for its game plan turn by turn, what each of its themes means, why it scored as it did, and a full 3,000-game playtest. Filter by colors, deck type, themes, complexity, bracket, fun, power, win rate, cost and coverage (pick several in each group), or sort by any of them. For any commander you get three 100-card builds: <b>From your collection</b>, a <b>Bracket 3 build</b> with only the upgrades it takes to reach bracket 3 strength, and <b>No budget</b>. Each shows power, bracket, cards owned and what you’d need to buy. Commanders with Partner or a Background let you pick the second commander. One click turns a build into a deck.</p>`)}
-    ${sec('coll', 'Card tracker', `<p>Every card you own and where each copy is: spare, in a deck, or needed by a plan. Add cards with the quick-add box or any card’s popup, paste a list, or upload a ManaBox CSV. The shopping list collects every card your plans need that you don’t own.</p>`)}
+    ${sec('coll', 'Card tracker', `<p>Every card you own and where each copy is: spare, in a deck, or needed by a plan. Add cards with the quick-add box or any card’s popup, paste a list, or upload a ManaBox CSV. The <b>To-buy list</b> in the menu collects every card your plans want that you don’t own: filter it by deck, colors, type or price, copy it, or press <b>Got it</b> once you’ve bought a card.</p>`)}
     ${sec('claude', 'Ask Claude', `<p>Press <b>✦ Ask Claude</b> on any deck to chat about it. Claude sees the deck, the plan, the playtest and your notes, can search cards and change your plan for you: add swaps, change what a swap cuts, take swaps out, skip cards and lock the ones you love. Each change shows under Claude’s reply with Undo. Turn off <b>Claude edits the plan</b> at the top of the chat if you’d rather press Apply on each change yourself. <b>Re-analyze</b> runs the whole check: Claude reads the deck, the playtest runs, Claude checks the plan, and the playtest runs again on the result. A progress bar shows how far along it is and about how long is left. <b>Analyze all decks</b> on Home does the same for every deck, one after another. A new deck you import or build is analyzed on its own, once, as soon as it has 100 recognized cards. When you change three or more cards, the deck is re-analyzed on its own a minute and a half later (at most every 10 minutes); you can turn that off in Settings, at the bottom of the menu. Each analysis uses Claude, so it counts toward your Claude usage.</p>`)}
     ${sec('faq', 'FAQ', FAQ.map(([q,a])=>`<details class="faq"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join(''))}`;
 }
@@ -4231,12 +4236,12 @@ function renderCollection(){
   const tot = k => sum(owned.map(e=>e[k]));
   const sel2 = (id,label,val,opts) => `<div class="field"><label for="${id}">${label}</label><select id="${id}">${opts.map(([v,l])=>`<option value="${v}" ${val===v?'selected':''}>${l}</option>`).join('')}</select></div>`;
   $('#view').innerHTML = `${dbBanner()}
-    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Library</div><h1>Card tracker</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">Every card you own, from your collection and all ${S.decks.length} decks, and where each copy is right now. It updates as soon as you swap, add or cut anywhere in the app.</p></div>${shoppingItems(null).length?`<button class="btn" data-act="shop-copy" data-v="">Copy shopping list (${shoppingItems(null).length} cards)</button>`:''}</div>
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Library</div><h1>Card tracker</h1><p class="muted" style="margin:4px 0 0;max-width:75ch">Every card you own, from your collection and all ${S.decks.length} decks, and where each copy is right now. It updates as soon as you swap, add or cut anywhere in the app.</p></div>${shoppingItems(null).length?`<button class="btn" data-act="go" data-v="shop">${CART} To-buy list (${shoppingItems(null).length})</button>`:''}</div>
     <div class="grid4">
       <div class="panel stat"><span class="v num">${tot('owned')}</span><span class="l">cards owned (${owned.length} unique, basics not counted)</span></div>
       <div class="panel stat"><span class="v num">${tot('inDecks')}</span><span class="l">in your decks</span></div>
       <div class="panel stat"><span class="v num">${tot('spare')}</span><span class="l">spare, not in any deck</span></div>
-      <div class="panel stat"><span class="v num">${shoppingItems(null).length}</span><span class="l">cards your plans want you to buy (the shopping list)</span></div>
+      <button type="button" class="panel stat statlink" data-act="go" data-v="shop"><span class="v num">${shoppingItems(null).length}</span><span class="l">to buy for your plans ›</span></button>
     </div>
     <form class="panel qadd" id="qadd-form" autocomplete="off"><label class="eyebrow" for="qadd-q">Add cards to your collection</label>
       <div class="row"><input id="qadd-q" list="qadd-list" placeholder="Start typing a card name…" aria-describedby="qadd-help"><input id="qadd-n" type="number" min="1" max="99" value="1" aria-label="How many"><button class="btn primary" type="submit">Add</button><button class="btn ghost" type="button" data-act="qadd-paste">Paste a list…</button></div>
@@ -5326,7 +5331,7 @@ function planSection(d, kind, rows, more){
   const empty = own ? (S.collection.size ? `${optimized?'<b>Optimized with the cards you own.</b> ':''}None of the cards you own beats what’s in this deck right now${tried?`: the playtest tried ${tried} of your best candidates and none raised the win rate`:''}. Worth buying below shows what would push it further; add new cards to your collection and press Refresh.` : 'Import your collection (Collection page) to see which of your cards would make this deck stronger.') : 'Nothing to buy beats this deck plus your own cards right now.';
   return `<section class="plansec ${own?'ps-own':'ps-buy'}">
     <div class="row ps-head"><div style="flex:1;min-width:220px"><h3>${own?'From your collection':'Worth buying'}</h3><p class="muted small">${own?'Cards you own: spares first, then cards from your other decks.':'Cards to buy that raise the win rate most, after the swaps above.'}</p></div>
-      <div class="row">${ready.length>1?`<button class="btn ${own?'primary':''}" data-act="swap-plan" data-v="${kind}">Make all ${ready.length}</button>`:''}${shop?`<button class="btn" data-act="shop-copy" data-v="${esc(d.id)}">Shopping list (${shop})</button>`:''}</div></div>
+      <div class="row">${ready.length>1?`<button class="btn ${own?'primary':''}" data-act="swap-plan" data-v="${kind}">Make all ${ready.length}</button>`:''}${shop?`<button class="btn" data-act="shop-for" data-v="${esc(d.id)}">${CART} To buy (${shop})</button>`:''}</div></div>
     <div class="swaps">${rows.map(r=>swapRow2(d, r)).join('') || `<p class="${optimized?'optimized':'muted small'}">${empty}</p>`}</div>
     ${more.length?`<details class="nextin" ${S.moreOpen?'open':''}><summary class="small"><b>Next in line (${more.length})</b> <span class="muted">move up as you make the swaps above</span></summary><div class="swaps">${more.map(r=>swapRow2(d, r)).join('')}</div></details>`:''}
   </section>`;
@@ -7133,6 +7138,61 @@ function shoppingItems(deckId){
       if (!o.owned){ const k=norm(c.name); const e=need.get(k)||{name:c.name, price:c.price, decks:[]}; e.decks.push(d.name); need.set(k,e); } } }
   return [...need.values()].sort((a,b)=>b.price-a.price || a.name.localeCompare(b.name));
 }
+// shared by the card tracker and the to-buy list: color buttons (C = colorless) and how a card's colors match them
+const CI_NAME = {W:'White',U:'Blue',B:'Black',R:'Red',G:'Green',C:'Colorless'};
+const pipPick = (act, on) => `<div class="dkpick" role="group" aria-label="Colors">${'WUBRGC'.split('').map(c=>`<button type="button" class="pipbtn ${on.includes(c)?'on':''}" data-act="${act}" data-v="${c}" aria-pressed="${on.includes(c)}" title="${CI_NAME[c]}"><span class="pip ${c}">${c}</span></button>`).join('')}</div>`;
+function ciMatch(ci, want, mode){ if (!want.length) return true; const cs = new Set([...(ci||'')].filter(c=>'WUBRG'.includes(c))); const w = want.filter(c=>c!=='C');
+  if (!cs.size) return want.includes('C') || (mode==='within' && w.length>0);
+  if (!w.length) return false;
+  return mode==='exact' ? cs.size===w.length && w.every(c=>cs.has(c)) : mode==='within' ? [...cs].every(c=>w.includes(c)) : w.every(c=>cs.has(c)); }
+const TYPE_OPTS = [['all','Any'],['creature','Creature'],['instant','Instant'],['sorcery','Sorcery'],['artifact','Artifact'],['enchantment','Enchantment'],['planeswalker','Planeswalker'],['land','Land'],['battle','Battle']];
+const PRICE_OPTS = [['all','Any'],['1','Under $1'],['2','$1–5'],['3','$5–20'],['4','Over $20']];
+const deckOpts = () => [['all','Any deck'], ...S.decks.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(d=>[d.id, d.name])];
+const fsel = (id,label,val,opts) => `<div class="field"><label for="${id}">${label}</label><select id="${id}">${opts.map(([v,l])=>`<option value="${esc(v)}" ${val===v?'selected':''}>${esc(l)}</option>`).join('')}</select></div>`;
+const CART = '<svg class="cart" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h3l2.6 12h11l2-8.5H6.6"/></svg>';
+// the to-buy list: every card a deck plan adds that you don't own, with the decks that want it and what each would cut
+function shopRows(){
+  const need = new Map();
+  for (const d of S.decks){ if (dbStatus!=='ok' || !d.cards.cmd.length) continue;
+    for (const r of planRows(d).rows){ if (!IN_PLAN(r)) continue; const c=card(r.s.card); if (!c || isBasic(c.name)) continue; if (ownInfo(c.name,d).owned) continue;
+      const k=norm(c.name); const e=need.get(k)||{name:c.name, i:c, price:c.price, decks:[]}; if (!e.decks.some(x=>x.d===d)) e.decks.push({d, cut:r.rp?r.rp.name:''}); need.set(k,e); } }
+  return [...need.values()];
+}
+const SHOP0 = () => ({q:'', deck:'all', colors:[], cmode:'incl', type:'all', price:'all', sort:'price'});
+function shopFiltered(all){ const f = S.shop || (S.shop = SHOP0()); const q = f.q.trim().toLowerCase();
+  if (f.deck!=='all' && !S.decks.some(d=>d.id===f.deck)) f.deck = 'all';
+  let rows = all || shopRows();
+  if (q) rows = rows.filter(e=>e.name.toLowerCase().includes(q) || e.decks.some(x=>x.d.name.toLowerCase().includes(q)));
+  if (f.deck!=='all') rows = rows.filter(e=>e.decks.some(x=>x.d.id===f.deck));
+  if (f.colors.length) rows = rows.filter(e=>ciMatch(e.i.ci, f.colors, f.cmode));
+  if (f.type!=='all') rows = rows.filter(e=>e.i.ptype===f.type);
+  if (f.price!=='all') rows = rows.filter(e=>String(e.price||0)===f.price);
+  rows = rows.slice().sort(f.sort==='name' ? (a,b)=>a.name.localeCompare(b.name) : f.sort==='decks' ? (a,b)=>b.decks.length-a.decks.length||b.price-a.price||a.name.localeCompare(b.name) : f.sort==='cheap' ? (a,b)=>(a.price||9)-(b.price||9)||a.name.localeCompare(b.name) : (a,b)=>b.price-a.price||a.name.localeCompare(b.name));
+  return rows; }
+function renderShop(){
+  const all = shopRows(); const rows = shopFiltered(all); const f = S.shop;
+  const cost = rows.reduce((a,e)=>a+PRICE_MID[e.price||0], 0);
+  const busy = f.q || f.deck!=='all' || f.colors.length || f.type!=='all' || f.price!=='all';
+  $('#view').innerHTML = `${dbBanner()}
+    <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:240px"><div class="eyebrow">Library</div><h1>To-buy list</h1><p class="muted" style="margin:4px 0 0">Cards your deck plans want that you don’t own.</p></div>${rows.length?`<button class="btn" data-act="shop-copy" data-v="filtered">Copy ${rows.length!==all.length?`these ${rows.length}`:'the list'}</button>`:''}</div>
+    ${all.length?`<div class="panel" style="display:flex;flex-direction:column;gap:10px">
+      <div class="filters">
+        <div class="field" style="flex:2 1 200px;max-width:none"><label for="shop-q">Search</label><input id="shop-q" type="search" placeholder="Card or deck" value="${esc(f.q)}"></div>
+        ${fsel('shop-deck','Deck',f.deck,deckOpts())}
+        <div class="field fpips"><label>Colors</label>${pipPick('shop-color', f.colors)}</div>
+        ${f.colors.length?fsel('shop-cmode','Match',f.cmode,[['incl','Including'],['exact','Exactly'],['within','Within']]):''}
+        ${fsel('shop-type','Type',f.type,TYPE_OPTS)}
+        ${fsel('shop-price','Price',f.price,PRICE_OPTS)}
+        ${busy?`<button class="btn sm ghost" data-act="shop-clear" style="align-self:flex-end">Clear</button>`:''}
+      </div>
+      <div class="fcount muted small"><span>${rows.length}${rows.length!==all.length?` of ${all.length}`:''} card${rows.length===1?'':'s'} · about $${Math.round(cost).toLocaleString()}</span><label class="sortsel" for="shop-sort">Sort <select id="shop-sort" class="fsel">${[['price','Priciest'],['cheap','Cheapest'],['decks','Most decks'],['name','Name']].map(([v,l])=>`<option value="${v}" ${f.sort===v?'selected':''}>${l}</option>`).join('')}</select></label></div>
+      ${rows.length?`<div class="tbl-wrap"><table class="trk"><thead><tr><th>Card</th><th>Price</th><th>For</th><th></th></tr></thead><tbody>
+        ${rows.map(e=>`<tr><td class="nm">${cl(e.name)}${e.i.flags.includes('G')?' <span class="pill warn">GC</span>':''}<div class="muted small">${esc(cap(e.i.ptype))}</div></td><td>${priceTag(e.price)}</td>
+          <td class="wrap">${e.decks.map(x=>`<button class="chip-d" data-act="go" data-v="deck:${esc(x.d.id)}" title="Open ${esc(x.d.name)}${x.cut?`: it would replace ${esc(x.cut)}`:''}">${pips(ciOf(x.d))} ${esc(x.d.name)}${x.cut?` <span class="muted">for ${esc(x.cut)}</span>`:''}</button>`).join(' ')}</td>
+          <td class="r"><button class="btn sm ghost" data-act="shop-got" data-v="${esc(e.name)}" title="Add 1 to your collection">Got it</button></td></tr>`).join('')}
+      </tbody></table></div>`:'<p class="muted">No cards match.</p>'}</div>`
+    : `<div class="panel"><p style="margin:0">Nothing to buy. ${S.decks.some(d=>d.suggestions.length)?'Every card your plans want is already in your collection.':'Analyze a deck to get its plan.'}</p></div>`}`;
+}
 function shoppingText(deckId){ const items=shoppingItems(deckId); return `Shopping list${deckId?' for '+(S.decks.find(x=>x.id===deckId)?.name||''):''} (${items.length} cards)\n` + items.map(i=>`${i.decks.length>1?i.decks.length+'x ':'1 '}${i.name}  ${'$'.repeat(i.price)||'?'}  (${i.decks.join(', ')})`).join('\n'); }
 function tabList(d, st){ return tabListBody(d, st) + `<div class="grid2">${cmpPanel(d)}${versionsPanel(d)}</div>`; }
 function tabListBody(d, st){
@@ -7277,6 +7337,7 @@ function renderRaw(){
   else if (S.view==='decks') renderDecks();
   else if (S.view==='build') renderBuild();
   else if (S.view==='collection') renderCollection();
+  else if (S.view==='shop') renderShop();
   else if (S.view==='health') renderHealth();
   else if (S.view==='new') renderNew();
   else if (d) renderDeck(d);
@@ -7374,6 +7435,10 @@ document.addEventListener('click', e => {
       dd.suggestions.unshift(sg); if (!doSwap(dd, sg, r)){ toast('Couldn’t make that swap'); return; } saveDeck(dd); render(); toast(`Swapped ${i.name} into ${dd.name} for ${r}`); break; }
     case 'cotd-open': { const dd=S.decks.find(x=>x.id===b.dataset.v); if (!dd) return; S.view='deck:'+dd.id; S.tab='sugg'; considerCard(dd, b.dataset.n); break; }
     case 'cotd-add': { const dd=S.decks.find(x=>x.id===b.dataset.v); if (dd){ addTo(dd.cards.maybe, b.dataset.n, 1); saveDeck(dd); render(); toast(`${b.dataset.n} added to ${dd.name}’s maybeboard`); } break; }
+    case 'shop-got': if (addToCollection(b.dataset.v, 1)) render(); break;
+    case 'shop-color': { const f=S.shop; const c=b.dataset.v; f.colors = f.colors.includes(c) ? f.colors.filter(x=>x!==c) : [...f.colors, c]; render(); break; }
+    case 'shop-clear': Object.assign(S.shop, SHOP0(), {sort:S.shop.sort}); render(); break;
+    case 'shop-for': S.shop = Object.assign(S.shop || SHOP0(), {deck:b.dataset.v||'all'}); S.view='shop'; render(); window.scrollTo(0,0); break;
     case 'trk-more': S.trk.limit+=150; render(); break;
     case 'trk-color': { const c=b.dataset.v, cs=S.trk.colors; const i=cs.indexOf(c); i>=0?cs.splice(i,1):cs.push(c); S.trk.limit=150; render(); break; }
     case 'trk-clear': S.trk = {where:'all', sort:S.trk.sort, limit:150}; S.collFilter=''; render(); break;
@@ -7396,7 +7461,7 @@ document.addEventListener('click', e => {
     case 'unlike': { const [list,i]=b.dataset.v.split(':'); if (d.likes && d.likes[list]){ d.likes[list].splice(+i,1); saveDeck(d); render(); } break; }
     case 'orig-reset': d.original={cmd:d.cards.cmd.map(c=>({...c})), main:d.cards.main.map(c=>({...c})), at:Date.now()}; saveDeck(d); render(); toast('Saved the current list as your starting point'); break;
     case 'changes-copy': { const t=changesText(d); navigator.clipboard.writeText(t).then(()=>toast('Changes copied')).catch(()=>toast('Couldn’t copy; select the list and copy it')); break; }
-    case 'shop-copy': { const t=shoppingText(b.dataset.v||null); navigator.clipboard.writeText(t).then(()=>toast('Shopping list copied')).catch(()=>toast('Couldn’t copy')); break; }
+    case 'shop-copy': { const t=b.dataset.v==='filtered' ? (()=>{ const r=shopFiltered(); const dn=S.shop.deck!=='all'?S.decks.find(x=>x.id===S.shop.deck):null; return `Shopping list${dn?' for '+dn.name:''} (${r.length} cards)\n`+r.map(i=>`1 ${i.name}  ${'$'.repeat(i.price)||'?'}  (${i.decks.map(x=>x.d.name).join(', ')})`).join('\n'); })() : shoppingText(b.dataset.v||null); navigator.clipboard.writeText(t).then(()=>toast('Shopping list copied')).catch(()=>toast('Couldn’t copy')); break; }
     case 'glchip': { const on = b.getAttribute('aria-pressed')==='true'; b.setAttribute('aria-pressed', on?'false':'true'); return; }
     case 'gl-save': { const g = logGame(d); S.glOpen=false; saveDeck(d); render(); toast(`Logged a ${g.won?'win':'loss'}`, false, calibration().n>=5?'The playtest recalibrates to your table now':`${Math.max(0,5-calibration().n)} more game${5-calibration().n===1?'':'s'} until the playtest calibrates to your table`); for (const x of S.decks) if (x!==d) scheduleSim(x); break; }
     case 'gl-del': { d.games.splice(+b.dataset.v,1); saveDeck(d); render(); toast('Game removed'); break; }
@@ -7607,6 +7672,7 @@ document.addEventListener('change', e => {
   if (fmap[t.id]){ S.f[fmap[t.id]]=t.value; render(); return; }
   if (t.id && t.id.startsWith('pbt-')){ const st=S.pb[t.id.slice(4)]; if (st) st.text=t.value; return; }
   if (['trk-type','trk-job','trk-price','trk-mv','trk-deck'].includes(t.id)){ S.trk[t.id.slice(4)]=t.value; S.trk.limit=150; render(); return; }
+  if (/^shop-(deck|cmode|type|price|sort)$/.test(t.id)){ S.shop[t.id.slice(5)]=t.value; render(); return; }
   if (t.id==='trk-gc' || t.id==='trk-recent'){ S.trk[t.id.slice(4)]=t.checked; S.trk.limit=150; render(); return; }
   if (t.id==='trk-where' || t.id==='trk-sort'){ S.trk=S.trk||{where:'all',sort:'name',limit:150}; S.trk[t.id==='trk-where'?'where':'sort']=t.value; S.trk.limit=150; render(); return; }
   const om = {'odds-k':'k','odds-cat':'cat','odds-card':'card','odds-turn':'turn','odds-draw':'draw'};
@@ -7639,6 +7705,7 @@ document.addEventListener('input', e => {
   const t=e.target;
   if (t.id==='tg-power'){ const v=document.getElementById('tg-power-v'); if (v) v.textContent=t.value; return; }
   if (t.id==='coll-filter'){ S.collFilter=t.value; clearTimeout(S._ft); S._ft=setTimeout(render,150); }
+  else if (t.id==='shop-q'){ S.shop.q=t.value; clearTimeout(S._ft); S._ft=setTimeout(render,150); }
   else if (t.id==='dk-q'){ S.dk.q=t.value; clearTimeout(S._ft); S._ft=setTimeout(render,150); }
   else if (t.id==='chat-in'){ S.chatDraft=t.value; }
   else if (t.id==='cv-q'){ S.cvQ=t.value; const r=$('#cv-res'), d=curDeck(); if (r && d){ r.innerHTML = cvSearch(d, t.value); r.hidden = false; } }

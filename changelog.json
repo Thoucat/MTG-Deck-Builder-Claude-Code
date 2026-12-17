@@ -1,6 +1,15 @@
 [
  {
   "date": "2026-12-17",
+  "title": "Your to-buy list",
+  "items": [
+   "To-buy list in the menu (cart icon): every card your deck plans want that you don't own, with the deck that wants it and the card it would replace.",
+   "Filter it by deck, colors, type or price, sort it, and copy just what's shown.",
+   "Got it adds a card to your collection and takes it off the list. A deck's Plan tab opens the list for that deck."
+  ]
+ },
+ {
+  "date": "2026-12-17",
   "title": "More filters in the Card tracker",
   "items": [
    "Filter the Card tracker by card type, job (ramp, draw, removal…), price, mana value, deck, and colors (cards that fit inside the colors you pick).",
