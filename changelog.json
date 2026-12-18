@@ -1,5 +1,25 @@
 [
  {
+  "date": "2026-12-18",
+  "title": "Better recommendations for more commanders",
+  "items": [
+   "Popular-card data now covers 3,392 commanders (every one with 20 or more decks on EDHREC), up from 978. Commanders with few decks count for a little less.",
+   "Claude has read the roles of 3,300 more cards, so 85% of the cards people actually play have checked roles, up from 58%.",
+   "The playtest plays out about 110 more commanders' abilities: landfall, spell-cast, dies, enter and start-of-combat triggers, tap abilities and tribal lords.",
+   "An upgrade from your collection that replaces an obvious weak card is no longer held back just because one short playtest didn't show the difference."
+  ]
+ },
+ {
+  "date": "2026-12-18",
+  "title": "Ready to share with friends",
+  "items": [
+   "Playtest grades say when they're an estimate, and Win rate, Clock and Wipe recovery aren't graded when the playtest can't read most of a deck.",
+   "Card roles (ramp, draw, removal…) come from Claude's reading of the 1,700 most-played cards for everyone, not just the deck owner.",
+   "The playtest now plays out more commanders' own abilities: attack and combat-damage triggers, end-step triggers and more (Kaalia, Gishath, Yuriko, Atraxa, Lathril, Miirym…).",
+   "Friends without Claude see what still works, and anyone can download their decks and collection to a file and restore them later."
+  ]
+ },
+ {
   "date": "2026-12-17",
   "title": "Sturdier saved decks and steadier suggestions",
   "items": [

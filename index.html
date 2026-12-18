@@ -106,6 +106,7 @@ a.btn{color:inherit;text-decoration:none}
 .banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--accent-soft);border-radius:var(--r);padding:10px 14px}
 .banner p{margin:0;flex:1;min-width:220px}
 .banner.warn{background:var(--warn-soft)}
+.datafile{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 
 .pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:500;background:var(--sunk);color:var(--fg);white-space:nowrap}
 .pill.good{background:var(--good-soft);color:var(--good)}
@@ -537,6 +538,8 @@ details.diffbox>summary{cursor:pointer}
 @media (max-width:900px){.bench{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:420px){.bench{gap:8px}.bench .btile{padding:6px 6px 6px 8px}}
 .bgroup{display:flex;flex-direction:column;gap:8px;min-width:0}
+.estpill{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;border:1px solid var(--line);font-size:10px;font-weight:600;line-height:16px;color:var(--muted);vertical-align:middle;white-space:nowrap}
+.estnote{border:1px dashed var(--line);border-radius:10px;padding:8px 10px;color:var(--muted);max-width:75ch}.estnote b{color:var(--fg)}
 .btile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 10px 10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-width:0}
 .btile:hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
 .btile.on{border-color:var(--accent);background:var(--accent-soft)}
@@ -867,7 +870,7 @@ async function loadCards(){
     const rows = await r.json(); const all=[];
     for (const x of rows){
       const c = {name:x[0],cost:x[1],cmc:x[2],type:x[3],ci:x[4],flags:x[5],price:x[6],tags:x[7]?x[7].split(','):[],rank:x[8],produced:x[9]};
-      c.main = c.type.split(' // ')[0]; c.ptype = primaryType(c.main);
+      c.main = c.type.split(' // ')[0]; c.ptype = primaryType(c.main); if (c.flags.includes('K')) c.claudeTagged = true;   // roles Claude already read for everyone (tools/roles_claude*.json)
       all.push(c); const k=norm(c.name); if(!CARDS.has(k)) CARDS.set(k,c);
     }
     // Back faces last, so a card's own name always wins over another card's back face.
@@ -1183,7 +1186,7 @@ const writeQ = {};
 function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,brV:d.brV||2,declRec:d.declRec||null,pathProj:d.pathProj||null,pathBest:d.pathBest||null,ruleOff:d.ruleOff||null,optFor:d.optFor||null,sharedFrom:d.sharedFrom||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,goalBr:goalBr(d),budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).filter((x,i,a)=>i>=a.length-120 || isUserDecline(x)),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
 function serialColl(){ return {undo:S.collUndo||null, diff:S.collDiff||null, items:[...S.collection.values()].map(c=>[c.name,c.q]), at:S.collectionAt, baseline: S.baseline ? [...S.baseline].filter(([,q])=>q>0) : null}; }
 let lsTimer=null;
-function saveLocal(){ clearTimeout(lsTimer); lsTimer=setTimeout(()=>{ try{ localStorage.setItem(LS_KEY, JSON.stringify({coll:serialColl(), prefs:S.prefs, decks:S.decks.map(d=>({id:d.id,...serialDeck(d)}))})); }catch(e){ toast('Could not save in this browser'); } },400); }
+function saveLocal(){ clearTimeout(lsTimer); lsTimer=setTimeout(()=>{ try{ localStorage.setItem(LS_KEY, JSON.stringify({coll:serialColl(), prefs:S.prefs, tags:S.tagDoc||null, decks:S.decks.map(d=>({id:d.id,...serialDeck(d)}))})); }catch(e){ toast('Could not save in this browser: it may be out of room. Download my data (Settings) so your decks aren’t lost.'); } },400); }
 function persist(id, dataFn){
   if (S.store==='local'){ saveLocal(); return; }
   if (S.store!=='db') return;
@@ -1304,9 +1307,67 @@ async function initStore(){
   }
   if (S.store!=='db'){
     S.store='local';
-    try{ const raw=localStorage.getItem(LS_KEY); if(raw){ const v=JSON.parse(raw); ingest(v.coll, v.prefs, v.decks||[]); } }catch(e){}
+    try{ const raw=localStorage.getItem(LS_KEY); if(raw){ const v=JSON.parse(raw); if (isObj(v.tags) && isObj(v.tags.map)) S.tagDoc = v.tags; ingest(v.coll, v.prefs, v.decks||[]); } }catch(e){}
   }
   if (S.decks.length) S.view = 'home';
+}
+
+/* ---------- your data as a file: a backup anyone can keep, and the only one for people whose decks live in this browser ---------- */
+const dataFileName = () => `ringforge-backup-${new Date().toISOString().slice(0,10)}.json`;
+function dataFileText(){ return JSON.stringify({app:'ringforge', v:1, at:Date.now(), coll:serialColl(), prefs:S.prefs, tags:S.tagDoc||null, decks:S.decks.map(d=>({id:d.id,...serialDeck(d)}))}); }
+function markDataSaved(){ S.prefs.dataSavedAt = Date.now(); savePrefs(); }
+async function downloadData(){
+  const txt = dataFileText(); let dl = null;
+  try{ dl = window.claude && typeof window.claude.use==='function' ? await window.claude.use('downloads') : null; }catch(e){ dl = null; }
+  if (dl){ try{ await dl.save({filename:dataFileName(), data:txt}); markDataSaved(); toast('Your data file is saved. Keep it somewhere safe.'); render(); return; }
+    catch(e){ if (e && /cancel|declin|denied|abort/i.test(String(e.code||'')+' '+String(e.message||''))){ toast('Nothing was saved'); return; } } }
+  // no file saving in this view: copy it instead, or show it to copy by hand
+  try{ await navigator.clipboard.writeText(txt); markDataSaved(); toast('Your data is copied. Paste it into a note or a file to keep it.'); render(); }
+  catch(e){ S.dataShow = true; render(); }
+}
+// a file (or pasted text) from Download my data; null if it isn't one
+function readDataFile(text){ let v = null; try{ v = JSON.parse(String(text||'').trim()); }catch(e){ return null; }
+  return isObj(v) && v.app==='ringforge' && Array.isArray(v.decks) ? v : null; }
+function restoreData(v){
+  if (!v) return;
+  for (const q of Object.values(writeQ)) clearTimeout(q.timer);
+  const before = S.decks.map(d=>d.id);
+  if (isObj(v.tags) && isObj(v.tags.map)) S.tagDoc = v.tags;
+  S.collection = new Map(); ingest(v.coll, v.prefs, v.decks);
+  if (dbStatus==='ok') applyTags();
+  if (S.store==='db'){ for (const id of before) if (!S.decks.some(d=>d.id===id)) persist('deck_'+id, ()=>null);
+    for (const d of S.decks) persist('deck_'+d.id, ()=>serialDeck(d)); if (S.tagDoc) persist('tags', ()=>S.tagDoc); }
+  saveColl(); savePrefs(); if (S.store==='local') saveLocal();
+  S.restoreFile = null; S.view = 'home';
+  toast(`Restored ${S.decks.length} deck${S.decks.length===1?'':'s'} from your data file${v.at?` of ${new Date(v.at).toLocaleDateString()}`:''}`); render();
+}
+// Your data, in Settings: download a copy, and put one back
+function dataPanel(){
+  const R = S.restoreFile, saved = S.prefs.dataSavedAt;
+  return `<div class="datafile">
+    <p class="small" style="margin:0">${saved?`You last saved a copy ${esc(ago(saved))}.`:'You haven’t saved a copy of your data yet.'}${S.store==='local'?' Your decks live only in this browser, so this file is your backup: save one after big changes.':''}</p>
+    <div class="row" style="gap:8px"><button class="btn primary" data-act="data-dl">Download my data</button>
+      <label class="btn" for="data-file">Restore from a file…</label><input type="file" id="data-file" accept=".json,application/json,text/plain" hidden>
+      <button class="linkbtn small" data-act="data-paste-open">or paste it</button></div>
+    ${S.dataPaste?`<div class="row" style="gap:8px;align-items:flex-start"><textarea id="data-paste" class="list" style="min-height:80px;flex:1" placeholder="Paste the text of a Ringforge data file"></textarea><button class="btn" data-act="data-paste">Read it</button></div>`:''}
+    ${S.dataShow?`<p class="small" style="margin:0">This view can’t save files or copy for you. Select all the text below, copy it, and paste it into a note or a file.</p><textarea class="list" readonly style="min-height:80px" aria-label="Your data">${esc(dataFileText())}</textarea>`:''}
+    ${R?`<div class="banner warn" role="alert"><p>${R.bad?'That isn’t a Ringforge data file. Use one made with Download my data.':`Replace everything here (${S.decks.length} deck${S.decks.length===1?'':'s'} and your collection) with the file from ${esc(R.v.at?new Date(R.v.at).toLocaleDateString():'an earlier save')}, which has ${R.v.decks.length} deck${R.v.decks.length===1?'':'s'}?`}</p>
+      ${R.bad?'':'<button class="btn primary" data-act="data-restore">Replace</button>'}<button class="btn" data-act="data-restore-no">${R.bad?'OK':'Cancel'}</button></div>`:''}
+  </div>`;
+}
+// for people the page is shared with: what works without Claude, and where their decks are kept
+function friendBanner(){
+  const noClaude = claudeOff(), local = S.store==='local';
+  if (!noClaude && !local) return '';
+  const old = !S.prefs.dataSavedAt || Date.now() - S.prefs.dataSavedAt > 7*86400000;
+  const showClaude = noClaude && !(S.prefs.friendSeen > 0), showLocal = local && S.decks.length && old && !(S.prefs.friendLater > Date.now());
+  if (!showClaude && !showLocal) return '';
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent||'') || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  return `<div class="banner friend" role="note"><div style="flex:1;min-width:240px">
+    ${showClaude?`<p><b>Claude isn’t available to you on this page.</b> Analyze, Ask Claude, Claude’s written read of a deck and its check of the plan are off. Plans, grades, playtests, Roast, the card views and the to-buy list all still work: they run in your browser.</p>`:''}
+    ${showLocal?`<p${showClaude?' style="margin-top:6px"':''}><b>Your decks are saved in this browser only.</b> Clearing site data${ios?', Safari’s cleanup of sites you haven’t opened in a week,':''} or switching devices would erase them. ${S.prefs.dataSavedAt?`Your last saved copy is from ${esc(ago(S.prefs.dataSavedAt))}.`:'Save a copy now and then.'}</p>`:''}</div>
+    ${showLocal?'<button class="btn primary" data-act="data-dl">Download my data</button>':''}
+    <button class="btn" data-act="friend-ok">${showLocal?'Later':'Got it'}</button></div>`;
 }
 
 /* ---------- ownership ---------- */
@@ -1477,6 +1538,10 @@ const winPower = w => { const pts = [[0,1.5],[8,3],[13,4],[18,5],[23,6],[28,7],[
 function planRatings(d, cards){ const out = liveRatings(d, cards || cardsAfterPlan(d), planWin(d)); const r = d.simReport;
   if (simPlanFresh(d) && r.after && r.after.win[4] >= r.win[4]) out.power = Math.max(out.power, liveRatings(d).power); return out; }
 const simWeight = d => { const c = d.simReport && d.simReport.cover; return !c || c.level==='high' ? 0.6 : c.level==='mid' ? 0.35 : 0; };
+// how far the playtest's numbers can be trusted: null when it reads the deck well; otherwise its coverage (mid: rough, low: may be far off)
+const simEst = r => r && r.cover && r.cover.level && r.cover.level!=='high' ? r.cover : null;
+function coverNote(d, what){ const c = simEst(d && d.simReport); if (!c) return ''; const cmd = d.cards.cmd[0] ? d.cards.cmd[0].name : 'your commander';
+  return `<div class="estnote small" role="note"><b>${c.level==='low'?'Rough guess':'Estimate'}:</b> the playtest fully reads ${esc(c.share)}% of this deck${c.cmdRead?'':`, and not ${esc(cmd)}’s main ability`}, so ${esc(what||'its win rates, matchups and feel')} ${c.level==='low'?'may be far off':'are rough'}.${c.unread&&c.unread.length?` It can’t model ${esc(c.unread.slice(0,6).join(', '))}${c.unread.length>6?'…':''}.`:''}</div>`; }
 const WIN_GRADE = w => w>=34?'S':w>=28?'A':w>=23?'B':w>=18?'C':w>=13?'D':'F';
 // the plan's playtested win rate, when the playtest has checked the current plan
 // until the playtest has checked the plan, the list after it is held to the current win rate too: no grade it hasn't earned
@@ -1656,7 +1721,7 @@ function deckContext(d, withText){
     const fitsRules = n => { const i = card(n); return !i || (!noteBreaks(d, i) && !bracketBreaks(d, i, st.gc.length, st.extraTurns.length)); };   // the candidate pool never offers what the deck's rules forbid
     const miss = edh.cards.filter(([n,inc])=>inc>=15 && !inD.has(norm(n)) && !isBasic(n) && fitsRules(n)).slice(0,30).map(x=>cutBefore.has(norm(x[0])) ? [x[0]+' (the player cut this earlier; only suggest with a strong reason)', x[1], x[2]] : x);
     const odd = d.cards.main.filter(c=>!isBasic(c.name) && !edh.map.has(norm(c.name))).map(c=>c.name).slice(0,25);
-    t += `${edh.claude?`POPULAR WITH THIS COMMANDER (Claude's estimate, no EDHREC data bundled)`:`EDHREC (${edh.decks.toLocaleString()} ${edh.name} decks; ${EDH.at})`}: themes ${edh.themes.slice(0,5).map(x=>x[0]).join(', ')}. Most-played cards with this commander that this deck lacks (inclusion %, synergy): ${miss.map(([n,inc,syn])=>`${n} ${inc}%${syn>=0.2?` +${syn}`:''}`).join('; ')||'none'}. Deck cards EDHREC rarely sees with this commander (fine if intentional): ${odd.join(', ')||'none'}.\n`; 
+    t += `${edh.claude?`POPULAR WITH THIS COMMANDER (Claude's estimate, no EDHREC data bundled)`:`EDHREC (${edh.decks.toLocaleString()} ${edh.name} decks; ${EDH.at}${edh.decks<100?'; a small sample, so treat its percentages as rough':''})`}: themes ${edh.themes.slice(0,5).map(x=>x[0]).join(', ')}. Most-played cards with this commander that this deck lacks (inclusion %, synergy): ${miss.map(([n,inc,syn])=>`${n} ${inc}%${syn>=0.2?` +${syn}`:''}`).join('; ')||'none'}. Deck cards EDHREC rarely sees with this commander (fine if intentional): ${odd.join(', ')||'none'}.\n`; 
     const av = avgOf(d); if (av){ const lack = av.cards.filter(n=>!inD.has(norm(n)) && fitsRules(n)).slice(0,25);
       t += `EDHREC AVERAGE DECK for ${edh.name} (the typical list, a guide, not a target): this deck shares ${av.match} of its ${av.n} non-basic cards. Average-deck cards this deck lacks that fit its rules: ${lack.join(', ')||'none'}. Staples from it make games more alike, so weigh them against the play experience rules.\n`; } }
   const cs = comboStatus(d);
@@ -2233,10 +2298,12 @@ function planCtx(d){
 }
 // How much a card is worth to this deck. mode 'cut': the card is in the deck (what you lose); 'add': what it brings.
 // roles: the deck's current job counts (the planner passes the counts after earlier swaps).
+// how far to trust a commander's EDHREC numbers: a few dozen decks give noisy percentages, so they count for less
+const edhRel = edh => !edh || edh.claude || !(edh.decks < 100) ? 1 : 0.6 + 0.4*edh.decks/100;
 function cardWorth(ctx, i, mode, roles){
   roles = roles || ctx.st.roles; const k = norm(i.name); let v = 0; const notes = []; let need = null;
   const e = ctx.real ? ctx.edh.map.get(k) : null;
-  if (ctx.real){ const inc = e ? e.inc : 0; v += 3*inc/100 + 2*Math.max(0, e ? e.syn : 0); notes.push(inc ? `in ${inc}% of ${ctx.cmdN} decks` : `rarely played with ${ctx.cmdN}`); }
+  if (ctx.real){ const inc = e ? e.inc : 0, rel = edhRel(ctx.edh); v += rel*(3*inc/100 + 2*Math.max(0, e ? e.syn : 0)); notes.push(inc ? `in ${inc}% of ${ctx.cmdN} decks` : `rarely played with ${ctx.cmdN}`); }
   if (ctx.avg && ctx.avg.set.has(k)){ v += 0.6; notes.push(`in EDHREC’s average ${ctx.cmdN} deck`); }
   // how good the card is anywhere in Commander: a top-300 card is a staple for a reason
   const q = 1.6*sat(4.4-Math.log10(i.rank||99999), 0, 2.2); v += ctx.real ? q : q*1.6; if (i.rank && i.rank<=400) notes.push(`a Commander staple (#${i.rank} on EDHREC)`);
@@ -3276,7 +3343,7 @@ function deckCard(d){ const st=deckStatus(d); const open=d.suggestions.filter(s=
 function renderHome(){
   const cards = (dbStatus==='ok' ? S.decks.slice().sort((a,b)=>(b.cards.cmd.length?liveRatings(b).power:0)-(a.cards.cmd.length?liveRatings(a).power:0)) : S.decks).map(deckCard).join('');
   setTimeout(()=>fillTileImages(),0);
-  $('#view').innerHTML = `${dbBanner()}
+  $('#view').innerHTML = `${dbBanner()}${friendBanner()}
     ${S.decks.length?'':landingHtml(true)}
     ${!S.decks.length?'':`<div class="apphero"><div><div class="eyebrow">Commander deck forge</div><h1>${APP_NAME}</h1><p>Tune every deck you own, playtest it, and build new ones from your collection.</p></div></div>`}
     <div class="row"><span class="spacer"></span>${S.bulk?'':`<button class="btn" data-act="analyze-all" ${claudeOff()||dbStatus!=='ok'||!S.decks.length?'disabled':''} title="${esc(claudeOff()?'Claude isn’t available here':(()=>{ const n=S.decks.filter(d=>d.cards.cmd.length).length, st=S.decks.filter(d=>d.cards.cmd.length && (!d.analysis || deckStatus(d).stale)).length; return `${st?`${st} changed since analysis · `:''}about ${Math.max(1, Math.round(anaAvg()*n/60000))} min for ${n}`; })())}">Analyze all decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn primary" data-act="new-deck">+ New deck</button></div>
@@ -3881,6 +3948,84 @@ const THEME_INFO = {
   'Surveil':['reanimator',1,0.5,'Surveils to fill the graveyard and trigger payoffs.'],
   'Devoid':['ramp',0.5,0.5,'Colorless Eldrazi spells and their payoffs.'],
   'Gyruda Companion':['reanimator',0.5,0.5,'Only even mana value cards, stealing creatures from milled cards.'],
+  'Donate':['control',1,0.5,'Gives opponents permanents with drawbacks (Demonic Pact, Hellkite Tyrant) and profits from what they hold.'],
+  'Energy':['midrange',1,0.5,'Collects energy counters and spends them on pumps, removal and extra value.'],
+  'Party':['aggro',0.5,0.5,'Assembles a Cleric, Rogue, Warrior and Wizard: the full party powers up its payoffs.'],
+  'Commander Matters':['voltron',0.5,0.5,'Leans on the commander itself: cards that protect it, copy it or reward casting it again.'],
+  'Snow':['midrange',0.5,0,'Snow lands and snow permanents feed payoffs that count them.'],
+  'Self-Discard':['spells',1,0.5,'Discards cards on purpose for madness, reanimation or discard payoffs.'],
+  'Attractions':['midrange',1,1,'Opens Attractions from a separate deck and rolls dice to visit them each turn.'],
+  'Lessons':['spells',1,0.5,'Learns Lessons from outside the game, a toolbox of answers and value.'],
+  'Time Counters':['midrange',1.5,0,'Suspends spells and plays with time counters so big effects land a few turns later.'],
+  'Power Matters':['aggro',0,0.5,'Plays big-power creatures and payoffs that count power for cards, damage or mana.'],
+  'Power':['aggro',0,0.5,'Plays creatures with high power and payoffs that care how big they are.'],
+  'Banding':['aggro',1,0.5,'Old-school banding creatures that attack together and choose how combat damage is dealt.'],
+  'Exalted':['voltron',0,0,'Attacks with one creature at a time; every exalted permanent pumps the lone attacker.'],
+  'Federation':['midrange',0.5,0.5,'Starfleet crew and starships that support each other, built around the Federation cards.'],
+  'Life Exchange':['combo',1.5,0.5,'Swaps life totals with a player (Magus of the Mirror, Soul Conduit) after gaining or paying lots of life.'],
+  'Vanilla':['aggro',0,1,'Creatures with no abilities and payoffs that reward exactly that.'],
+  'Voting':['midrange',1,1,'Council’s dilemma and will of the council cards: everyone votes, and you get something either way.'],
+  'Prison':['stax',2,-2,'Locks the table down with tax and denial pieces while your deck still works under them.'],
+  'Borg':['midrange',0.5,0.5,'Borg drones and assimilation cards that take over the board.'],
+  'Jegantha Companion':['midrange',0,0.5,'Plays Jegantha as the companion, so no card repeats a mana symbol in its cost.'],
+  'Zirda Companion':['combo',1,0,'Plays Zirda as the companion: every permanent has an activated ability, made cheaper by Zirda.'],
+  'Yorion Companion':['midrange',0.5,0.5,'Runs Yorion as the companion with a bigger deck and blinks permanents for value.'],
+  'Freerunning':['aggro',0.5,0.5,'Assassins and commanders that connect, then cast freerunning spells for cheap.'],
+  'Blood':['midrange',0.5,0.5,'Makes Blood tokens to loot away cards and rewards discarding or sacrificing them.'],
+  'Lure':['voltron',0.5,0.5,'Forces creatures to block one deathtouch or huge attacker, wiping their board in combat.'],
+  'Old School':['midrange',0.5,1,'Built from the oldest Magic cards, for the nostalgia.'],
+  'Modal Spells':['spells',1,0.5,'Plays modal spells and payoffs that reward choosing more than one mode.'],
+  'Sneak':['aggro',0.5,0.5,'Unblocked attackers return to hand to sneak in something better, ninjutsu style.'],
+  'Guildgates':['lands',0,0.5,'Plays every Guildgate and the payoffs that count Gates.'],
+  'Dragon\'s Approach':['combo',0.5,0.5,'Casts many copies of Dragon’s Approach, then fetches a Dragon with four or more in the graveyard.'],
+  'Stickers':['midrange',1,1,'Puts stickers on cards with tickets, building up odd bonuses over the game.'],
+  'Convoke':['tokens',0.5,0.5,'Taps a wide board of creatures to cast big convoke spells early.'],
+  'Kicker':['midrange',0.5,0.5,'Pays kicker costs for bigger effects, with payoffs that trigger on kicked spells.'],
+  'Horsemanship':['aggro',0,0.5,'Creatures with horsemanship that almost nothing can block.'],
+  'Heroic':['voltron',1,0.5,'Targets its own creatures with pump and protection spells to trigger heroic again and again.'],
+  'Enrage':['midrange',1,0.5,'Damages its own creatures on purpose to set off enrage triggers.'],
+  'Shrines':['enchant',0.5,0.5,'Plays Shrines, enchantments that grow stronger with every other Shrine.'],
+  'Madness':['spells',1,0.5,'Discards madness cards to cast them cheap, with discard outlets that pay off.'],
+  'Delver':['spells',1,0.5,'Flips Delver-style creatures by casting instants and sorceries.'],
+  'Menace':['aggro',0,0.5,'Gives creatures menace so blockers can’t stop the attack.'],
+  'Transform':['midrange',1,0.5,'Flips double-faced cards and rewards transforming permanents.'],
+  'Phasing':['control',1.5,0.5,'Phases permanents in and out to protect them or dodge sweepers.'],
+  'Web-slinging':['aggro',0.5,0.5,'Spider heroes swing in with web-slinging, returning tapped creatures for cheaper threats.'],
+  'Primal Surge':['combo',0.5,0.5,'A deck of only permanents, so Primal Surge puts the whole library onto the battlefield.'],
+  'Hellbent':['aggro',0.5,0,'Empties its hand fast to turn on hellbent bonuses.'],
+  'Slime Against Humanity':['aggro',0,1,'Runs many copies of Slime Against Humanity, each one bigger than the last.'],
+  'Deserts':['lands',0.5,0.5,'Plays Deserts and the payoffs that count them or sacrifice them.'],
+  'Curses':['enchant',0.5,0,'Enchants opponents with Curses that punish them every turn.'],
+  'Skulk':['aggro',0,0.5,'Small skulk creatures that bigger blockers can’t stop.'],
+  'Oil Counters':['midrange',1,0.5,'Puts oil counters on permanents and pays off when they’re removed or added.'],
+  'Villainous Choice':['control',0.5,0.5,'Forces opponents to pick between two bad outcomes again and again.'],
+  'Creatureless':['control',1.5,-0.5,'No creatures at all: wins with spells, planeswalkers or artifacts while sweepers do nothing.'],
+  'Sunburst':['artifacts',1,0.5,'Casts sunburst cards with every color of mana for the most counters.'],
+  'Rock':['midrange',0,0,'Green-black midrange: removal, card draw and solid creatures, winning the long game.'],
+  'Paradox':['spells',1,0.5,'Casts spells from anywhere other than the hand to trigger paradox payoffs.'],
+  'Tempest Hawk':['aggro',0,0.5,'Many copies of Tempest Hawk that fetch each other as they hit.'],
+  'Day / Night':['midrange',1,0.5,'Daybound and nightbound creatures that flip as players cast more or fewer spells.'],
+  'Mana Dorks':['ramp',0,0.5,'Creatures that tap for mana, with payoffs that use their mana or their numbers.'],
+  'Clash':['midrange',0.5,0.5,'Clashes with opponents, revealing top cards for bonus effects.'],
+  'Double Strike':['voltron',0,0.5,'Gives creatures double strike so every pump and trigger counts twice.'],
+  'Descend':['reanimator',0.5,0.5,'Fills the graveyard with permanent cards to turn on descend payoffs.'],
+  'Delirium':['spells',1,0.5,'Puts four card types in the graveyard to turn on delirium bonuses.'],
+  'Sunforger':['voltron',1.5,0.5,'Equips Sunforger to fetch and cast red and white instants from the library.'],
+  'Empower Jace':['walkers',1,0.5,'Builds around empowering Jace, the planeswalker counters and copies that go with it.'],
+  'Looting':['spells',0.5,0.5,'Draws and discards every turn to sculpt the hand and fill the graveyard.'],
+  'Blue Moon':['control',1.5,0,'Mono-blue lands and spells built around Blood Moon-style land tricks and Islands.'],
+  'Exploit':['aristo',1,0.5,'Creatures that sacrifice another creature as they enter for a bonus.'],
+  'Rooms':['enchant',1,0.5,'Plays Room enchantments and unlocks their doors for value.'],
+  'Type Hack':['midrange',1.5,0.5,'Changes creature types or colors so typal payoffs hit everything.'],
+  'Offspring':['tokens',0.5,0.5,'Pays offspring costs for a 1/1 copy of each creature it casts.'],
+  'Spore Counters':['tokens',0.5,0.5,'Fungus creatures gather spore counters and turn them into Saprolings.'],
+  'Prepared':['midrange',0.5,0.5,'Creatures enter prepared, with payoffs for keeping them ready.'],
+  'Speed':['aggro',0.5,0.5,'Raises your speed by making opponents lose life, then uses max-speed bonuses.'],
+  'Fungi':['tokens',0.5,0.5,'Typal Fungi: Fungus creatures, spore counters and the Saprolings they make.'],
+  'Mice':['aggro',0.5,0.5,'Typal Mice: small valiant creatures that grow when targeted.'],
+  'Cybermen':['midrange',0.5,0.5,'Typal Cybermen that convert creatures and grow the army.'],
+  'Templar Knights':['aggro',0,0.5,'Typal Knights with Templar-themed payoffs.'],
+  'Officers':['midrange',0.5,0.5,'Starship officers that crew and boost vehicles and spacecraft.'],
 };
 // How each deck type usually plays a game; the same archetypes the playtest uses for opponents
 const TYPE_PLAY = {
@@ -4248,7 +4393,8 @@ function renderSettings(){
       ${ck('pref-open-more', !!S.prefs.openMore, 'Show every explanation open. Longer notes (how a grade is worked out, the full playtest tables, Claude’s full read) are folded away under ▸ links by default.')}</section>
     <section class="panel gsec"><h2>Your data</h2>
       <p>${S.store==='db'?'Your decks, collection and settings are saved to your account. Only you can see them.':S.readOnly?'Your decks, collection and settings are saved in this browser only, because this page was shared with you to view.':'Your decks, collection and settings are saved in this browser only.'} Card data from Scryfall, ${DATA_DATE.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}.</p>
-      <p>Backups are made every week. <button class="linkbtn" data-act="go" data-v="health">Open the Health check</button> to restore one.</p></section>`;
+      ${S.store==='db'?`<p>Backups are made every week. <button class="linkbtn" data-act="go" data-v="health">Open the Health check</button> to restore one.</p>`:''}
+      ${dataPanel()}</section>`;
 }
 // Card tracker filters. Colors: the card's color identity must fit inside the picked colors (C alone = colorless cards only).
 function trkDefaults(tf){ for (const [k,v] of [['type','all'],['job','all'],['price','all'],['mv','all'],['deck','all'],['colors',[]],['gc',false],['recent',false]]) if (tf[k]===undefined) tf[k] = Array.isArray(v) ? [] : v;
@@ -4434,6 +4580,7 @@ function feelCard(d){
   return `<div class="panel feelcard">
     <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:200px"><div class="eyebrow">From the playtest</div><h3>How it feels to play</h3></div>
       ${feelFresh(d)}<button class="linkbtn small" data-act="tab" data-t="play">Full breakdown</button></div>
+    ${coverNote(d, 'how it feels to play')}
     <div class="gauges">${gauge(f.fun, 'Fun to play, from the games', 'fun')}${gauge(f.variety, 'Variety from game to game', 'var')}${pr ? gauge(pr.cx, 'Complexity', 'cx') : ''}</div>
     <p style="margin:0;max-width:75ch">${esc(f.summary)}</p>
     <div class="feel-cols"><div><h4>The good</h4>${f.good.length ? `<ul>${f.good.slice(0,2).map(x=>li('+', x)).join('')}</ul>` : '<p class="muted small" style="margin:0">Nothing stands out.</p>'}</div>
@@ -4503,6 +4650,11 @@ function benchmarks(d){
   const speed = r ? (()=>{ const t = r.medWin4||0; const g = !t?'F':t<=6?'S':t<=7?'A':t<=8?'B':t<=9?'C':t<=11?'D':'F'; return {id:'speed', name:'Clock', grade:g, q:'How fast does it close a game?', why: t ? `Its playtest wins usually come around turn ${t} in a 4-player pod.` : 'It rarely wins in the playtest.', cards: swing}; })() : {id:'speed', name:'Speed', grade:null, q:'How fast does it close a game?', why:'Runs after the playtest finishes.', cards:[]};
   const wins = r ? (()=>{ const w = r.win[4]; const g = WIN_GRADE(w); return {id:'wins', name:'Win rate', grade:g, q:'How often does it win a 4-player game?', why:`Wins ${w}% of simulated 4-player games (a fair share is 25%), ${r.win[2]}% of 1-on-1s. Cards it wins more with are listed.${r.cover && r.cover.level!=='high' ? ` The playtest fully reads only ${r.cover.share}% of this deck, so take this one as rough.` : ''}`, cards: swing}; })() : {id:'wins', name:'Win rate', grade:null, q:'How often does it win a 4-player game?', why:'Runs after the playtest finishes.', cards:[]};
   const wipe = r && r.wipe ? (()=>{ const n = r.wipe.never; const g = n<=10?'S':n<=20?'A':n<=30?'B':n<=40?'C':n<=55?'D':'F'; return {id:'wipe', name:'Wipe recovery', grade:g, q:'Does it come back after a board wipe?', why:`After a wipe it rebuilds in about ${r.wipe.rebuild} turns; ${n}% of the time it never does.`, cards:[...ledger('recursion'), ...ledger('protection')]}; })() : {id:'wipe', name:'Wipe recovery', grade:null, q:'Does it come back after a board wipe?', why:'Runs after the playtest finishes.', cards:[]};
+  // a playtest that reads too little of the deck doesn't grade it (no false F); a partial read grades it as an estimate
+  const est = simEst(r); if (est) for (const x of [speed, wins, wipe]) if (x.grade){ x.est = est.level;
+    if (est.level==='low') x.why = x.why.replace(/ The playtest fully reads only \d+% of this deck, so take this one as rough\./, '');
+    x.why += est.level==='low' ? ` Not graded: the playtest fully reads only ${est.share}% of this deck${est.cmdRead?'':' and not the commander’s main ability'}, so this would be a guess.` : x.id==='wins' ? '' : ` An estimate: the playtest fully reads ${est.share}% of this deck${est.cmdRead?'':' and not the commander’s main ability'}.`;
+    if (est.level==='low'){ x.guess = x.grade; x.grade = null; } }
   return [
     {g:'Resources', items:[lands, role('ramp','ramp','Ramp','Can it get ahead on mana?'), role('draw','draw','Card draw','Does it keep its hand full?')]},
     {g:'Consistency', items:[curve, colors]},
@@ -4587,11 +4739,11 @@ function scorePanel(d, st){
     <div class="scorehead">
       <span class="power" aria-label="Power ${lp.toFixed(1)} of 10"><svg viewBox="0 0 84 84" width="84" height="84"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent-2)"/></linearGradient></defs><circle cx="42" cy="42" r="34" class="trk"/><circle cx="42" cy="42" r="34" class="val" stroke="url(#pg)" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 42 42)"/></svg><b class="pg-in">${PGR(lp)}</b></span>
       <div style="min-width:0;flex:1"><h2 style="margin:0">Bracket ${st.bracket.est} · ${BRACKET_NAME[st.bracket.est]||''}${goalBr(d)&&goalBr(d)!==st.bracket.est?` <span class="muted" style="font-size:.7em">target ${goalBr(d)}</span>`:''}</h2>
-        <p class="muted small" style="margin:2px 0 0">${[th.length?th.join(' / '):null, `power grade ${PGR(lp)} (${lp.toFixed(1)} of 10)`, (()=>{ const px = deckPX(d); return px ? `play experience ${PGR(px.score)} (${px.score.toFixed(1)})` : null; })(), r?`wins ${r.win[4]}% of 4-player playtests${r.medWin4?`, around turn ${r.medWin4}`:''}`:null, cs.have.length?`${cs.have.length} combo${cs.have.length===1?'':'s'} in the deck`:null].filter(Boolean).join(' · ')}</p>
+        <p class="muted small" style="margin:2px 0 0">${[th.length?th.join(' / '):null, `power grade ${PGR(lp)} (${lp.toFixed(1)} of 10)`, (()=>{ const px = deckPX(d); return px ? `play experience ${PGR(px.score)} (${px.score.toFixed(1)})` : null; })(), r?`wins ${r.win[4]}% of 4-player playtests${r.medWin4?`, around turn ${r.medWin4}`:''}${simEst(r)?' (an estimate)':''}`:null, cs.have.length?`${cs.have.length} combo${cs.have.length===1?'':'s'} in the deck`:null].filter(Boolean).join(' · ')}</p>
         <p class="muted small" style="margin:2px 0 0">${esc(st.bracket.why.join(', '))}</p></div>
     </div>
     <div class="bench-head"><h3>Benchmarks</h3><span class="muted small">Pick one to see why it got its grade, which cards earn it and how to raise it.</span></div>
-    <div class="bench">${B.map(g=>`<div class="bgroup"><div class="eyebrow">${g.g}</div>${g.items.map(x=>`<button type="button" class="btile ${sel===x.id?'on':''}" data-act="bench" data-v="${x.id}" aria-expanded="${sel===x.id}"><span class="bname">${esc(x.name)}</span>${gradeRing(x.grade)}</button>`).join('')}</div>`).join('')}</div>
+    <div class="bench">${B.map(g=>`<div class="bgroup"><div class="eyebrow">${g.g}</div>${g.items.map(x=>`<button type="button" class="btile ${sel===x.id?'on':''}" data-act="bench" data-v="${x.id}" aria-expanded="${sel===x.id}"><span class="bname">${esc(x.name)}${x.est?`<span class="estpill" title="From a playtest that can’t read all of this deck">${x.est==='low'?'not graded':'estimate'}</span>`:''}</span>${gradeRing(x.grade)}</button>`).join('')}</div>`).join('')}</div>
     ${item?`<div class="bdetail"><div class="row" style="align-items:center;gap:12px">${gradeRing(item.grade, true)}<div style="flex:1;min-width:200px"><h3 style="margin:0">${esc(item.name)}</h3><p class="muted small" style="margin:0;font-style:italic">${esc(item.q)}</p></div>${item.id==='colors'||item.id==='curve'||item.id==='lands'?`<button class="btn sm" data-act="tab" data-t="curve">Open the curve tools</button>`:item.id!=='colors'?`<button class="btn sm" data-act="tab" data-t="play">Open the playtest</button>`:''}</div>
       <p style="margin:8px 0 0">${esc(item.why)}</p>
       ${benchFix(d, item)}
@@ -4676,8 +4828,9 @@ function roastOf(d){
   { const tl = tappedLands(d); const n = sum(tl.map(c=>c.q)); const tn = new Set(tl.map(c=>norm(c.name)));
     if (n >= 8) burns.push({id:'tapped', heat:n>=12?2:1, short:'too many tapped lands', title:'Tapped lands', said:`${n} lands enter tapped. That’s a free turn handed to the table, ${n>=12?'over and over':'more than once a game'}.`, facts:`${tl.slice(0,8).map(c=>c.name).join(', ')}${tl.length>8?'…':''}.`, culprits:tl.map(c=>c.name), need:'lands that enter untapped',
       match:x=>{ const a = card(x.s.card); return !!x.rp && tn.has(norm(x.rp.name)) && !!a && a.ptype==='land' && !a.flags.includes('E'); }, pred:c=>c.ptype==='land' && !c.flags.includes('E') && !/Basic/.test(c.type)}); }
-  // the playtest
-  if (r){
+  // the playtest: skipped when it reads too little of the deck to judge, toned down a step when it reads only part of it
+  const est = simEst(r), nSim = burns.length;
+  if (r && !(est && est.level==='low')){
     const T = k => OPP_TYPES[k] ? OPP_TYPES[k].name : k;
     const weak = OPP_KEYS.map(k=>[k, r.types && r.types[k] ? r.types[k][4] : null, r.types && r.types[k] ? r.types[k][2] : null]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1]);
     const cutoff = Math.min(FAIR[4]*0.72, r.win[4]*0.75);
@@ -4697,6 +4850,7 @@ function roastOf(d){
       match:addsJob(['protection']), pred:c=>c.ptype!=='land' && c.tags.includes('protection') && keepsCreature(c)});
     const wi = bench.wins; if (wi && (wi.grade==='F' || wi.grade==='D')) burns.push({id:'wins', heat:wi.grade==='F'?3:2, short:'loses most games', title:`Win rate: ${wi.grade}`, said:`Wins ${r.win[4]}% of 4-player games, where a fair share is 25%. The table is happy to see this deck, for the wrong reasons.`, facts:wi.why, need:'the swaps the plan ranks highest',
       match:()=>false, pred:null, summary:true});
+    if (est) for (const b of burns.slice(nSim)){ b.heat = Math.max(1, b.heat-1); b.facts = `${b.facts||''} The playtest fully reads ${est.share}% of this deck, so this is an estimate.`.trim(); }
   }
   // identity: no theme with real support
   { const th = Object.entries(st.themes).sort((a,b)=>b[1]-a[1]); if (!th.length || th[0][1] < 6) burns.push({id:'theme', heat:1, short:'no clear plan', title:'Identity crisis', said:`No theme has more than ${th.length?th[0][1]:0} cards behind it. It’s a pile of good cards that never heard of each other.`, facts:'Decks with one or two themes of 8+ cards win more consistently.', need:'cards that work with your commander', match:x=>{ const a = card(x.s.card); return !!a && /works with|synerg/i.test(x.addWhy||''); }, pred:null}); }
@@ -4733,7 +4887,7 @@ function weaknessOf(d){
   const rank = g => g ? GRADES.indexOf(g) : -1;
   // 1. the scorecard's lowest grade. Win rate and Clock are outcomes of every other grade (and the playtest's long pods grade most decks'
   // Clock low), so they only lead when no deck-building grade is below A; the worst matchup below covers the playtest. Ties go to the earlier benchmark.
-  let B = []; try { B = benchmarks(d).flatMap(g=>g.items).filter(x=>x && x.grade && x.id!=='wins'); } catch(e){ B = []; }
+  let B = []; try { B = benchmarks(d).flatMap(g=>g.items).filter(x=>x && x.grade && x.id!=='wins' && !x.est); } catch(e){ B = []; }
   const worstOf = L => { let w = null; for (const x of L) if (rank(x.grade) > rank('A') && (!w || rank(x.grade) > rank(w.grade))) w = x; return w; };
   let grade = worstOf(B.filter(x=>x.id!=='speed')) || worstOf(B.filter(x=>x.id==='speed'));
   if (grade){
@@ -4751,12 +4905,13 @@ function weaknessOf(d){
   }
   // 2. the playtest's worst matchup (4-player win rate with that opponent at the table)
   let opp = null;
-  if (r && r.types){
+  const est = simEst(r);
+  if (r && r.types && !(est && est.level==='low')){
     const ws = OPP_KEYS.map(k=>[k, r.types[k] ? r.types[k][4] : null, r.types[k] ? r.types[k][2] : null]).filter(x=>typeof x[1]==='number' && isFinite(x[1])).sort((a,b)=>a[1]-b[1]);
     if (ws.length){ const [k, w4, w2] = ws[0]; const o = ROAST_OPP[k] || {fix:'more interaction', tags:['removal','interaction']};
       const bad = w4 < FAIR[4] && w4 < (r.win ? r.win[4] : 100);
       const hitsOk = n => { if (!o.hits || !TEXTS) return true; const i = card(n); if (!i) return false; if (o.tags.some(t=>t!=='removal' && i.tags.includes(t))) return true; return o.hits.test(TEXTS.get(norm(i.name))||''); };
-      opp = {k, name: OPP_TYPES[k] ? OPP_TYPES[k].name : k, w4, w2, avg: r.win ? r.win[4] : null, fix:o.fix, bad, match: bad ? x=>addsJob(o.tags)(x) && hitsOk(x.s.card) : null}; }
+      opp = {k, name: OPP_TYPES[k] ? OPP_TYPES[k].name : k, w4, w2, avg: r.win ? r.win[4] : null, fix:o.fix, bad, est: !!est, match: bad ? x=>addsJob(o.tags)(x) && hitsOk(x.s.card) : null}; }
   }
   // 3. which plan swaps answer each
   const tags = new Map();
@@ -4775,7 +4930,7 @@ function weaknessPanel(d){
   const lines = [];
   if (g) lines.push(`<span class="wk-why">${esc(g.why)}</span> <button class="linkbtn small" data-act="bench-go" data-v="${esc(g.id)}">Why this grade</button>`);
   else if (!o) lines.push('Every graded benchmark is A or better.');
-  if (W.opp) lines.push(o ? `<b>Worst matchup: ${esc(o.name)}.</b> Wins ${esc(o.w4)}% of 4-player games with it at the table${o.w2!=null?` and ${esc(o.w2)}% of 1-on-1s`:''} (fair share 25%${o.avg!=null?`, your average ${esc(o.avg)}%`:''}). What helps: ${esc(o.fix)}.`
+  if (W.opp) lines.push(o ? `<b>Worst matchup: ${esc(o.name)}.</b> Wins ${esc(o.w4)}% of 4-player games with it at the table${o.w2!=null?` and ${esc(o.w2)}% of 1-on-1s`:''} (fair share 25%${o.avg!=null?`, your average ${esc(o.avg)}%`:''}). What helps: ${esc(o.fix)}.${o.est?` <span class="muted">An estimate: the playtest can’t read all of this deck.</span>`:''}`
     : `Worst matchup: ${esc(W.opp.name)}, and even that one wins ${esc(W.opp.w4)}% of 4-player games, a fair share or better.`);
   else lines.push(S.simRunning[d.id] ? 'The worst matchup shows once the playtest finishes.' : '<span class="muted">No playtest yet, so no matchup.</span> <button class="linkbtn small" data-act="tab" data-t="play">Open the playtest</button>');
   const n = W.inPlan, m = W.next;
@@ -5141,6 +5296,7 @@ function buildRows(d, adds, cuts){
     if (!r.own || !r.rp || r.conf==='call' || r.s.addOnly || r.forced || r.picked || ['mana','curve','color','colorfix','user'].includes(r.s.source)) continue;
     const t = swapTest(d, r.s.id); if (!t || t.cut!==r.rp.name){ r.unproven = true; continue; }
     const sc = swapScore(t); if (sc >= 1 || r.just) continue;   // the single-swap playtest is noisy (about ±1.5 points): ask for a clear gain
+    if (r.gain >= 2.5 && sc > -1) continue;   // a clear gap on paper (junk out for a real card): one noisy playtest that doesn't see it can't overrule it, only one that comes out behind
     r.conf = 'call'; r.notProven = true; r.note = `Playtested on its own, this swap came out ${sc>=0?'+':''}${sc.toFixed(1)} win points, which isn’t a real upgrade, so it’s left out of the plan.`; }
   const rank = {strong:0, good:1, call:2};
   rows.sort((a,b)=>(b.own-a.own) || (!!b.forced-!!a.forced) || rank[a.conf]-rank[b.conf] || b.gain-a.gain);
@@ -5932,7 +6088,7 @@ function simCover(names, cmdName){
   const finMiss = unread.filter(nm=>podCard(nm).finisher).length;
   const share = n ? (read + 0.5*part)/(n + 2*finMiss) : 1;
   const c = cmdName ? podCard(cmdName) : null, h = cmdName ? cmdHooks(cmdName) : {}, e = cmdName ? cmdEngine(cmdName, h) : {};
-  const cmdRead = !c || !c.abil || !!(c.eff || h.cmdOutlet || h.landDrain || h.lifeCounters || h.tribe || h.evokeType || e.drawEngine || e.tokenEngine || e.drainEngine || e.cast || e.drawTok || e.anthem);
+  const cmdRead = !c || !c.abil || !!((h.atk && h.atk.length) || h.copyType || c.eff || h.cmdOutlet || h.landDrain || h.lifeCounters || h.tribe || h.evokeType || e.drawEngine || e.tokenEngine || e.drainEngine || e.cast || e.drawTok || e.anthem);
   // a commander whose engine is only roughly modeled (Ashling's evoke copies) caps it at mid: its win rates are an estimate
   const level = share >= 0.85 && cmdRead && !h.sacCopy ? 'high' : share >= 0.7 ? 'mid' : 'low';
   return {share, n, unread, partial, cmdRead, level};
@@ -5994,13 +6150,95 @@ function podCard(name, txt){
       || o.pump || o.anthem || o.comboA || o.comboB || o.gyHate || o.sacOutlet || o.cast || o.drawTok || o.etbDmg || o.poly || o.tutor || o.landSacOutlet || o.artEnch || o.drawDmg || o.cascade || o.dbl || o.costRed || o.hasteGive || o.trampleAll || o.grow); }
   if (TEXTS && txt==null) PODCARD.set(name, o); return o;
 }
+// A commander's attack and combat-damage triggers (Kaalia, Yuriko, Gishath, Tifa…): what each does, and when it fires.
+// on: 'cmd' when the commander attacks, 'any' whenever you attack, 'cmdHit' when the commander connects, 'hit' when any of your creatures connects
+function cmdAttack(name, t){
+  const short = name.split(/[ ,]/)[0].toLowerCase(); const out = [];
+  for (const raw of t.replace(/\([^)]*\)/g, '').split('\n')){
+    const l = raw.replace(/^[^—\n]{0,40}— /, '');
+    let on = '', fx = '', mt;
+    const isSelf = who => who===short || who.startsWith(short+' ') || who===name.toLowerCase() || /^(this creature|it)$/.test(who);
+    if ((mt = l.match(/^whenever ([^,]{1,60}?) (enters or attacks|attacks?|deals? combat damage to [^,]{1,40})(?: [^,]{0,40})?, (.+)$/))){
+      const who = mt[1], what = mt[2]; fx = mt[3];
+      on = /attack/.test(what) ? (isSelf(who) ? 'cmd' : /^you$/.test(who) || /(creatures?|[a-z]+s?) you control/.test(who) ? 'any' : '') : (isSelf(who) ? 'cmdHit' : /you control/.test(who) ? 'hit' : ''); }
+    // once a turn while it's out: end step and upkeep triggers the rest of the playtest doesn't read (proliferate, Treasure, copies, sacrifice for damage)
+    else if ((mt = l.match(/^at the beginning of (your end step|your upkeep|combat on your turn|each end step|each combat|each opponent's upkeep|each upkeep|each player's upkeep|your (?:first |precombat |postcombat )?main phase|each of your postcombat main phases), (.+)$/))){ on = /combat/.test(mt[1]) ? 'trig' : 'turn'; fx = mt[2]; }   // a beginning-of-combat trigger happens before the attack
+    // Kona: a permanent from your hand after it attacked
+    else if ((mt = l.match(/^at the beginning of your second main phase, if [^,]{1,40} is tapped, (.+)$/))){ on = 'cmd'; fx = mt[1]; }
+    // other triggers that fire about once a turn while it's out (landfall, casting a spell, a creature dying or entering...): 'trig', before combat;
+    // and what it does as it enters: 'etb', once each time it's cast
+    else if ((mt = l.match(/^when(?:ever)? ([^,]{1,70}?) enters(?: the battlefield)?(?: [^,]{0,40})?, (.+)$/))){ const who = mt[1]; fx = mt[2];
+      on = /\bor another\b|you control|^(a|an|another|one or more) /.test(who) ? 'trig' : isSelf(who) ? 'etb' : ''; }
+    else if ((mt = l.match(/^whenever (?:you cast (?:a|an|your|another)\b[^,]{0,60}?spells?|(?:a|another|one or more) (?:other )?(?:nontoken )?[a-z ]{0,30}?creatures? (?:you control )?(?:dies|die)|(?:a player|an opponent) casts? [^,]{0,60}|you (?:sacrifice|discard|draw|gain life|scry|surveil|roll|cycle|expend)[^,]{0,60}|[^,]{1,40} becomes tapped|(?:another|one or more) [^,]{0,40}(?:leaves the battlefield|(?:are|is) put into [^,]{0,30}graveyard[^,]{0,30}))(?: [^,]{0,40})?, (.+)$/))){ on = 'trig'; fx = mt[1]; }
+    // a tap ability it can use instead of attacking (Kiki-Jiki, The Jolly Balloon Man): about once a turn; mana abilities are ramp, read elsewhere
+    else if ((mt = l.match(/^(?:\{[\dx]\}, )?\{t\}(?:, [^:]{0,40})?: (.+)$/)) && !/^add /.test(mt[1]) && !/tap (two|three|four|five|six|seven|eight|nine|ten|x|\d+) untapped/.test(l)){ on = 'trig'; fx = mt[1]; }
+    if (!on) continue;
+    const num = x => x==null ? 1 : NUMW[x] || +x || (x==='x'||x==='that many' ? 3 : 1);
+    const e = {on, text:l.slice(0, 120)};
+    let mm;
+    if ((mm = fx.match(/\bdraws? (a|one|two|three|x|that many|\d+) cards?/))) e.draw = Math.min(3, num(mm[1]));
+    if ((mm = fx.match(/create (a|an|one|two|three|four|x|that many|\d+) [^.]{0,60}?(\d+)\/(\d+)/))) { e.tokens = Math.min(8, num(mm[1])*Math.max(1, +mm[2])); e.tokMany = mm[1]==='that many' && on==='cmdHit'; e.tokAtt = /tapped and attacking/.test(fx); }
+    if ((mm = fx.match(/create (a|an|one|two|three|x|that many|\d+) (tapped )?treasure/))) e.treasure = Math.min(4, num(mm[1]));
+    if ((mm = fx.match(/each opponent loses (\d+|x) life|(each opponent|that player|defending player) loses life equal to/))) e.drain = mm[1] ? (mm[1]==='x' ? 3 : +mm[1]) : 3;
+    if ((mm = fx.match(/deals? (\d+|x) damage to (each opponent|that player|defending player)/))) e.drain = (e.drain||0) + (mm[1]==='x' ? 3 : +mm[1]);
+    if (/(destroy|exile) (up to one )?target [^.]{0,50}(creature|permanent|artifact|enchantment)|deals? (\d+|x) damage to (any target|target creature)|fights? (up to one )?target/.test(fx)) e.removal = true;
+    if (/put (a|an|up to one|any number of) [^.]{0,80}creature cards? [^.]{0,30}from your hand onto the battlefield/.test(fx)) e.cheat = 'hand';
+    else if (/(reveal|look at) .{0,60}top .{0,140}put .{0,60}(creature|permanent) cards? .{0,60}onto the battlefield/.test(fx)) e.cheat = 'deck';
+    else if (/put (a|an) permanent card from your hand onto the battlefield/.test(fx)) e.cheat = 'hand';
+    if (!e.draw && (/exile the top .{0,110}you may (cast|play)/.test(fx) || /\bconnives?\b|put one of them into your hand/.test(fx))) e.draw = /exile the top/.test(fx) ? 2 : 1;
+    if (!e.draw && /(reveal|look at) the top [^.]{0,40}\. [^.]{0,120}(put|reveal) [^.]{0,80}into your hand/.test(fx)) e.draw = /for each card type/.test(fx) ? 4 : 1;
+    if (!e.draw && /\bdiscover\b|cast (it|that card|a spell) [^.]{0,40}without paying/.test(fx)) e.draw = 1;   // a free spell
+    if (!e.draw && /\bcopy (that spell|it|all spells|the spell)\b/.test(fx)) e.draw = 1;   // a copied spell is worth about a card
+    if ((mm = fx.match(/\bearthbend (\d+|x)/))){ e.tokens = (e.tokens||0) + (mm[1]==='x' ? 3 : +mm[1]); e.notEngine = true; }
+    if ((mm = fx.match(/(?:attacking|other) [a-z ]{0,40}?(?:creatures|[a-z]+s) (?:you control )?(?:with [a-z]+ )?get \+(\d+|x)\/\+\d+ until end of turn/))) e.pumpAll = mm[1]==='x' ? 2 : +mm[1];
+    if (/\bgains? double strike\b/.test(fx)) e.extraCombat = true;
+    if (/put (a|one|two|\d+) \+1\/\+1 counters? on each [a-z ]{0,25}creature you control/.test(fx)) e.grow = 1;
+    else if (/put (a|one|two|x|\d+|a number of) [^.]{0,60}\+1\/\+1 counters? on (another |up to one (other )?)?target creature/.test(fx)) e.grow = e.grow || 0.5;
+    if (/double the power of each/.test(fx)) e.extraCombat = true;   // as good as a second hit
+    if ((mm = fx.match(/(?:attacking|other|each other) [a-z ]{0,40}?(?:creatures?|[a-z]+s) (?:you control )?(?:with [a-z]+ )?gets? \+(\d+|x)\/\+\d+/)) && !e.pumpAll) e.pumpAll = mm[1]==='x' ? 2 : +mm[1];
+    if (/becomes? a copy of (up to one )?(other |another )?target creature you control/.test(fx)) e.copyBest = true;
+    if (/(you become|becomes) the monarch/.test(fx)) out.push({on:'trig', text:'the monarch draws a card each turn', draw:1});   // until it's lost: not modeled
+    if (!e.drainOne && /deals? damage equal to (that|the) spell's mana value to|deals? that much damage to target (opponent|player)/.test(fx)) e.drainOne = 3;
+    if (/half (that player's|their) life/.test(fx)) e.drain = 8;
+    if (/each opponent sacrifices (a|an) [^.]{0,40}creature|each player sacrifices (a|an) non/.test(fx)) e.removal = true;
+    if (/put (all|target|a) creature cards? [^.]{0,60}onto the battlefield under your control/.test(fx)) e.reanimate = true;
+    if (!e.cheat && /put (a|an|up to one|any number of) [^.]{0,80}cards? [^.]{0,60}from your hand onto the battlefield/.test(fx)) e.cheat = 'hand';
+    if (!e.cheat && !e.draw && /(equipment|artifact|aura|enchantment) cards? [^.]{0,60}onto the battlefield/.test(fx)) e.draw = 1;
+    if (/\bproliferate\b/.test(fx)) e.grow = 0.5;   // only what already has counters grows: count it as one creature a turn
+    if (/gets? (two|\d+) poison counters?/.test(fx)) e.drain = (e.drain||0) + 6;   // poison: ten counters kill, so each hit is worth more than life
+    if (/sacrifice another creature\. when you do, [^.]*deals damage equal to that creature's power/.test(fx)){ e.sac = true; e.drain = (e.drain||0) + 3; }
+    if (/create a token that's a copy of target (token|creature) you control/.test(fx)) e.tokens = (e.tokens||0) + 2;
+    else if (/create (a|x|\d+|one|two) tokens? that'?s?(?: are)? (a )?cop(y|ies) of/.test(fx)) e.tokens = (e.tokens||0) + 2;
+    if ((mm = fx.match(new RegExp(`put (a|an|one|two|three|x|that many|\\d+) \\+1/\\+1 counters? on (it|this creature|${short.replace(/[^a-z']/g,'')}[a-z' ,-]*?)(\\.|$| and)`)))) e.selfGrow = Math.min(3, num(mm[1]));
+    if (/double [^.]{0,40}'s power/.test(fx)) e.selfDbl = true;
+    if (/search your library for [^.]{0,80}cards?/.test(fx) && !e.cheat) e.tutor = true;
+    if (!e.draw && /return [^.]{0,60}cards? [^.]{0,40}from your graveyard to your hand/.test(fx)) e.draw = 1;
+    if (!e.drain && (mm = fx.match(/(?:they|that player|each player) loses? (\d+|x) life|deals? (\d+) damage to (?:that player|that [a-z']+ controller|each player)/))) e.drain = +(mm[1]||mm[2]) || 2;
+    if (!e.drain && (mm = fx.match(/(?:target opponent|target player) loses (\d+|x) life|deals? (\d+|x) damage to target (?:opponent|player)/))) e.drainOne = +(mm[1]||mm[2]) || 2;
+    if (/put (a|one|two|x|\d+) \+1\/\+1 counters? on each of up to (two|three|\d+) target creatures/.test(fx)) e.grow = e.grow || 0.5;
+    if (!e.treasure && /\badd (x|that much|\d+|two|three|four|five|six|seven) (mana|\{)|add (\{[wubrgc]\}){2,}/.test(fx)) e.treasure = 2;
+    if (/create (a|x|\d+|one|two) tokens? that'?s?(?: are)? (a )?cop(y|ies) of/.test(fx)) e.notEngine = true;
+    if (on==='turn' && !e.notEngine && !(e.grow || e.treasure || e.cheat || e.removal || e.sac || e.selfGrow || e.drain || e.drainOne || e.tutor || e.reanimate || e.copyBest || e.pumpAll || e.extraCombat || /copy of target/.test(fx))) continue;   // draw, tokens and drain on a schedule are already engines (cmdEngine)
+    if (/return target [^.]{0,40}creature card from your graveyard to the battlefield/.test(fx)) e.reanimate = true;
+    if (/put (a|one|two|x|\d+) \+1\/\+1 counters? on (each|target) (attacking )?creature/.test(fx)) e.grow = /each/.test(fx) ? 1 : 0.5;
+    if (/untap all creatures you control[^.]*additional combat/.test(fx) || /additional combat phase/.test(fx)) e.extraCombat = true;
+    if ((on==='trig' || on==='turn') && e.draw > 2) e.draw = 2;   // "draw X" every turn: X is rarely 3 in a real game
+    if (on==='trig' && e.drain > 3) e.drain = 3;   // a trigger guessed at once a turn: its damage is the least sure part
+    if (e.draw || e.tokens || e.treasure || e.drain || e.drainOne || e.removal || e.cheat || e.reanimate || e.grow || e.selfGrow || e.selfDbl || e.tutor || e.extraCombat || e.pumpAll || e.copyBest) out.push(e);
+  }
+  return out;
+}
 function cmdHooks(name){
   const t = ((TEXTS && TEXTS.get(norm(name))) || '').toLowerCase();
   const ld = t.match(/whenever you sacrifice a land, each opponent loses (\d+) life/);
   const lc = t.match(/whenever you gain life, put (a|one|two|three|\d+) \+1\/\+1 counters?/);
   const tr = t.match(/each other (\w+) you control enters with/);
   const ev = t.match(/(\w+) (permanent |creature )?spells you cast( from your hand)? (gain|have) evoke \{(\d+)\}/);   // Ashling, the Limitless
-  return {cmdOutlet: /sacrifice a land:/.test(t), landDrain: ld ? +ld[1] : 0, lifeCounters: lc ? (NUMW[lc[1]] || +lc[1] || 1) : 0, tribe: tr ? tr[1].replace(/s$/,'') : '',
+  const cp = t.match(/whenever another nontoken (\w+) you control enters, create a token that's a copy of it/);
+  const atk = cmdAttack(name, t);
+  // a trigger that the commander's engine (cmdEngine) already counts as a draw, token or drain engine isn't counted twice
+  if (atk.some(e=>e.on==='trig'||e.on==='turn')){ const en = cmdEngine(name, {}); for (const e of atk) if ((e.on==='trig'||e.on==='turn') && !e.notEngine){ if (en.drawEngine) e.draw = 0; if (en.tokenEngine) e.tokens = 0; if (en.drainEngine) e.drain = 0; } }
+  return {atk: atk.filter(e=>e.draw || e.tokens || e.treasure || e.drain || e.drainOne || e.removal || e.cheat || e.reanimate || e.grow || e.selfGrow || e.selfDbl || e.tutor || e.extraCombat || e.pumpAll || e.copyBest), copyType: cp ? cp[1] : '', cmdOutlet: /sacrifice a land:/.test(t), landDrain: ld ? +ld[1] : 0, lifeCounters: lc ? (NUMW[lc[1]] || +lc[1] || 1) : 0, tribe: tr ? tr[1].replace(/s$/,'') : '',
     evokeType: ev ? ev[1].replace(/s$/,'') : '', evokeCost: ev ? +ev[5] : 0, sacCopy: /whenever you sacrifice a nontoken (\w+), create a token that's a copy of it/.test(t)};
 }
 // what your commander's own abilities do every turn while it's out: abilities that need an attack, combat damage or a big board
@@ -6010,6 +6248,8 @@ function cmdEngine(name, hooks){
     .filter(l=>!/whenever [^.]{0,40}(attacks?|deals combat damage|blocks|becomes blocked)|tap (two|three|four|five|six|seven|eight|nine|ten|x|\d+) untapped|^(\{[\dwubrgcx]\})+[^:]{0,30}:/.test(l)).join('\n');   // and abilities that cost mana to use
   const o = podCard(name, t); const e = {name:o.name, drawEngine:o.drawEngine, tokenEngine:o.tokenEngine, drainEngine:o.drainEngine, lifeEngine:o.lifeEngine, anthem:o.anthem, cast:o.cast, drawTok:o.drawTok, drawDmg:o.drawDmg, drawDmgEach:o.drawDmgEach, dbl:o.dbl, costRed:o.costRed, hasteGive:o.hasteGive, trampleAll:o.trampleAll};
   if (hooks.cmdOutlet || hooks.landDrain){ e.drawEngine = 0; e.drainEngine = 0; }
+  // a tribal lord (Other Dwarves you control get +1/+0): its deck is mostly that tribe, so count it as an anthem
+  const lm = !e.anthem && t.match(/\bother [a-z]+ (?:creatures )?you control get \+(\d+)\/\+\d+(?! until end of turn)/); if (lm) e.anthem = +lm[1];
   return e;
 }
 function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
@@ -6027,6 +6267,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   const opps = oppTypes.map((k,i)=>oppSetup(k, i < mySeat ? i : i+1, s, rnd));
   if (nOpp===1) opps[0].q *= DUEL_SCALE;
   if (log) for (const o of opps) if (o.lag) L(1, o.lag>0 ? `${o.T.name} keeps a slow hand and stumbles on mana` : `${o.T.name} has a fast start`);
+  let treasure = 0, cmdPumped = 0;   // cmdPumped: your commander's power pumped until end of turn. treasure: one-shot mana from Treasure made in combat, spent next turn
   let life = 40, lands = 0, rocks = 0, rocksNext = 0, tax = 0, cmdOnBoard = false, cmdPow = 0, shield = false, cmdTurn = 0, cmdRemoved = 0;
   const board = []; const gy = []; const perms = []; let entered = 0;
   board.push = function(...xs){ entered += xs.length; return Array.prototype.push.apply(this, xs); };   // creatures entering, for Impact Tremors and the like
@@ -6048,6 +6289,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   const blockers = o => Math.floor(o.pow/(3*s)*0.6);   // their untapped creatures each chump the biggest ground attacker left
   const hitOpp = (o, n, src, t) => { if (!o.alive || n<=0) return; o.life -= n; o.took += n; dmg[src] += n; if (o.life<=0 || o.cmdDmg>=21){ o.alive=false; L(t, `${o.T.name} is out${o.cmdDmg>=21?' to commander damage':''}`); } };
   const enter = (c, t) => { castSet.add(norm(c.name)); F.casts++; tc++; if (t<=6 && !c.land) early.add(c.name); if (log && (c.creature && c.p>=4 || c.drawEngine || c.drainEngine || c.anthem || c.comboA || c.comboB || c.tokenEngine || c.landSacOutlet || c.lifeEngine && t<=4)) L(t, `casts ${c.name}`);
+    if (c.creature && hooks.copyType && cmdOnBoard && c.types.toLowerCase().includes(hooks.copyType)){ board.push({name:c.name, p:c.p, evasive:c.evasive, sick:!c.haste, token:true}); F.trig++; }   // Miirym: a token copy
     if (c.creature){ const x = {name:c.name, p:c.p + (hooks.tribe && c.types.includes(hooks.tribe[0].toUpperCase()+hooks.tribe.slice(1)) ? tribeN() : 0), evasive:c.evasive, sick:!c.haste && !eng().some(e=>e.hasteGive==='all'), tribe: hooks.tribe && c.types.toLowerCase().includes(hooks.tribe), grow:c.grow||0}; board.push(x); }
     if (c.perm && (c.landDrop || c.anthem || c.drawEngine || c.tokenEngine || c.drainEngine || c.lifeEngine || c.landSacOutlet || c.comboA || c.comboB || c.protPerm || c.gyHate || c.sacOutlet || c.cast || c.drawTok || c.drawDmg || c.polyEngine || c.etbDmg || c.dbl || c.costRed || c.hasteGive || c.trampleAll)) perms.push(c);
     if (c.tokens) board.push({name:'tokens', p:c.tokens, evasive:false, sick:true, token:true});
@@ -6086,6 +6328,27 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   // the effects a creature has as it enters, used again when Ashling copies a sacrificed Elemental
   const etb = (c, t) => { if (c.etbAny && !(c.draw || c.tokens || c.drain || c.removal || c.recursion)) drawN(1, t); if (c.draw) drawN(c.draw, t); if (c.tokens) board.push({name:'tokens', p:c.tokens, evasive:false, sick:true, token:true}); if (c.drain) for (const o of alive()) hitOpp(o, c.drain, 'drain', t);
     if (c.removal) hitWith(c, t); if (c.recursion && gy.length){ gy.sort((a,b)=>b.p-a.p); const x = gy.shift(); x.sick = true; board.push(x); } };
+  // the commander's attack and combat-damage triggers (cmdAttack): returns true for an extra combat
+  const atkDo = (e, t) => { F.trig++;
+    if (e.draw) drawN(e.draw, t);
+    if (e.tokens){ const n = e.tokMany ? Math.min(8, Math.round(cmdPow)) : e.tokens; if (n>0) board.push({name:'tokens', p:n, evasive:false, sick:!e.tokAtt, token:true}); }
+    if (e.treasure) treasure += e.treasure;
+    if (e.drain) for (const o of alive()) hitOpp(o, e.drain, 'drain', t);
+    if (e.drainOne){ const o = alive().sort((a,b)=>a.life-b.life)[0]; if (o) hitOpp(o, e.drainOne, 'drain', t); }
+    if (e.tutor) tutorFetch();
+    if (e.selfGrow && cmdOnBoard) cmdPow += e.selfGrow;
+    if (e.selfDbl && cmdOnBoard && cmdPow>0){ cmdPumped += cmdPow; cmdPow *= 2; }
+    if (e.copyBest && cmdOnBoard){ const b = board.slice().sort((a,b)=>b.p-a.p)[0]; if (b && b.p > cmdPow){ cmdPumped += b.p - cmdPow; cmdPow = b.p; } }
+    if (e.pumpAll){ for (const x of board) if (!x.sick){ x.p += e.pumpAll; x.pumped = (x.pumped||0) + e.pumpAll; } }
+    if (e.removal) hitWith({name:cmd.name, anyPerm:true}, t);
+    if (e.cheat){ let x = null;
+      if (e.cheat==='hand'){ let bi = -1; hand.forEach((c,j)=>{ if (c.creature && (bi<0 || c.p>hand[bi].p)) bi = j; }); if (bi>=0) x = hand.splice(bi,1)[0]; }
+      else { const i = deck.slice(0, 7).findIndex(c=>c.creature); if (i>=0) x = deck.splice(i,1)[0]; }
+      if (x){ enter(x, t); const y = board[board.length-1]; if (y && y.name===x.name) y.sick = false; if (x.removal) hitWith(x, t); if (x.p>=4) L(t, `${cmd.name} puts ${x.name} onto the battlefield attacking`); } }
+    if (e.reanimate && gy.length){ gy.sort((a,b)=>b.p-a.p); const x = gy.shift(); x.sick = false; board.push(x); }
+    if (e.sac){ const i = board.findIndex(x=>x.token); if (i>=0) board.splice(i, 1); }
+    if (e.grow===1){ for (const x of board) x.p += 1; if (cmdOnBoard) cmdPow += 1; } else if (e.grow){ if (cmdOnBoard) cmdPow += 1; else { const x = board.slice().sort((a,b)=>b.p-a.p)[0]; if (x) x.p += 1; } }
+    return !!e.extraCombat; };
   const counter = (c) => c.cmc>=4 && alive().some(o=>o.ctr && rnd()<o.ctr);
   // a removal spell (or a creature or ramp spell that removes something as it enters) resolves
   const hitWith = (c, t, comboSoon, ultSoon) => { F.inter++;
@@ -6098,7 +6361,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     for (const o of opps){ if (o.seat < mySeat && o.alive && !result){ oppTurn(o, t); F.minLife = Math.min(F.minLife, life); } }   // the players before you in turn order
     if (result) break;
     // ---- our turn ----
-    tc = 0; drawToks = 0; let bigNow = false, trT = false, cmdPumped = 0; const inter0 = F.inter, trig0 = F.trig;
+    tc = 0; drawToks = 0; let bigNow = false, trT = false; cmdPumped = 0; const inter0 = F.inter, trig0 = F.trig;
     for (const x of board) if (x.grow) x.p += x.grow*(nOpp+1)/2;   // Managorger Hydra: a counter for each spell cast around the table
     if (t>1 || mySeat>0){ if (deck.length) drawN(1, t); else { const m = opps.find(o=>o.k===millBy); lose(m, 'mill', t, m ? `${m.T.name} mills you out: no cards left to draw` : 'you have no cards left to draw'); break; } }
     { const lg = Math.min(1.5, 0.5*perms.filter(p=>p.lifeEngine).length); if (lg) life += lg; }   // lifegain engines buy time against drain and burn
@@ -6108,7 +6371,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     const lp = hand.filter(c=>c.land).sort((a,b)=>a.tapped-b.tapped)[0];
     if (lp){ hand.splice(hand.indexOf(lp),1); lands++; if (lp.fetchSac) landSacs++; }
     for (let k=0;k<sum(perms.map(p=>p.landDrop||0));k++){ const x = hand.find(c=>c.land); if (!x) break; hand.splice(hand.indexOf(x),1); lands++; }   // extra land drops (Exploration, Azusa)
-    let mana = lands - (lp && lp.tapped ? 1 : 0) + rocks;
+    let mana = lands - (lp && lp.tapped ? 1 : 0) + rocks + treasure; treasure = 0;
     const staxOn = alive().filter(o=>o.T.tax && t>=o.T.taxFrom && !o.broken);
     mana -= Math.min(2, staxOn.length);   // stax: taxes and lock pieces
     let castLeft = staxOn.some(o=>o.lock) ? 2 : 99;   // a lock piece: two spells a turn
@@ -6119,7 +6382,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
       for (let k=0;k<c.handLand;k++){ const x = hand.find(y=>y.land); if (!x) break; hand.splice(hand.indexOf(x),1); lands++; }
       enter(c,t); onCast(c, t); if (c.removal) hitWith(c, t); }
     const ccost = (cmd.reduce ? Math.max(2, costOf(cmd) - boardPow()) : costOf(cmd)) + 2*tax;
-    if (!cmdOnBoard && ccost<=mana && castLeft>0){ mana-=ccost; castLeft--; tc++; if (counter(cmd)){ L(t, `${cmd.name} is countered`); tax++; F.setback++; } else { cmdOnBoard=true; cmdPow=cmd.p; if (!cmdTurn){ cmdTurn=t; } L(t, `casts ${cmd.name}${ccost<cmd.cmc?` for ${ccost}`:''}`); onCast(cmd, t); } }
+    if (!cmdOnBoard && ccost<=mana && castLeft>0){ mana-=ccost; castLeft--; tc++; if (counter(cmd)){ L(t, `${cmd.name} is countered`); tax++; F.setback++; } else { cmdOnBoard=true; cmdPow=cmd.p; if (!cmdTurn){ cmdTurn=t; } L(t, `casts ${cmd.name}${ccost<cmd.cmc?` for ${ccost}`:''}`); onCast(cmd, t); for (const e of hooks.atk||[]) if (e.on==='etb') atkDo(e, t); } }
     const oppPow = sum(alive().map(o=>o.pow)); const myPow = boardPow();
     const comboSoon = alive().some(o=>o.T.combo && o.comboT - t <= 2);
     const spells = hand.filter(x=>!x.land).sort((a,b)=>{ const pr = x => x.comboA||x.comboB ? 0 : x.creature||x.perm ? 1 : x.draw ? 2 : 3; return pr(a)-pr(b) || b.cmc-a.cmc; });
@@ -6185,7 +6448,11 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     // Surrak: a creature (or your commander) that just came down attacks anyway
     const hg = eng().filter(e=>e.hasteGive);
     if (hg.length && boardPow() >= 8){ if (cmdOnBoard && cmdTurn===t && cmdPow>0) cmdTurn = t - 1; else { const x = board.filter(y=>y.sick).sort((a,b)=>b.p-a.p)[0]; if (x) x.sick = false; } }
-    const mult = eng().some(e=>e.dbl) ? 2 : 1, trAll = trT || eng().some(e=>e.trampleAll), cmdEv = cmd.evasive || trAll;
+    if (cmdOnBoard) for (const e of hooks.atk||[]) if (e.on==='trig') atkDo(e, t);   // landfall, spells cast, creatures dying: about once a turn
+    let extraC = false;
+    { const cw = cmdOnBoard && cmdPow>0 && t>cmdTurn, any = cw || board.some(x=>!x.sick);
+      for (const e of hooks.atk||[]) if ((e.on==='cmd' && cw) || (e.on==='any' && any)) extraC = atkDo(e, t) || extraC; }
+    const mult = eng().some(e=>e.dbl) || extraC ? 2 : 1, trAll = trT || eng().some(e=>e.trampleAll), cmdEv = cmd.evasive || trAll;
     if (mult>1 || trAll) for (const x of board){ if (mult>1){ const d = x.p + anth; x.p += d; x.pumped = (x.pumped||0) + d; } if (trAll && !x.evasive) x.evasive = 'turn'; }
     if (mult>1 && cmdOnBoard){ cmdPumped += cmdPow; cmdPow *= 2; }
     const att = board.filter(x=>!x.sick); const cmdAtt = cmdOnBoard && cmdPow>0 && t>cmdTurn;
@@ -6198,9 +6465,11 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
       const cmdShare = cmdIn ? cmdPow : 0;
       o.pow = Math.max(0, o.pow - Math.min(blockers(o), ground.length)*1.5*s);   // chump blockers die
       o.cmdDmg += cmdShare; dmg.cmd += cmdShare; hitOpp(o, thru-cmdShare, 'combat', t);
+      for (const e of hooks.atk||[]) if ((e.on==='cmdHit' && cmdIn) || e.on==='hit') atkDo(e, t);
       if (thru>=15) bigNow = true; F.maxHit = Math.max(F.maxHit, thru);
       if (thru>=10) L(t, `attacks ${o.T.name} for ${Math.round(thru)}${cmdShare>=5?` (${Math.round(cmdShare)} from ${cmd.name})`:''}`); }
     for (const x of board){ if (x.pumped){ x.p -= x.pumped; x.pumped = 0; } if (x.evasive==='turn') x.evasive = false; }
+    if (cmdOnBoard) for (const e of hooks.atk||[]) if (e.on==='turn') atkDo(e, t);
     if (cmdPumped){ cmdPow = Math.max(0, cmdPow - cmdPumped); cmdPumped = 0; }
     for (let i=board.length-1;i>=0;i--) if (board[i].temp){ if (mana>=5){ mana -= 5; board[i].temp = false; } else board.splice(i,1); }   // Ashling's copies: pay {W}{U}{B}{R}{G} or sacrifice them
     if (tc + F.trig - trig0 >= 9) F.long++;   // a long turn: many spells and triggers while the table waits
@@ -6289,7 +6558,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
 async function podSim(names, cmdName, s, perSize, onProgress, opts){
   opts = opts || {};
   const lib = names.map(n=>podCard(n)); const cmd = podCard(cmdName); const hooks = cmdHooks(cmdName);
-  if (opts.partner){ const ph = cmdHooks(opts.partner); for (const k in ph) if (!hooks[k]) hooks[k] = ph[k]; hooks.partner = podCard(opts.partner); }   // the second commander is always available
+  if (opts.partner){ const ph = cmdHooks(opts.partner); for (const k in ph) if (!hooks[k]) hooks[k] = ph[k]; hooks.atk = [...hooks.atk, ...ph.atk]; hooks.partner = podCard(opts.partner); }   // the second commander is always available
   // known combos (Commander Spellbook) whose pieces are all in the list: assembling them can win on the spot
   const inList = new Set([...names, cmdName, ...(opts.partner ? [opts.partner] : [])].map(norm));
   hooks.combos = ((EDH && [cmdName, ...(opts.partner ? [opts.partner] : [])].flatMap(n=>EDH.combos[n.toLowerCase()] || [])) || []).filter(c=>c.makes.some(m=>/infinite|win the game|wins? the game/i.test(m)) && c.cards.every(n=>inList.has(norm(n)))).map(c=>c.cards.map(norm));
@@ -6718,6 +6987,7 @@ function simPanel(d){
   ];
   const cls = (r, a, b) => { const dlt = (r[2](b)-r[2](a))*r[3]; const rel = Math.abs(r[2](b)-r[2](a)) / Math.max(1, Math.abs(r[2](a))); return rel < .03 ? '' : dlt>0 ? 'gap-ok' : 'gap-low'; };
   return wrap(`${head}
+    ${P?coverNote(d):''}
     ${P?`<div class="simstats">${[[2,'1-on-1'],[3,'3 players'],[4,'4 players']].map(([n,l])=>{ const v = P.sizes[n].win, a = A ? A.sizes[n].win : null; return `<div class="simstat"><span class="v num ${v>=FAIR[n]*1.15?'gap-ok':v<=FAIR[n]*0.85?'gap-low':''}">${Math.round(v)}%</span><span class="l">wins ${l}${a!=null?` · <b class="num">${Math.round(a)}%</b> with the plan`:''}</span><span class="pbar"><i style="width:${Math.min(100, v)}%"></i><b style="left:${FAIR[n]}%" title="Fair share ${FAIR[n]}%"></b></span></div>`; }).join('')}</div>
     <div class="findings"><h3>What the games showed</h3><ul class="list-plain">${findings.slice(0,3).map(x=>`<li>${x}</li>`).join('')}</ul>${findings.length>3?more(`${findings.length-3} more findings`, `<ul class="list-plain">${findings.slice(3).map(x=>`<li>${x}</li>`).join('')}</ul>`):''}</div>
     ${feelPanel(d, P)}
@@ -7565,6 +7835,12 @@ document.addEventListener('click', e => {
       if (doSwap(d,s,rn)){ saveDeck(d); S.planBump=d.id; render(); setTimeout(()=>{ S.planBump=null; }, 900); toast(`Swapped out ${s.swapped} for ${s.card}`); } break; }
     case 'hgo': S.view='deck:'+b.dataset.v; S.tab=b.dataset.tab||'status'; render(); window.scrollTo(0,0); break;
     case 'hask': S.view='deck:'+b.dataset.v; S.tab='status'; S.chatDraft=b.dataset.msg; render(); { const ci=$('#chat-in'); if (ci){ ci.focus(); ci.scrollIntoView({block:'center'}); } } toast('Question ready in the chat. Press Send.'); break;
+    case 'data-dl': downloadData(); break;
+    case 'data-paste-open': S.dataPaste = !S.dataPaste; render(); break;
+    case 'data-paste': { const t = $('#data-paste'); const v = readDataFile(t ? t.value : ''); S.restoreFile = v ? {v} : {bad:true}; S.dataPaste = !v; render(); break; }
+    case 'data-restore': if (S.restoreFile && S.restoreFile.v) restoreData(S.restoreFile.v); break;
+    case 'data-restore-no': S.restoreFile = null; render(); break;
+    case 'friend-ok': if (claudeOff()) S.prefs.friendSeen = Date.now(); if (S.store==='local') S.prefs.friendLater = Date.now() + 3*86400000; savePrefs(); render(); break;
     case 'bak-restore': if (b.dataset.v==='yes') restoreBackup(); else { S.restoreAsk = true; render(); } break;
     case 'hview': S.view=b.dataset.v; render(); window.scrollTo(0,0); break;
     case 'hanalyze': { const dd=S.decks.find(x=>x.id===b.dataset.v); if (dd){ S.view='deck:'+dd.id; S.tab='status'; fullAnalyze(dd); } break; }
@@ -7806,6 +8082,7 @@ document.addEventListener('change', e => {
   if (e.target.id==='chat-plan'){ S.prefs.chatPlan = e.target.checked ? 'auto' : 'ask'; savePrefs(); toast(e.target.checked?'Claude changes the plan from the chat; each change has Undo':'Claude’s plan changes now wait for your Apply'); return; }
   if (e.target.id==='auto-ana'){ S.prefs.autoAna = e.target.checked; savePrefs(); toast(e.target.checked?'Decks re-analyze on their own after bigger changes':'Auto re-analyze is off: use Re-analyze when you want a fresh read'); for (const d of S.decks) if (e.target.checked) scheduleAuto(d); else clearTimeout(AUTO_T[d.id]); return; }
   const t=e.target, d=curDeck();
+  if (t.id==='data-file' && t.files && t.files[0]){ const r=new FileReader(); r.onload=()=>{ const v = readDataFile(r.result); S.restoreFile = v ? {v} : {bad:true}; render(); }; r.readAsText(t.files[0]); t.value=''; return; }
   if (t.id==='coll-file' && t.files && t.files[0]){ const r=new FileReader(); r.onload=()=>importColl(String(r.result), !S.collection.size); r.readAsText(t.files[0]); t.value=''; return; }
   if (t.id==='cons-cut' && d && S.cons[d.id]){ S.cons[d.id].cut = t.value || null; render(); return; }
   if (t.id==='pref-rec'){ S.prefs.recFrom = t.value || undefined; savePrefs(); render(); return; }
@@ -7890,7 +8167,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, weaknessOf, weaknessPanel, wkChip, benchmarks, simFresh, shareCode, readShareCode, shareData, deckArch, runPod, podDecks, powerParts, dualGrade, optFor, patternHtml, sameness, synergyScore, listRules, planVerdict, chatVerdicts, avgOf, avgPanel, rulesPanel, COMPANIONS, curDeck, cvBoard, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, weaknessOf, weaknessPanel, wkChip, benchmarks, simFresh, shareCode, readShareCode, shareData, deckArch, runPod, podDecks, powerParts, dualGrade, optFor, patternHtml, sameness, synergyScore, listRules, planVerdict, chatVerdicts, avgOf, avgPanel, rulesPanel, COMPANIONS, curDeck, cvBoard, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, rankCuts, swapTest, swapScore, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, cmdAttack, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).catch(e=>{ console.warn('load', e); }).then(()=>{
   // each deck's tidy-up runs on its own: one that fails leaves that deck as saved and the rest still open
