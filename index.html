@@ -537,6 +537,8 @@ details.diffbox>summary{cursor:pointer}
 @media (max-width:900px){.bench{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:420px){.bench{gap:8px}.bench .btile{padding:6px 6px 6px 8px}}
 .bgroup{display:flex;flex-direction:column;gap:8px;min-width:0}
+.estpill{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;border:1px solid var(--line);font-size:10px;font-weight:600;line-height:16px;color:var(--muted);vertical-align:middle;white-space:nowrap}
+.estnote{border:1px dashed var(--line);border-radius:10px;padding:8px 10px;color:var(--muted);max-width:75ch}.estnote b{color:var(--fg)}
 .btile{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 10px 10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);min-width:0}
 .btile:hover{border-color:color-mix(in srgb,var(--accent) 60%,var(--line))}
 .btile.on{border-color:var(--accent);background:var(--accent-soft)}
@@ -1477,6 +1479,10 @@ const winPower = w => { const pts = [[0,1.5],[8,3],[13,4],[18,5],[23,6],[28,7],[
 function planRatings(d, cards){ const out = liveRatings(d, cards || cardsAfterPlan(d), planWin(d)); const r = d.simReport;
   if (simPlanFresh(d) && r.after && r.after.win[4] >= r.win[4]) out.power = Math.max(out.power, liveRatings(d).power); return out; }
 const simWeight = d => { const c = d.simReport && d.simReport.cover; return !c || c.level==='high' ? 0.6 : c.level==='mid' ? 0.35 : 0; };
+// how far the playtest's numbers can be trusted: null when it reads the deck well; otherwise its coverage (mid: rough, low: may be far off)
+const simEst = r => r && r.cover && r.cover.level && r.cover.level!=='high' ? r.cover : null;
+function coverNote(d, what){ const c = simEst(d && d.simReport); if (!c) return ''; const cmd = d.cards.cmd[0] ? d.cards.cmd[0].name : 'your commander';
+  return `<div class="estnote small" role="note"><b>${c.level==='low'?'Rough guess':'Estimate'}:</b> the playtest fully reads ${esc(c.share)}% of this deck${c.cmdRead?'':`, and not ${esc(cmd)}’s main ability`}, so ${esc(what||'its win rates, matchups and feel')} ${c.level==='low'?'may be far off':'are rough'}.${c.unread&&c.unread.length?` It can’t model ${esc(c.unread.slice(0,6).join(', '))}${c.unread.length>6?'…':''}.`:''}</div>`; }
 const WIN_GRADE = w => w>=34?'S':w>=28?'A':w>=23?'B':w>=18?'C':w>=13?'D':'F';
 // the plan's playtested win rate, when the playtest has checked the current plan
 // until the playtest has checked the plan, the list after it is held to the current win rate too: no grade it hasn't earned
@@ -4434,6 +4440,7 @@ function feelCard(d){
   return `<div class="panel feelcard">
     <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:200px"><div class="eyebrow">From the playtest</div><h3>How it feels to play</h3></div>
       ${feelFresh(d)}<button class="linkbtn small" data-act="tab" data-t="play">Full breakdown</button></div>
+    ${coverNote(d, 'how it feels to play')}
     <div class="gauges">${gauge(f.fun, 'Fun to play, from the games', 'fun')}${gauge(f.variety, 'Variety from game to game', 'var')}${pr ? gauge(pr.cx, 'Complexity', 'cx') : ''}</div>
     <p style="margin:0;max-width:75ch">${esc(f.summary)}</p>
     <div class="feel-cols"><div><h4>The good</h4>${f.good.length ? `<ul>${f.good.slice(0,2).map(x=>li('+', x)).join('')}</ul>` : '<p class="muted small" style="margin:0">Nothing stands out.</p>'}</div>
@@ -4503,6 +4510,11 @@ function benchmarks(d){
   const speed = r ? (()=>{ const t = r.medWin4||0; const g = !t?'F':t<=6?'S':t<=7?'A':t<=8?'B':t<=9?'C':t<=11?'D':'F'; return {id:'speed', name:'Clock', grade:g, q:'How fast does it close a game?', why: t ? `Its playtest wins usually come around turn ${t} in a 4-player pod.` : 'It rarely wins in the playtest.', cards: swing}; })() : {id:'speed', name:'Speed', grade:null, q:'How fast does it close a game?', why:'Runs after the playtest finishes.', cards:[]};
   const wins = r ? (()=>{ const w = r.win[4]; const g = WIN_GRADE(w); return {id:'wins', name:'Win rate', grade:g, q:'How often does it win a 4-player game?', why:`Wins ${w}% of simulated 4-player games (a fair share is 25%), ${r.win[2]}% of 1-on-1s. Cards it wins more with are listed.${r.cover && r.cover.level!=='high' ? ` The playtest fully reads only ${r.cover.share}% of this deck, so take this one as rough.` : ''}`, cards: swing}; })() : {id:'wins', name:'Win rate', grade:null, q:'How often does it win a 4-player game?', why:'Runs after the playtest finishes.', cards:[]};
   const wipe = r && r.wipe ? (()=>{ const n = r.wipe.never; const g = n<=10?'S':n<=20?'A':n<=30?'B':n<=40?'C':n<=55?'D':'F'; return {id:'wipe', name:'Wipe recovery', grade:g, q:'Does it come back after a board wipe?', why:`After a wipe it rebuilds in about ${r.wipe.rebuild} turns; ${n}% of the time it never does.`, cards:[...ledger('recursion'), ...ledger('protection')]}; })() : {id:'wipe', name:'Wipe recovery', grade:null, q:'Does it come back after a board wipe?', why:'Runs after the playtest finishes.', cards:[]};
+  // a playtest that reads too little of the deck doesn't grade it (no false F); a partial read grades it as an estimate
+  const est = simEst(r); if (est) for (const x of [speed, wins, wipe]) if (x.grade){ x.est = est.level;
+    if (est.level==='low') x.why = x.why.replace(/ The playtest fully reads only \d+% of this deck, so take this one as rough\./, '');
+    x.why += est.level==='low' ? ` Not graded: the playtest fully reads only ${est.share}% of this deck${est.cmdRead?'':' and not the commander’s main ability'}, so this would be a guess.` : x.id==='wins' ? '' : ` An estimate: the playtest fully reads ${est.share}% of this deck${est.cmdRead?'':' and not the commander’s main ability'}.`;
+    if (est.level==='low'){ x.guess = x.grade; x.grade = null; } }
   return [
     {g:'Resources', items:[lands, role('ramp','ramp','Ramp','Can it get ahead on mana?'), role('draw','draw','Card draw','Does it keep its hand full?')]},
     {g:'Consistency', items:[curve, colors]},
@@ -4587,11 +4599,11 @@ function scorePanel(d, st){
     <div class="scorehead">
       <span class="power" aria-label="Power ${lp.toFixed(1)} of 10"><svg viewBox="0 0 84 84" width="84" height="84"><defs><linearGradient id="pg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="var(--accent)"/><stop offset="1" stop-color="var(--accent-2)"/></linearGradient></defs><circle cx="42" cy="42" r="34" class="trk"/><circle cx="42" cy="42" r="34" class="val" stroke="url(#pg)" stroke-dasharray="${(C*frac).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 42 42)"/></svg><b class="pg-in">${PGR(lp)}</b></span>
       <div style="min-width:0;flex:1"><h2 style="margin:0">Bracket ${st.bracket.est} · ${BRACKET_NAME[st.bracket.est]||''}${goalBr(d)&&goalBr(d)!==st.bracket.est?` <span class="muted" style="font-size:.7em">target ${goalBr(d)}</span>`:''}</h2>
-        <p class="muted small" style="margin:2px 0 0">${[th.length?th.join(' / '):null, `power grade ${PGR(lp)} (${lp.toFixed(1)} of 10)`, (()=>{ const px = deckPX(d); return px ? `play experience ${PGR(px.score)} (${px.score.toFixed(1)})` : null; })(), r?`wins ${r.win[4]}% of 4-player playtests${r.medWin4?`, around turn ${r.medWin4}`:''}`:null, cs.have.length?`${cs.have.length} combo${cs.have.length===1?'':'s'} in the deck`:null].filter(Boolean).join(' · ')}</p>
+        <p class="muted small" style="margin:2px 0 0">${[th.length?th.join(' / '):null, `power grade ${PGR(lp)} (${lp.toFixed(1)} of 10)`, (()=>{ const px = deckPX(d); return px ? `play experience ${PGR(px.score)} (${px.score.toFixed(1)})` : null; })(), r?`wins ${r.win[4]}% of 4-player playtests${r.medWin4?`, around turn ${r.medWin4}`:''}${simEst(r)?' (an estimate)':''}`:null, cs.have.length?`${cs.have.length} combo${cs.have.length===1?'':'s'} in the deck`:null].filter(Boolean).join(' · ')}</p>
         <p class="muted small" style="margin:2px 0 0">${esc(st.bracket.why.join(', '))}</p></div>
     </div>
     <div class="bench-head"><h3>Benchmarks</h3><span class="muted small">Pick one to see why it got its grade, which cards earn it and how to raise it.</span></div>
-    <div class="bench">${B.map(g=>`<div class="bgroup"><div class="eyebrow">${g.g}</div>${g.items.map(x=>`<button type="button" class="btile ${sel===x.id?'on':''}" data-act="bench" data-v="${x.id}" aria-expanded="${sel===x.id}"><span class="bname">${esc(x.name)}</span>${gradeRing(x.grade)}</button>`).join('')}</div>`).join('')}</div>
+    <div class="bench">${B.map(g=>`<div class="bgroup"><div class="eyebrow">${g.g}</div>${g.items.map(x=>`<button type="button" class="btile ${sel===x.id?'on':''}" data-act="bench" data-v="${x.id}" aria-expanded="${sel===x.id}"><span class="bname">${esc(x.name)}${x.est?`<span class="estpill" title="From a playtest that can’t read all of this deck">${x.est==='low'?'not graded':'estimate'}</span>`:''}</span>${gradeRing(x.grade)}</button>`).join('')}</div>`).join('')}</div>
     ${item?`<div class="bdetail"><div class="row" style="align-items:center;gap:12px">${gradeRing(item.grade, true)}<div style="flex:1;min-width:200px"><h3 style="margin:0">${esc(item.name)}</h3><p class="muted small" style="margin:0;font-style:italic">${esc(item.q)}</p></div>${item.id==='colors'||item.id==='curve'||item.id==='lands'?`<button class="btn sm" data-act="tab" data-t="curve">Open the curve tools</button>`:item.id!=='colors'?`<button class="btn sm" data-act="tab" data-t="play">Open the playtest</button>`:''}</div>
       <p style="margin:8px 0 0">${esc(item.why)}</p>
       ${benchFix(d, item)}
@@ -4676,8 +4688,9 @@ function roastOf(d){
   { const tl = tappedLands(d); const n = sum(tl.map(c=>c.q)); const tn = new Set(tl.map(c=>norm(c.name)));
     if (n >= 8) burns.push({id:'tapped', heat:n>=12?2:1, short:'too many tapped lands', title:'Tapped lands', said:`${n} lands enter tapped. That’s a free turn handed to the table, ${n>=12?'over and over':'more than once a game'}.`, facts:`${tl.slice(0,8).map(c=>c.name).join(', ')}${tl.length>8?'…':''}.`, culprits:tl.map(c=>c.name), need:'lands that enter untapped',
       match:x=>{ const a = card(x.s.card); return !!x.rp && tn.has(norm(x.rp.name)) && !!a && a.ptype==='land' && !a.flags.includes('E'); }, pred:c=>c.ptype==='land' && !c.flags.includes('E') && !/Basic/.test(c.type)}); }
-  // the playtest
-  if (r){
+  // the playtest: skipped when it reads too little of the deck to judge, toned down a step when it reads only part of it
+  const est = simEst(r), nSim = burns.length;
+  if (r && !(est && est.level==='low')){
     const T = k => OPP_TYPES[k] ? OPP_TYPES[k].name : k;
     const weak = OPP_KEYS.map(k=>[k, r.types && r.types[k] ? r.types[k][4] : null, r.types && r.types[k] ? r.types[k][2] : null]).filter(x=>x[1]!=null).sort((a,b)=>a[1]-b[1]);
     const cutoff = Math.min(FAIR[4]*0.72, r.win[4]*0.75);
@@ -4697,6 +4710,7 @@ function roastOf(d){
       match:addsJob(['protection']), pred:c=>c.ptype!=='land' && c.tags.includes('protection') && keepsCreature(c)});
     const wi = bench.wins; if (wi && (wi.grade==='F' || wi.grade==='D')) burns.push({id:'wins', heat:wi.grade==='F'?3:2, short:'loses most games', title:`Win rate: ${wi.grade}`, said:`Wins ${r.win[4]}% of 4-player games, where a fair share is 25%. The table is happy to see this deck, for the wrong reasons.`, facts:wi.why, need:'the swaps the plan ranks highest',
       match:()=>false, pred:null, summary:true});
+    if (est) for (const b of burns.slice(nSim)){ b.heat = Math.max(1, b.heat-1); b.facts = `${b.facts||''} The playtest fully reads ${est.share}% of this deck, so this is an estimate.`.trim(); }
   }
   // identity: no theme with real support
   { const th = Object.entries(st.themes).sort((a,b)=>b[1]-a[1]); if (!th.length || th[0][1] < 6) burns.push({id:'theme', heat:1, short:'no clear plan', title:'Identity crisis', said:`No theme has more than ${th.length?th[0][1]:0} cards behind it. It’s a pile of good cards that never heard of each other.`, facts:'Decks with one or two themes of 8+ cards win more consistently.', need:'cards that work with your commander', match:x=>{ const a = card(x.s.card); return !!a && /works with|synerg/i.test(x.addWhy||''); }, pred:null}); }
@@ -4733,7 +4747,7 @@ function weaknessOf(d){
   const rank = g => g ? GRADES.indexOf(g) : -1;
   // 1. the scorecard's lowest grade. Win rate and Clock are outcomes of every other grade (and the playtest's long pods grade most decks'
   // Clock low), so they only lead when no deck-building grade is below A; the worst matchup below covers the playtest. Ties go to the earlier benchmark.
-  let B = []; try { B = benchmarks(d).flatMap(g=>g.items).filter(x=>x && x.grade && x.id!=='wins'); } catch(e){ B = []; }
+  let B = []; try { B = benchmarks(d).flatMap(g=>g.items).filter(x=>x && x.grade && x.id!=='wins' && !x.est); } catch(e){ B = []; }
   const worstOf = L => { let w = null; for (const x of L) if (rank(x.grade) > rank('A') && (!w || rank(x.grade) > rank(w.grade))) w = x; return w; };
   let grade = worstOf(B.filter(x=>x.id!=='speed')) || worstOf(B.filter(x=>x.id==='speed'));
   if (grade){
@@ -4751,12 +4765,13 @@ function weaknessOf(d){
   }
   // 2. the playtest's worst matchup (4-player win rate with that opponent at the table)
   let opp = null;
-  if (r && r.types){
+  const est = simEst(r);
+  if (r && r.types && !(est && est.level==='low')){
     const ws = OPP_KEYS.map(k=>[k, r.types[k] ? r.types[k][4] : null, r.types[k] ? r.types[k][2] : null]).filter(x=>typeof x[1]==='number' && isFinite(x[1])).sort((a,b)=>a[1]-b[1]);
     if (ws.length){ const [k, w4, w2] = ws[0]; const o = ROAST_OPP[k] || {fix:'more interaction', tags:['removal','interaction']};
       const bad = w4 < FAIR[4] && w4 < (r.win ? r.win[4] : 100);
       const hitsOk = n => { if (!o.hits || !TEXTS) return true; const i = card(n); if (!i) return false; if (o.tags.some(t=>t!=='removal' && i.tags.includes(t))) return true; return o.hits.test(TEXTS.get(norm(i.name))||''); };
-      opp = {k, name: OPP_TYPES[k] ? OPP_TYPES[k].name : k, w4, w2, avg: r.win ? r.win[4] : null, fix:o.fix, bad, match: bad ? x=>addsJob(o.tags)(x) && hitsOk(x.s.card) : null}; }
+      opp = {k, name: OPP_TYPES[k] ? OPP_TYPES[k].name : k, w4, w2, avg: r.win ? r.win[4] : null, fix:o.fix, bad, est: !!est, match: bad ? x=>addsJob(o.tags)(x) && hitsOk(x.s.card) : null}; }
   }
   // 3. which plan swaps answer each
   const tags = new Map();
@@ -4775,7 +4790,7 @@ function weaknessPanel(d){
   const lines = [];
   if (g) lines.push(`<span class="wk-why">${esc(g.why)}</span> <button class="linkbtn small" data-act="bench-go" data-v="${esc(g.id)}">Why this grade</button>`);
   else if (!o) lines.push('Every graded benchmark is A or better.');
-  if (W.opp) lines.push(o ? `<b>Worst matchup: ${esc(o.name)}.</b> Wins ${esc(o.w4)}% of 4-player games with it at the table${o.w2!=null?` and ${esc(o.w2)}% of 1-on-1s`:''} (fair share 25%${o.avg!=null?`, your average ${esc(o.avg)}%`:''}). What helps: ${esc(o.fix)}.`
+  if (W.opp) lines.push(o ? `<b>Worst matchup: ${esc(o.name)}.</b> Wins ${esc(o.w4)}% of 4-player games with it at the table${o.w2!=null?` and ${esc(o.w2)}% of 1-on-1s`:''} (fair share 25%${o.avg!=null?`, your average ${esc(o.avg)}%`:''}). What helps: ${esc(o.fix)}.${o.est?` <span class="muted">An estimate: the playtest can’t read all of this deck.</span>`:''}`
     : `Worst matchup: ${esc(W.opp.name)}, and even that one wins ${esc(W.opp.w4)}% of 4-player games, a fair share or better.`);
   else lines.push(S.simRunning[d.id] ? 'The worst matchup shows once the playtest finishes.' : '<span class="muted">No playtest yet, so no matchup.</span> <button class="linkbtn small" data-act="tab" data-t="play">Open the playtest</button>');
   const n = W.inPlan, m = W.next;
@@ -6718,6 +6733,7 @@ function simPanel(d){
   ];
   const cls = (r, a, b) => { const dlt = (r[2](b)-r[2](a))*r[3]; const rel = Math.abs(r[2](b)-r[2](a)) / Math.max(1, Math.abs(r[2](a))); return rel < .03 ? '' : dlt>0 ? 'gap-ok' : 'gap-low'; };
   return wrap(`${head}
+    ${P?coverNote(d):''}
     ${P?`<div class="simstats">${[[2,'1-on-1'],[3,'3 players'],[4,'4 players']].map(([n,l])=>{ const v = P.sizes[n].win, a = A ? A.sizes[n].win : null; return `<div class="simstat"><span class="v num ${v>=FAIR[n]*1.15?'gap-ok':v<=FAIR[n]*0.85?'gap-low':''}">${Math.round(v)}%</span><span class="l">wins ${l}${a!=null?` · <b class="num">${Math.round(a)}%</b> with the plan`:''}</span><span class="pbar"><i style="width:${Math.min(100, v)}%"></i><b style="left:${FAIR[n]}%" title="Fair share ${FAIR[n]}%"></b></span></div>`; }).join('')}</div>
     <div class="findings"><h3>What the games showed</h3><ul class="list-plain">${findings.slice(0,3).map(x=>`<li>${x}</li>`).join('')}</ul>${findings.length>3?more(`${findings.length-3} more findings`, `<ul class="list-plain">${findings.slice(3).map(x=>`<li>${x}</li>`).join('')}</ul>`):''}</div>
     ${feelPanel(d, P)}
