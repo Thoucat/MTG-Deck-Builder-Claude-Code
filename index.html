@@ -6082,9 +6082,16 @@ function cmdAttack(name, t){
       const who = mt[1], what = mt[2]; fx = mt[3];
       on = /attack/.test(what) ? (isSelf(who) ? 'cmd' : /^you$/.test(who) || /(creatures?|[a-z]+s?) you control/.test(who) ? 'any' : '') : (isSelf(who) ? 'cmdHit' : /you control/.test(who) ? 'hit' : ''); }
     // once a turn while it's out: end step and upkeep triggers the rest of the playtest doesn't read (proliferate, Treasure, copies, sacrifice for damage)
-    else if ((mt = l.match(/^at the beginning of (your end step|your upkeep|combat on your turn|each end step), (.+)$/))){ on = 'turn'; fx = mt[2]; }
+    else if ((mt = l.match(/^at the beginning of (your end step|your upkeep|combat on your turn|each end step|each combat|each opponent's upkeep|each upkeep|each player's upkeep|your (?:first |precombat |postcombat )?main phase|each of your postcombat main phases), (.+)$/))){ on = /combat/.test(mt[1]) ? 'trig' : 'turn'; fx = mt[2]; }   // a beginning-of-combat trigger happens before the attack
     // Kona: a permanent from your hand after it attacked
     else if ((mt = l.match(/^at the beginning of your second main phase, if [^,]{1,40} is tapped, (.+)$/))){ on = 'cmd'; fx = mt[1]; }
+    // other triggers that fire about once a turn while it's out (landfall, casting a spell, a creature dying or entering...): 'trig', before combat;
+    // and what it does as it enters: 'etb', once each time it's cast
+    else if ((mt = l.match(/^when(?:ever)? ([^,]{1,70}?) enters(?: the battlefield)?(?: [^,]{0,40})?, (.+)$/))){ const who = mt[1]; fx = mt[2];
+      on = /\bor another\b|you control|^(a|an|another|one or more) /.test(who) ? 'trig' : isSelf(who) ? 'etb' : ''; }
+    else if ((mt = l.match(/^whenever (?:you cast (?:a|an|your|another)\b[^,]{0,60}?spells?|(?:a|another|one or more) (?:other )?(?:nontoken )?[a-z ]{0,30}?creatures? (?:you control )?(?:dies|die)|(?:a player|an opponent) casts? [^,]{0,60}|you (?:sacrifice|discard|draw|gain life|scry|surveil|roll|cycle|expend)[^,]{0,60}|[^,]{1,40} becomes tapped|(?:another|one or more) [^,]{0,40}(?:leaves the battlefield|(?:are|is) put into [^,]{0,30}graveyard[^,]{0,30}))(?: [^,]{0,40})?, (.+)$/))){ on = 'trig'; fx = mt[1]; }
+    // a tap ability it can use instead of attacking (Kiki-Jiki, The Jolly Balloon Man): about once a turn; mana abilities are ramp, read elsewhere
+    else if ((mt = l.match(/^(?:\{[\dx]\}, )?\{t\}(?:, [^:]{0,40})?: (.+)$/)) && !/^add /.test(mt[1]) && !/tap (two|three|four|five|six|seven|eight|nine|ten|x|\d+) untapped/.test(l)){ on = 'trig'; fx = mt[1]; }
     if (!on) continue;
     const num = x => x==null ? 1 : NUMW[x] || +x || (x==='x'||x==='that many' ? 3 : 1);
     const e = {on, text:l.slice(0, 120)};
@@ -6098,16 +6105,46 @@ function cmdAttack(name, t){
     if (/put (a|an|up to one|any number of) [^.]{0,80}creature cards? [^.]{0,30}from your hand onto the battlefield/.test(fx)) e.cheat = 'hand';
     else if (/(reveal|look at) .{0,60}top .{0,140}put .{0,60}(creature|permanent) cards? .{0,60}onto the battlefield/.test(fx)) e.cheat = 'deck';
     else if (/put (a|an) permanent card from your hand onto the battlefield/.test(fx)) e.cheat = 'hand';
-    if (!e.draw && (/exile the top .{0,60}you may (cast|play)/.test(fx) || /\bconnives?\b|put one of them into your hand/.test(fx))) e.draw = /exile the top/.test(fx) ? 2 : 1;
+    if (!e.draw && (/exile the top .{0,110}you may (cast|play)/.test(fx) || /\bconnives?\b|put one of them into your hand/.test(fx))) e.draw = /exile the top/.test(fx) ? 2 : 1;
+    if (!e.draw && /(reveal|look at) the top [^.]{0,40}\. [^.]{0,120}(put|reveal) [^.]{0,80}into your hand/.test(fx)) e.draw = /for each card type/.test(fx) ? 4 : 1;
+    if (!e.draw && /\bdiscover\b|cast (it|that card|a spell) [^.]{0,40}without paying/.test(fx)) e.draw = 1;   // a free spell
+    if (!e.draw && /\bcopy (that spell|it|all spells|the spell)\b/.test(fx)) e.draw = 1;   // a copied spell is worth about a card
+    if ((mm = fx.match(/\bearthbend (\d+|x)/))){ e.tokens = (e.tokens||0) + (mm[1]==='x' ? 3 : +mm[1]); e.notEngine = true; }
+    if ((mm = fx.match(/(?:attacking|other) [a-z ]{0,40}?(?:creatures|[a-z]+s) (?:you control )?(?:with [a-z]+ )?get \+(\d+|x)\/\+\d+ until end of turn/))) e.pumpAll = mm[1]==='x' ? 2 : +mm[1];
+    if (/\bgains? double strike\b/.test(fx)) e.extraCombat = true;
+    if (/put (a|one|two|\d+) \+1\/\+1 counters? on each [a-z ]{0,25}creature you control/.test(fx)) e.grow = 1;
+    else if (/put (a|one|two|x|\d+|a number of) [^.]{0,60}\+1\/\+1 counters? on (another |up to one (other )?)?target creature/.test(fx)) e.grow = e.grow || 0.5;
+    if (/double the power of each/.test(fx)) e.extraCombat = true;   // as good as a second hit
+    if ((mm = fx.match(/(?:attacking|other|each other) [a-z ]{0,40}?(?:creatures?|[a-z]+s) (?:you control )?(?:with [a-z]+ )?gets? \+(\d+|x)\/\+\d+/)) && !e.pumpAll) e.pumpAll = mm[1]==='x' ? 2 : +mm[1];
+    if (/becomes? a copy of (up to one )?(other |another )?target creature you control/.test(fx)) e.copyBest = true;
+    if (/(you become|becomes) the monarch/.test(fx)) out.push({on:'trig', text:'the monarch draws a card each turn', draw:1});   // until it's lost: not modeled
+    if (!e.drainOne && /deals? damage equal to (that|the) spell's mana value to|deals? that much damage to target (opponent|player)/.test(fx)) e.drainOne = 3;
+    if (/half (that player's|their) life/.test(fx)) e.drain = 8;
+    if (/each opponent sacrifices (a|an) [^.]{0,40}creature|each player sacrifices (a|an) non/.test(fx)) e.removal = true;
+    if (/put (all|target|a) creature cards? [^.]{0,60}onto the battlefield under your control/.test(fx)) e.reanimate = true;
+    if (!e.cheat && /put (a|an|up to one|any number of) [^.]{0,80}cards? [^.]{0,60}from your hand onto the battlefield/.test(fx)) e.cheat = 'hand';
+    if (!e.cheat && !e.draw && /(equipment|artifact|aura|enchantment) cards? [^.]{0,60}onto the battlefield/.test(fx)) e.draw = 1;
     if (/\bproliferate\b/.test(fx)) e.grow = 0.5;   // only what already has counters grows: count it as one creature a turn
     if (/gets? (two|\d+) poison counters?/.test(fx)) e.drain = (e.drain||0) + 6;   // poison: ten counters kill, so each hit is worth more than life
     if (/sacrifice another creature\. when you do, [^.]*deals damage equal to that creature's power/.test(fx)){ e.sac = true; e.drain = (e.drain||0) + 3; }
     if (/create a token that's a copy of target (token|creature) you control/.test(fx)) e.tokens = (e.tokens||0) + 2;
-    if (on==='turn' && !(e.grow || e.treasure || e.cheat || e.removal || e.sac || /copy of target/.test(fx))) continue;   // draw, tokens and drain on a schedule are already engines (cmdEngine)
+    else if (/create (a|x|\d+|one|two) tokens? that'?s?(?: are)? (a )?cop(y|ies) of/.test(fx)) e.tokens = (e.tokens||0) + 2;
+    if ((mm = fx.match(new RegExp(`put (a|an|one|two|three|x|that many|\\d+) \\+1/\\+1 counters? on (it|this creature|${short.replace(/[^a-z']/g,'')}[a-z' ,-]*?)(\\.|$| and)`)))) e.selfGrow = Math.min(3, num(mm[1]));
+    if (/double [^.]{0,40}'s power/.test(fx)) e.selfDbl = true;
+    if (/search your library for [^.]{0,80}cards?/.test(fx) && !e.cheat) e.tutor = true;
+    if (!e.draw && /return [^.]{0,60}cards? [^.]{0,40}from your graveyard to your hand/.test(fx)) e.draw = 1;
+    if (!e.drain && (mm = fx.match(/(?:they|that player|each player) loses? (\d+|x) life|deals? (\d+) damage to (?:that player|that [a-z']+ controller|each player)/))) e.drain = +(mm[1]||mm[2]) || 2;
+    if (!e.drain && (mm = fx.match(/(?:target opponent|target player) loses (\d+|x) life|deals? (\d+|x) damage to target (?:opponent|player)/))) e.drainOne = +(mm[1]||mm[2]) || 2;
+    if (/put (a|one|two|x|\d+) \+1\/\+1 counters? on each of up to (two|three|\d+) target creatures/.test(fx)) e.grow = e.grow || 0.5;
+    if (!e.treasure && /\badd (x|that much|\d+|two|three|four|five|six|seven) (mana|\{)|add (\{[wubrgc]\}){2,}/.test(fx)) e.treasure = 2;
+    if (/create (a|x|\d+|one|two) tokens? that'?s?(?: are)? (a )?cop(y|ies) of/.test(fx)) e.notEngine = true;
+    if (on==='turn' && !e.notEngine && !(e.grow || e.treasure || e.cheat || e.removal || e.sac || e.selfGrow || e.drain || e.drainOne || e.tutor || e.reanimate || e.copyBest || e.pumpAll || e.extraCombat || /copy of target/.test(fx))) continue;   // draw, tokens and drain on a schedule are already engines (cmdEngine)
     if (/return target [^.]{0,40}creature card from your graveyard to the battlefield/.test(fx)) e.reanimate = true;
     if (/put (a|one|two|x|\d+) \+1\/\+1 counters? on (each|target) (attacking )?creature/.test(fx)) e.grow = /each/.test(fx) ? 1 : 0.5;
     if (/untap all creatures you control[^.]*additional combat/.test(fx) || /additional combat phase/.test(fx)) e.extraCombat = true;
-    if (e.draw || e.tokens || e.treasure || e.drain || e.removal || e.cheat || e.reanimate || e.grow || e.extraCombat) out.push(e);
+    if ((on==='trig' || on==='turn') && e.draw > 2) e.draw = 2;   // "draw X" every turn: X is rarely 3 in a real game
+    if (on==='trig' && e.drain > 3) e.drain = 3;   // a trigger guessed at once a turn: its damage is the least sure part
+    if (e.draw || e.tokens || e.treasure || e.drain || e.drainOne || e.removal || e.cheat || e.reanimate || e.grow || e.selfGrow || e.selfDbl || e.tutor || e.extraCombat || e.pumpAll || e.copyBest) out.push(e);
   }
   return out;
 }
@@ -6118,7 +6155,10 @@ function cmdHooks(name){
   const tr = t.match(/each other (\w+) you control enters with/);
   const ev = t.match(/(\w+) (permanent |creature )?spells you cast( from your hand)? (gain|have) evoke \{(\d+)\}/);   // Ashling, the Limitless
   const cp = t.match(/whenever another nontoken (\w+) you control enters, create a token that's a copy of it/);
-  return {atk: cmdAttack(name, t), copyType: cp ? cp[1] : '', cmdOutlet: /sacrifice a land:/.test(t), landDrain: ld ? +ld[1] : 0, lifeCounters: lc ? (NUMW[lc[1]] || +lc[1] || 1) : 0, tribe: tr ? tr[1].replace(/s$/,'') : '',
+  const atk = cmdAttack(name, t);
+  // a trigger that the commander's engine (cmdEngine) already counts as a draw, token or drain engine isn't counted twice
+  if (atk.some(e=>e.on==='trig'||e.on==='turn')){ const en = cmdEngine(name, {}); for (const e of atk) if ((e.on==='trig'||e.on==='turn') && !e.notEngine){ if (en.drawEngine) e.draw = 0; if (en.tokenEngine) e.tokens = 0; if (en.drainEngine) e.drain = 0; } }
+  return {atk: atk.filter(e=>e.draw || e.tokens || e.treasure || e.drain || e.drainOne || e.removal || e.cheat || e.reanimate || e.grow || e.selfGrow || e.selfDbl || e.tutor || e.extraCombat || e.pumpAll || e.copyBest), copyType: cp ? cp[1] : '', cmdOutlet: /sacrifice a land:/.test(t), landDrain: ld ? +ld[1] : 0, lifeCounters: lc ? (NUMW[lc[1]] || +lc[1] || 1) : 0, tribe: tr ? tr[1].replace(/s$/,'') : '',
     evokeType: ev ? ev[1].replace(/s$/,'') : '', evokeCost: ev ? +ev[5] : 0, sacCopy: /whenever you sacrifice a nontoken (\w+), create a token that's a copy of it/.test(t)};
 }
 // what your commander's own abilities do every turn while it's out: abilities that need an attack, combat damage or a big board
@@ -6128,6 +6168,8 @@ function cmdEngine(name, hooks){
     .filter(l=>!/whenever [^.]{0,40}(attacks?|deals combat damage|blocks|becomes blocked)|tap (two|three|four|five|six|seven|eight|nine|ten|x|\d+) untapped|^(\{[\dwubrgcx]\})+[^:]{0,30}:/.test(l)).join('\n');   // and abilities that cost mana to use
   const o = podCard(name, t); const e = {name:o.name, drawEngine:o.drawEngine, tokenEngine:o.tokenEngine, drainEngine:o.drainEngine, lifeEngine:o.lifeEngine, anthem:o.anthem, cast:o.cast, drawTok:o.drawTok, drawDmg:o.drawDmg, drawDmgEach:o.drawDmgEach, dbl:o.dbl, costRed:o.costRed, hasteGive:o.hasteGive, trampleAll:o.trampleAll};
   if (hooks.cmdOutlet || hooks.landDrain){ e.drawEngine = 0; e.drainEngine = 0; }
+  // a tribal lord (Other Dwarves you control get +1/+0): its deck is mostly that tribe, so count it as an anthem
+  const lm = !e.anthem && t.match(/\bother [a-z]+ (?:creatures )?you control get \+(\d+)\/\+\d+(?! until end of turn)/); if (lm) e.anthem = +lm[1];
   return e;
 }
 function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
@@ -6145,7 +6187,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   const opps = oppTypes.map((k,i)=>oppSetup(k, i < mySeat ? i : i+1, s, rnd));
   if (nOpp===1) opps[0].q *= DUEL_SCALE;
   if (log) for (const o of opps) if (o.lag) L(1, o.lag>0 ? `${o.T.name} keeps a slow hand and stumbles on mana` : `${o.T.name} has a fast start`);
-  let treasure = 0;   // one-shot mana from Treasure made in combat, spent next turn
+  let treasure = 0, cmdPumped = 0;   // cmdPumped: your commander's power pumped until end of turn. treasure: one-shot mana from Treasure made in combat, spent next turn
   let life = 40, lands = 0, rocks = 0, rocksNext = 0, tax = 0, cmdOnBoard = false, cmdPow = 0, shield = false, cmdTurn = 0, cmdRemoved = 0;
   const board = []; const gy = []; const perms = []; let entered = 0;
   board.push = function(...xs){ entered += xs.length; return Array.prototype.push.apply(this, xs); };   // creatures entering, for Impact Tremors and the like
@@ -6212,6 +6254,12 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     if (e.tokens){ const n = e.tokMany ? Math.min(8, Math.round(cmdPow)) : e.tokens; if (n>0) board.push({name:'tokens', p:n, evasive:false, sick:!e.tokAtt, token:true}); }
     if (e.treasure) treasure += e.treasure;
     if (e.drain) for (const o of alive()) hitOpp(o, e.drain, 'drain', t);
+    if (e.drainOne){ const o = alive().sort((a,b)=>a.life-b.life)[0]; if (o) hitOpp(o, e.drainOne, 'drain', t); }
+    if (e.tutor) tutorFetch();
+    if (e.selfGrow && cmdOnBoard) cmdPow += e.selfGrow;
+    if (e.selfDbl && cmdOnBoard && cmdPow>0){ cmdPumped += cmdPow; cmdPow *= 2; }
+    if (e.copyBest && cmdOnBoard){ const b = board.slice().sort((a,b)=>b.p-a.p)[0]; if (b && b.p > cmdPow){ cmdPumped += b.p - cmdPow; cmdPow = b.p; } }
+    if (e.pumpAll){ for (const x of board) if (!x.sick){ x.p += e.pumpAll; x.pumped = (x.pumped||0) + e.pumpAll; } }
     if (e.removal) hitWith({name:cmd.name, anyPerm:true}, t);
     if (e.cheat){ let x = null;
       if (e.cheat==='hand'){ let bi = -1; hand.forEach((c,j)=>{ if (c.creature && (bi<0 || c.p>hand[bi].p)) bi = j; }); if (bi>=0) x = hand.splice(bi,1)[0]; }
@@ -6233,7 +6281,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     for (const o of opps){ if (o.seat < mySeat && o.alive && !result){ oppTurn(o, t); F.minLife = Math.min(F.minLife, life); } }   // the players before you in turn order
     if (result) break;
     // ---- our turn ----
-    tc = 0; drawToks = 0; let bigNow = false, trT = false, cmdPumped = 0; const inter0 = F.inter, trig0 = F.trig;
+    tc = 0; drawToks = 0; let bigNow = false, trT = false; cmdPumped = 0; const inter0 = F.inter, trig0 = F.trig;
     for (const x of board) if (x.grow) x.p += x.grow*(nOpp+1)/2;   // Managorger Hydra: a counter for each spell cast around the table
     if (t>1 || mySeat>0){ if (deck.length) drawN(1, t); else { const m = opps.find(o=>o.k===millBy); lose(m, 'mill', t, m ? `${m.T.name} mills you out: no cards left to draw` : 'you have no cards left to draw'); break; } }
     { const lg = Math.min(1.5, 0.5*perms.filter(p=>p.lifeEngine).length); if (lg) life += lg; }   // lifegain engines buy time against drain and burn
@@ -6254,7 +6302,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
       for (let k=0;k<c.handLand;k++){ const x = hand.find(y=>y.land); if (!x) break; hand.splice(hand.indexOf(x),1); lands++; }
       enter(c,t); onCast(c, t); if (c.removal) hitWith(c, t); }
     const ccost = (cmd.reduce ? Math.max(2, costOf(cmd) - boardPow()) : costOf(cmd)) + 2*tax;
-    if (!cmdOnBoard && ccost<=mana && castLeft>0){ mana-=ccost; castLeft--; tc++; if (counter(cmd)){ L(t, `${cmd.name} is countered`); tax++; F.setback++; } else { cmdOnBoard=true; cmdPow=cmd.p; if (!cmdTurn){ cmdTurn=t; } L(t, `casts ${cmd.name}${ccost<cmd.cmc?` for ${ccost}`:''}`); onCast(cmd, t); } }
+    if (!cmdOnBoard && ccost<=mana && castLeft>0){ mana-=ccost; castLeft--; tc++; if (counter(cmd)){ L(t, `${cmd.name} is countered`); tax++; F.setback++; } else { cmdOnBoard=true; cmdPow=cmd.p; if (!cmdTurn){ cmdTurn=t; } L(t, `casts ${cmd.name}${ccost<cmd.cmc?` for ${ccost}`:''}`); onCast(cmd, t); for (const e of hooks.atk||[]) if (e.on==='etb') atkDo(e, t); } }
     const oppPow = sum(alive().map(o=>o.pow)); const myPow = boardPow();
     const comboSoon = alive().some(o=>o.T.combo && o.comboT - t <= 2);
     const spells = hand.filter(x=>!x.land).sort((a,b)=>{ const pr = x => x.comboA||x.comboB ? 0 : x.creature||x.perm ? 1 : x.draw ? 2 : 3; return pr(a)-pr(b) || b.cmc-a.cmc; });
@@ -6320,6 +6368,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     // Surrak: a creature (or your commander) that just came down attacks anyway
     const hg = eng().filter(e=>e.hasteGive);
     if (hg.length && boardPow() >= 8){ if (cmdOnBoard && cmdTurn===t && cmdPow>0) cmdTurn = t - 1; else { const x = board.filter(y=>y.sick).sort((a,b)=>b.p-a.p)[0]; if (x) x.sick = false; } }
+    if (cmdOnBoard) for (const e of hooks.atk||[]) if (e.on==='trig') atkDo(e, t);   // landfall, spells cast, creatures dying: about once a turn
     let extraC = false;
     { const cw = cmdOnBoard && cmdPow>0 && t>cmdTurn, any = cw || board.some(x=>!x.sick);
       for (const e of hooks.atk||[]) if ((e.on==='cmd' && cw) || (e.on==='any' && any)) extraC = atkDo(e, t) || extraC; }
