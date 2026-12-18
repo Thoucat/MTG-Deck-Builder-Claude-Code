@@ -870,7 +870,7 @@ async function loadCards(){
     const rows = await r.json(); const all=[];
     for (const x of rows){
       const c = {name:x[0],cost:x[1],cmc:x[2],type:x[3],ci:x[4],flags:x[5],price:x[6],tags:x[7]?x[7].split(','):[],rank:x[8],produced:x[9]};
-      c.main = c.type.split(' // ')[0]; c.ptype = primaryType(c.main);
+      c.main = c.type.split(' // ')[0]; c.ptype = primaryType(c.main); if (c.flags.includes('K')) c.claudeTagged = true;   // roles Claude already read for everyone (tools/roles_claude*.json)
       all.push(c); const k=norm(c.name); if(!CARDS.has(k)) CARDS.set(k,c);
     }
     // Back faces last, so a card's own name always wins over another card's back face.
