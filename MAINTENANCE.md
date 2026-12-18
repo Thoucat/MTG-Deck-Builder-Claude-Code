@@ -28,6 +28,7 @@ Then audit the diff yourself, line by line:
 - **Suggestions:** dump the plan for the fixture decks before and after (`planRows`), and check no swap got worse
   or contradicts another.
 - **Safety:** no new hosts, no `eval`, values from data or Claude are escaped (`esc()`), no secrets.
+- **EDHREC snapshot:** every commander with 20+ decks on EDHREC (3,392 on 2026-12-18; `EDH_MIN_DECKS`). Commanders outside the 1,000 most-played keep 220 cards and 15 combos (`tools/edh_trim.py`), and the planner trusts a sample under 100 decks less (`edhRel`). `edh/` is about 63 MB, so it goes up in its own publish call.
 - **Size:** the published files stay under 250 MB in total (`du -ch index.html *.json edh img`). An artifact version holds at most **512 files**, so card images are 400 packs (`img/pNNN.webp`, about 15 cards each, grouped by color identity then popularity; `tools/imgpack.py`). Keep the file count under 512 (`find . -path ./.git -prune -o -path ./build -prune -o -type f -print | wc -l`, minus tests/tools/docs that are not published). A publish takes at most 256 files per call, so packs go up in two batches, with `img/index.json`, before the `index.html` that uses them.
 
 If anything fails and can't be fixed in the session, stop: don't merge or publish, and report why.

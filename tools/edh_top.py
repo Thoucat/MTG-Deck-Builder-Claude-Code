@@ -4,13 +4,18 @@ Writes edh/index.json ({commander key: [name, decks, shard]}) and edh/NN.json sh
 ({key: {name, decks, cards:[[name, inclusion%, synergy, section]], themes, combos:[...]}}).
 The app loads the index, then only the shard for the commander in front of it.
 
-Usage: python3 tools/edh_top.py [count=400]   (run from the repository root)
+Usage: python3 tools/edh_top.py [count=1000] [--add]   (run from the repository root)
+  count   how many commanders to look at, most popular first (each one kept needs EDH_MIN_DECKS decks, default 20)
+  --add   keep the commanders already in edh/ and only fetch new ones (the monthly refresh does a full run)
 """
 import json, os, re, sys, time, unicodedata, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from edh_avg import add_avg
 
-N = int(sys.argv[1]) if len(sys.argv) > 1 else 1000
+ARGS = [a for a in sys.argv[1:] if not a.startswith('--')]; ADD = '--add' in sys.argv
+N = int(ARGS[0]) if ARGS else 1000
+MIN_DECKS = int(os.environ.get('EDH_MIN_DECKS', 20))   # below this, EDHREC's numbers are mostly noise
 OUT = 'edh'; CACHE = '.edh_cache'; SHARDS = 64
 os.makedirs(OUT, exist_ok=True); os.makedirs(CACHE, exist_ok=True)
 UA = {'User-Agent': 'Mozilla/5.0 (deck-lab snapshot)'}
@@ -55,21 +60,24 @@ for period in ('year', 'month', 'week'):
         names += [v['name'] for v in cl['cardviews']]
 for r in sorted((r for r in rows if 'C' in r[5] and r[8]), key=lambda r: r[8]):
     names.append(r[0])
-seen = set(); todo = []
+shards = {i: {} for i in range(SHARDS)}; index = {}
+if ADD:   # start from the snapshot already in edh/
+    old = json.load(open(f'{OUT}/index.json')); index = old['commanders']
+    for i in range(SHARDS): shards[i] = json.load(open(f'{OUT}/{i:02d}.json'))
+seen = set(index); todo = []
 for n in names:
     k = n.lower()
     if k in seen or (n not in cards and n not in front): continue
     seen.add(k); todo.append(n)
-    if len(todo) >= N: break
-print('commanders', len(todo), file=sys.stderr, flush=True)
+    if len(todo) + len(index) >= N: break
+print('commanders to fetch', len(todo), '(already in edh/:', len(index), ')', file=sys.stderr, flush=True)
 
-shards = {i: {} for i in range(SHARDS)}; index = {}
-for i, cmd in enumerate(todo):
+def fetch(cmd):
     key = cmd.lower(); s = slug(cmd)
     page = get(f'https://json.edhrec.com/pages/commanders/{s}.json', cache=f'{CACHE}/{s}.json')
-    if not page or 'container' not in page: print('skip', cmd, file=sys.stderr); continue
+    if not page or 'container' not in page: print('skip', cmd, file=sys.stderr); return None
     jd = page['container']['json_dict']; total = (jd.get('card') or {}).get('num_decks') or 0
-    if total < 50: continue
+    if total < MIN_DECKS: return None
     seen_c = {}
     for cl in jd.get('cardlists', []):
         for v in cl.get('cardviews', []):
@@ -97,14 +105,19 @@ for i, cmd in enumerate(todo):
     inc = {x[0]: x[1] for x in lst}
     # most useful first: pieces that many of this commander's decks already run, then popularity
     combos = sorted(uniq.values(), key=lambda c: (-min(inc.get(n, 0) for n in c['cards'] if n != cmd) if [n for n in c['cards'] if n != cmd] else 0, -c['pop']))[:40]
-    sh = h(key)
-    shards[sh][key] = {'name': cmd, 'decks': total, 'cards': lst, 'themes': themes, 'combos': combos}
-    add_avg(get, s, key, shards[sh][key], lambda n: n in cards or n.split(' // ')[0] in front, CACHE)   # EDHREC's Average Deck (tools/edh_avg.py)
-    index[key] = [cmd, total, sh]
-    if i % 25 == 0: print(i, cmd, total, len(lst), 'cards', len(combos), 'combos', file=sys.stderr, flush=True)
+    entry = {'name': cmd, 'decks': total, 'cards': lst, 'themes': themes, 'combos': combos}
+    add_avg(get, s, key, entry, lambda n: n in cards or n.split(' // ')[0] in front, CACHE)   # EDHREC's Average Deck (tools/edh_avg.py)
+    return key, entry
+
+# four at a time: each worker still waits between its own requests
+with ThreadPoolExecutor(4) as ex:
+    for i, res in enumerate(ex.map(fetch, todo)):
+        if res:
+            key, entry = res; sh = h(key); shards[sh][key] = entry; index[key] = [entry['name'], entry['decks'], sh]
+        if i % 100 == 0: print(i, todo[i], 'kept so far', len(index), file=sys.stderr, flush=True)
 
 for i, v in shards.items():
     json.dump(v, open(f'{OUT}/{i:02d}.json', 'w'), separators=(',', ':'))
-json.dump({'at': time.strftime('%Y-%m-%d'), 'shards': SHARDS, 'commanders': index}, open(f'{OUT}/index.json', 'w'), separators=(',', ':'))
+json.dump({'at': old['at'] if ADD else time.strftime('%Y-%m-%d'), 'shards': SHARDS, 'commanders': index}, open(f'{OUT}/index.json', 'w'), separators=(',', ':'))
 tot = sum(os.path.getsize(f'{OUT}/{i:02d}.json') for i in range(SHARDS))
 print('wrote', len(index), 'commanders,', round(tot / 1e6, 1), 'MB', file=sys.stderr)

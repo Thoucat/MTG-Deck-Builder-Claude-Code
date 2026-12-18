@@ -1721,7 +1721,7 @@ function deckContext(d, withText){
     const fitsRules = n => { const i = card(n); return !i || (!noteBreaks(d, i) && !bracketBreaks(d, i, st.gc.length, st.extraTurns.length)); };   // the candidate pool never offers what the deck's rules forbid
     const miss = edh.cards.filter(([n,inc])=>inc>=15 && !inD.has(norm(n)) && !isBasic(n) && fitsRules(n)).slice(0,30).map(x=>cutBefore.has(norm(x[0])) ? [x[0]+' (the player cut this earlier; only suggest with a strong reason)', x[1], x[2]] : x);
     const odd = d.cards.main.filter(c=>!isBasic(c.name) && !edh.map.has(norm(c.name))).map(c=>c.name).slice(0,25);
-    t += `${edh.claude?`POPULAR WITH THIS COMMANDER (Claude's estimate, no EDHREC data bundled)`:`EDHREC (${edh.decks.toLocaleString()} ${edh.name} decks; ${EDH.at})`}: themes ${edh.themes.slice(0,5).map(x=>x[0]).join(', ')}. Most-played cards with this commander that this deck lacks (inclusion %, synergy): ${miss.map(([n,inc,syn])=>`${n} ${inc}%${syn>=0.2?` +${syn}`:''}`).join('; ')||'none'}. Deck cards EDHREC rarely sees with this commander (fine if intentional): ${odd.join(', ')||'none'}.\n`; 
+    t += `${edh.claude?`POPULAR WITH THIS COMMANDER (Claude's estimate, no EDHREC data bundled)`:`EDHREC (${edh.decks.toLocaleString()} ${edh.name} decks; ${EDH.at}${edh.decks<100?'; a small sample, so treat its percentages as rough':''})`}: themes ${edh.themes.slice(0,5).map(x=>x[0]).join(', ')}. Most-played cards with this commander that this deck lacks (inclusion %, synergy): ${miss.map(([n,inc,syn])=>`${n} ${inc}%${syn>=0.2?` +${syn}`:''}`).join('; ')||'none'}. Deck cards EDHREC rarely sees with this commander (fine if intentional): ${odd.join(', ')||'none'}.\n`; 
     const av = avgOf(d); if (av){ const lack = av.cards.filter(n=>!inD.has(norm(n)) && fitsRules(n)).slice(0,25);
       t += `EDHREC AVERAGE DECK for ${edh.name} (the typical list, a guide, not a target): this deck shares ${av.match} of its ${av.n} non-basic cards. Average-deck cards this deck lacks that fit its rules: ${lack.join(', ')||'none'}. Staples from it make games more alike, so weigh them against the play experience rules.\n`; } }
   const cs = comboStatus(d);
@@ -2298,10 +2298,12 @@ function planCtx(d){
 }
 // How much a card is worth to this deck. mode 'cut': the card is in the deck (what you lose); 'add': what it brings.
 // roles: the deck's current job counts (the planner passes the counts after earlier swaps).
+// how far to trust a commander's EDHREC numbers: a few dozen decks give noisy percentages, so they count for less
+const edhRel = edh => !edh || edh.claude || !(edh.decks < 100) ? 1 : 0.6 + 0.4*edh.decks/100;
 function cardWorth(ctx, i, mode, roles){
   roles = roles || ctx.st.roles; const k = norm(i.name); let v = 0; const notes = []; let need = null;
   const e = ctx.real ? ctx.edh.map.get(k) : null;
-  if (ctx.real){ const inc = e ? e.inc : 0; v += 3*inc/100 + 2*Math.max(0, e ? e.syn : 0); notes.push(inc ? `in ${inc}% of ${ctx.cmdN} decks` : `rarely played with ${ctx.cmdN}`); }
+  if (ctx.real){ const inc = e ? e.inc : 0, rel = edhRel(ctx.edh); v += rel*(3*inc/100 + 2*Math.max(0, e ? e.syn : 0)); notes.push(inc ? `in ${inc}% of ${ctx.cmdN} decks` : `rarely played with ${ctx.cmdN}`); }
   if (ctx.avg && ctx.avg.set.has(k)){ v += 0.6; notes.push(`in EDHREC’s average ${ctx.cmdN} deck`); }
   // how good the card is anywhere in Commander: a top-300 card is a staple for a reason
   const q = 1.6*sat(4.4-Math.log10(i.rank||99999), 0, 2.2); v += ctx.real ? q : q*1.6; if (i.rank && i.rank<=400) notes.push(`a Commander staple (#${i.rank} on EDHREC)`);
@@ -3946,6 +3948,84 @@ const THEME_INFO = {
   'Surveil':['reanimator',1,0.5,'Surveils to fill the graveyard and trigger payoffs.'],
   'Devoid':['ramp',0.5,0.5,'Colorless Eldrazi spells and their payoffs.'],
   'Gyruda Companion':['reanimator',0.5,0.5,'Only even mana value cards, stealing creatures from milled cards.'],
+  'Donate':['control',1,0.5,'Gives opponents permanents with drawbacks (Demonic Pact, Hellkite Tyrant) and profits from what they hold.'],
+  'Energy':['midrange',1,0.5,'Collects energy counters and spends them on pumps, removal and extra value.'],
+  'Party':['aggro',0.5,0.5,'Assembles a Cleric, Rogue, Warrior and Wizard: the full party powers up its payoffs.'],
+  'Commander Matters':['voltron',0.5,0.5,'Leans on the commander itself: cards that protect it, copy it or reward casting it again.'],
+  'Snow':['midrange',0.5,0,'Snow lands and snow permanents feed payoffs that count them.'],
+  'Self-Discard':['spells',1,0.5,'Discards cards on purpose for madness, reanimation or discard payoffs.'],
+  'Attractions':['midrange',1,1,'Opens Attractions from a separate deck and rolls dice to visit them each turn.'],
+  'Lessons':['spells',1,0.5,'Learns Lessons from outside the game, a toolbox of answers and value.'],
+  'Time Counters':['midrange',1.5,0,'Suspends spells and plays with time counters so big effects land a few turns later.'],
+  'Power Matters':['aggro',0,0.5,'Plays big-power creatures and payoffs that count power for cards, damage or mana.'],
+  'Power':['aggro',0,0.5,'Plays creatures with high power and payoffs that care how big they are.'],
+  'Banding':['aggro',1,0.5,'Old-school banding creatures that attack together and choose how combat damage is dealt.'],
+  'Exalted':['voltron',0,0,'Attacks with one creature at a time; every exalted permanent pumps the lone attacker.'],
+  'Federation':['midrange',0.5,0.5,'Starfleet crew and starships that support each other, built around the Federation cards.'],
+  'Life Exchange':['combo',1.5,0.5,'Swaps life totals with a player (Magus of the Mirror, Soul Conduit) after gaining or paying lots of life.'],
+  'Vanilla':['aggro',0,1,'Creatures with no abilities and payoffs that reward exactly that.'],
+  'Voting':['midrange',1,1,'Council’s dilemma and will of the council cards: everyone votes, and you get something either way.'],
+  'Prison':['stax',2,-2,'Locks the table down with tax and denial pieces while your deck still works under them.'],
+  'Borg':['midrange',0.5,0.5,'Borg drones and assimilation cards that take over the board.'],
+  'Jegantha Companion':['midrange',0,0.5,'Plays Jegantha as the companion, so no card repeats a mana symbol in its cost.'],
+  'Zirda Companion':['combo',1,0,'Plays Zirda as the companion: every permanent has an activated ability, made cheaper by Zirda.'],
+  'Yorion Companion':['midrange',0.5,0.5,'Runs Yorion as the companion with a bigger deck and blinks permanents for value.'],
+  'Freerunning':['aggro',0.5,0.5,'Assassins and commanders that connect, then cast freerunning spells for cheap.'],
+  'Blood':['midrange',0.5,0.5,'Makes Blood tokens to loot away cards and rewards discarding or sacrificing them.'],
+  'Lure':['voltron',0.5,0.5,'Forces creatures to block one deathtouch or huge attacker, wiping their board in combat.'],
+  'Old School':['midrange',0.5,1,'Built from the oldest Magic cards, for the nostalgia.'],
+  'Modal Spells':['spells',1,0.5,'Plays modal spells and payoffs that reward choosing more than one mode.'],
+  'Sneak':['aggro',0.5,0.5,'Unblocked attackers return to hand to sneak in something better, ninjutsu style.'],
+  'Guildgates':['lands',0,0.5,'Plays every Guildgate and the payoffs that count Gates.'],
+  'Dragon\'s Approach':['combo',0.5,0.5,'Casts many copies of Dragon’s Approach, then fetches a Dragon with four or more in the graveyard.'],
+  'Stickers':['midrange',1,1,'Puts stickers on cards with tickets, building up odd bonuses over the game.'],
+  'Convoke':['tokens',0.5,0.5,'Taps a wide board of creatures to cast big convoke spells early.'],
+  'Kicker':['midrange',0.5,0.5,'Pays kicker costs for bigger effects, with payoffs that trigger on kicked spells.'],
+  'Horsemanship':['aggro',0,0.5,'Creatures with horsemanship that almost nothing can block.'],
+  'Heroic':['voltron',1,0.5,'Targets its own creatures with pump and protection spells to trigger heroic again and again.'],
+  'Enrage':['midrange',1,0.5,'Damages its own creatures on purpose to set off enrage triggers.'],
+  'Shrines':['enchant',0.5,0.5,'Plays Shrines, enchantments that grow stronger with every other Shrine.'],
+  'Madness':['spells',1,0.5,'Discards madness cards to cast them cheap, with discard outlets that pay off.'],
+  'Delver':['spells',1,0.5,'Flips Delver-style creatures by casting instants and sorceries.'],
+  'Menace':['aggro',0,0.5,'Gives creatures menace so blockers can’t stop the attack.'],
+  'Transform':['midrange',1,0.5,'Flips double-faced cards and rewards transforming permanents.'],
+  'Phasing':['control',1.5,0.5,'Phases permanents in and out to protect them or dodge sweepers.'],
+  'Web-slinging':['aggro',0.5,0.5,'Spider heroes swing in with web-slinging, returning tapped creatures for cheaper threats.'],
+  'Primal Surge':['combo',0.5,0.5,'A deck of only permanents, so Primal Surge puts the whole library onto the battlefield.'],
+  'Hellbent':['aggro',0.5,0,'Empties its hand fast to turn on hellbent bonuses.'],
+  'Slime Against Humanity':['aggro',0,1,'Runs many copies of Slime Against Humanity, each one bigger than the last.'],
+  'Deserts':['lands',0.5,0.5,'Plays Deserts and the payoffs that count them or sacrifice them.'],
+  'Curses':['enchant',0.5,0,'Enchants opponents with Curses that punish them every turn.'],
+  'Skulk':['aggro',0,0.5,'Small skulk creatures that bigger blockers can’t stop.'],
+  'Oil Counters':['midrange',1,0.5,'Puts oil counters on permanents and pays off when they’re removed or added.'],
+  'Villainous Choice':['control',0.5,0.5,'Forces opponents to pick between two bad outcomes again and again.'],
+  'Creatureless':['control',1.5,-0.5,'No creatures at all: wins with spells, planeswalkers or artifacts while sweepers do nothing.'],
+  'Sunburst':['artifacts',1,0.5,'Casts sunburst cards with every color of mana for the most counters.'],
+  'Rock':['midrange',0,0,'Green-black midrange: removal, card draw and solid creatures, winning the long game.'],
+  'Paradox':['spells',1,0.5,'Casts spells from anywhere other than the hand to trigger paradox payoffs.'],
+  'Tempest Hawk':['aggro',0,0.5,'Many copies of Tempest Hawk that fetch each other as they hit.'],
+  'Day / Night':['midrange',1,0.5,'Daybound and nightbound creatures that flip as players cast more or fewer spells.'],
+  'Mana Dorks':['ramp',0,0.5,'Creatures that tap for mana, with payoffs that use their mana or their numbers.'],
+  'Clash':['midrange',0.5,0.5,'Clashes with opponents, revealing top cards for bonus effects.'],
+  'Double Strike':['voltron',0,0.5,'Gives creatures double strike so every pump and trigger counts twice.'],
+  'Descend':['reanimator',0.5,0.5,'Fills the graveyard with permanent cards to turn on descend payoffs.'],
+  'Delirium':['spells',1,0.5,'Puts four card types in the graveyard to turn on delirium bonuses.'],
+  'Sunforger':['voltron',1.5,0.5,'Equips Sunforger to fetch and cast red and white instants from the library.'],
+  'Empower Jace':['walkers',1,0.5,'Builds around empowering Jace, the planeswalker counters and copies that go with it.'],
+  'Looting':['spells',0.5,0.5,'Draws and discards every turn to sculpt the hand and fill the graveyard.'],
+  'Blue Moon':['control',1.5,0,'Mono-blue lands and spells built around Blood Moon-style land tricks and Islands.'],
+  'Exploit':['aristo',1,0.5,'Creatures that sacrifice another creature as they enter for a bonus.'],
+  'Rooms':['enchant',1,0.5,'Plays Room enchantments and unlocks their doors for value.'],
+  'Type Hack':['midrange',1.5,0.5,'Changes creature types or colors so typal payoffs hit everything.'],
+  'Offspring':['tokens',0.5,0.5,'Pays offspring costs for a 1/1 copy of each creature it casts.'],
+  'Spore Counters':['tokens',0.5,0.5,'Fungus creatures gather spore counters and turn them into Saprolings.'],
+  'Prepared':['midrange',0.5,0.5,'Creatures enter prepared, with payoffs for keeping them ready.'],
+  'Speed':['aggro',0.5,0.5,'Raises your speed by making opponents lose life, then uses max-speed bonuses.'],
+  'Fungi':['tokens',0.5,0.5,'Typal Fungi: Fungus creatures, spore counters and the Saprolings they make.'],
+  'Mice':['aggro',0.5,0.5,'Typal Mice: small valiant creatures that grow when targeted.'],
+  'Cybermen':['midrange',0.5,0.5,'Typal Cybermen that convert creatures and grow the army.'],
+  'Templar Knights':['aggro',0,0.5,'Typal Knights with Templar-themed payoffs.'],
+  'Officers':['midrange',0.5,0.5,'Starship officers that crew and boost vehicles and spacecraft.'],
 };
 // How each deck type usually plays a game; the same archetypes the playtest uses for opponents
 const TYPE_PLAY = {
