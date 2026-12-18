@@ -106,6 +106,7 @@ a.btn{color:inherit;text-decoration:none}
 .banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;background:var(--accent-soft);border-radius:var(--r);padding:10px 14px}
 .banner p{margin:0;flex:1;min-width:220px}
 .banner.warn{background:var(--warn-soft)}
+.datafile{display:flex;flex-direction:column;gap:8px;margin-top:8px}
 
 .pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:500;background:var(--sunk);color:var(--fg);white-space:nowrap}
 .pill.good{background:var(--good-soft);color:var(--good)}
@@ -1185,7 +1186,7 @@ const writeQ = {};
 function serialDeck(d){ return {games:d.games||[],versions:d.versions||[],popular:d.popular||null,recFrom:d.recFrom||null,simReport:d.simReport||null,fitPicks:d.fitPicks||null,powerGoal:d.powerGoal||null,history:d.history||[],likes:d.likes||null,original:d.original||null,curveProfile:d.curveProfile||null,prime:d.prime||null,review:d.review||null,path:d.path||null,maybeRep:d.maybeRep||{},considered:(d.considered||[]).slice(0,8),autoFirst:d.autoFirst||null,brV:d.brV||2,declRec:d.declRec||null,pathProj:d.pathProj||null,pathBest:d.pathBest||null,ruleOff:d.ruleOff||null,optFor:d.optFor||null,sharedFrom:d.sharedFrom||null,name:d.name,strategy:d.strategy||'',bracket:d.bracket,goalBr:goalBr(d),budget:d.budget,ownedOnly:!!d.ownedOnly,cards:d.cards,analysis:d.analysis||null,suggestions:(d.suggestions||[]).filter((x,i,a)=>i>=a.length-120 || isUserDecline(x)),chat:(d.chat||[]).slice(-40).map(m=>m.tools&&m.tools.length?{role:m.role,content:m.content,tools:m.tools}:{role:m.role,content:m.content}),updatedAt:d.updatedAt||Date.now()}; }
 function serialColl(){ return {undo:S.collUndo||null, diff:S.collDiff||null, items:[...S.collection.values()].map(c=>[c.name,c.q]), at:S.collectionAt, baseline: S.baseline ? [...S.baseline].filter(([,q])=>q>0) : null}; }
 let lsTimer=null;
-function saveLocal(){ clearTimeout(lsTimer); lsTimer=setTimeout(()=>{ try{ localStorage.setItem(LS_KEY, JSON.stringify({coll:serialColl(), prefs:S.prefs, decks:S.decks.map(d=>({id:d.id,...serialDeck(d)}))})); }catch(e){ toast('Could not save in this browser'); } },400); }
+function saveLocal(){ clearTimeout(lsTimer); lsTimer=setTimeout(()=>{ try{ localStorage.setItem(LS_KEY, JSON.stringify({coll:serialColl(), prefs:S.prefs, tags:S.tagDoc||null, decks:S.decks.map(d=>({id:d.id,...serialDeck(d)}))})); }catch(e){ toast('Could not save in this browser: it may be out of room. Download my data (Settings) so your decks aren’t lost.'); } },400); }
 function persist(id, dataFn){
   if (S.store==='local'){ saveLocal(); return; }
   if (S.store!=='db') return;
@@ -1306,9 +1307,67 @@ async function initStore(){
   }
   if (S.store!=='db'){
     S.store='local';
-    try{ const raw=localStorage.getItem(LS_KEY); if(raw){ const v=JSON.parse(raw); ingest(v.coll, v.prefs, v.decks||[]); } }catch(e){}
+    try{ const raw=localStorage.getItem(LS_KEY); if(raw){ const v=JSON.parse(raw); if (isObj(v.tags) && isObj(v.tags.map)) S.tagDoc = v.tags; ingest(v.coll, v.prefs, v.decks||[]); } }catch(e){}
   }
   if (S.decks.length) S.view = 'home';
+}
+
+/* ---------- your data as a file: a backup anyone can keep, and the only one for people whose decks live in this browser ---------- */
+const dataFileName = () => `ringforge-backup-${new Date().toISOString().slice(0,10)}.json`;
+function dataFileText(){ return JSON.stringify({app:'ringforge', v:1, at:Date.now(), coll:serialColl(), prefs:S.prefs, tags:S.tagDoc||null, decks:S.decks.map(d=>({id:d.id,...serialDeck(d)}))}); }
+function markDataSaved(){ S.prefs.dataSavedAt = Date.now(); savePrefs(); }
+async function downloadData(){
+  const txt = dataFileText(); let dl = null;
+  try{ dl = window.claude && typeof window.claude.use==='function' ? await window.claude.use('downloads') : null; }catch(e){ dl = null; }
+  if (dl){ try{ await dl.save({filename:dataFileName(), data:txt}); markDataSaved(); toast('Your data file is saved. Keep it somewhere safe.'); render(); return; }
+    catch(e){ if (e && /cancel|declin|denied|abort/i.test(String(e.code||'')+' '+String(e.message||''))){ toast('Nothing was saved'); return; } } }
+  // no file saving in this view: copy it instead, or show it to copy by hand
+  try{ await navigator.clipboard.writeText(txt); markDataSaved(); toast('Your data is copied. Paste it into a note or a file to keep it.'); render(); }
+  catch(e){ S.dataShow = true; render(); }
+}
+// a file (or pasted text) from Download my data; null if it isn't one
+function readDataFile(text){ let v = null; try{ v = JSON.parse(String(text||'').trim()); }catch(e){ return null; }
+  return isObj(v) && v.app==='ringforge' && Array.isArray(v.decks) ? v : null; }
+function restoreData(v){
+  if (!v) return;
+  for (const q of Object.values(writeQ)) clearTimeout(q.timer);
+  const before = S.decks.map(d=>d.id);
+  if (isObj(v.tags) && isObj(v.tags.map)) S.tagDoc = v.tags;
+  S.collection = new Map(); ingest(v.coll, v.prefs, v.decks);
+  if (dbStatus==='ok') applyTags();
+  if (S.store==='db'){ for (const id of before) if (!S.decks.some(d=>d.id===id)) persist('deck_'+id, ()=>null);
+    for (const d of S.decks) persist('deck_'+d.id, ()=>serialDeck(d)); if (S.tagDoc) persist('tags', ()=>S.tagDoc); }
+  saveColl(); savePrefs(); if (S.store==='local') saveLocal();
+  S.restoreFile = null; S.view = 'home';
+  toast(`Restored ${S.decks.length} deck${S.decks.length===1?'':'s'} from your data file${v.at?` of ${new Date(v.at).toLocaleDateString()}`:''}`); render();
+}
+// Your data, in Settings: download a copy, and put one back
+function dataPanel(){
+  const R = S.restoreFile, saved = S.prefs.dataSavedAt;
+  return `<div class="datafile">
+    <p class="small" style="margin:0">${saved?`You last saved a copy ${esc(ago(saved))}.`:'You haven’t saved a copy of your data yet.'}${S.store==='local'?' Your decks live only in this browser, so this file is your backup: save one after big changes.':''}</p>
+    <div class="row" style="gap:8px"><button class="btn primary" data-act="data-dl">Download my data</button>
+      <label class="btn" for="data-file">Restore from a file…</label><input type="file" id="data-file" accept=".json,application/json,text/plain" hidden>
+      <button class="linkbtn small" data-act="data-paste-open">or paste it</button></div>
+    ${S.dataPaste?`<div class="row" style="gap:8px;align-items:flex-start"><textarea id="data-paste" class="list" style="min-height:80px;flex:1" placeholder="Paste the text of a Ringforge data file"></textarea><button class="btn" data-act="data-paste">Read it</button></div>`:''}
+    ${S.dataShow?`<p class="small" style="margin:0">This view can’t save files or copy for you. Select all the text below, copy it, and paste it into a note or a file.</p><textarea class="list" readonly style="min-height:80px" aria-label="Your data">${esc(dataFileText())}</textarea>`:''}
+    ${R?`<div class="banner warn" role="alert"><p>${R.bad?'That isn’t a Ringforge data file. Use one made with Download my data.':`Replace everything here (${S.decks.length} deck${S.decks.length===1?'':'s'} and your collection) with the file from ${esc(R.v.at?new Date(R.v.at).toLocaleDateString():'an earlier save')}, which has ${R.v.decks.length} deck${R.v.decks.length===1?'':'s'}?`}</p>
+      ${R.bad?'':'<button class="btn primary" data-act="data-restore">Replace</button>'}<button class="btn" data-act="data-restore-no">${R.bad?'OK':'Cancel'}</button></div>`:''}
+  </div>`;
+}
+// for people the page is shared with: what works without Claude, and where their decks are kept
+function friendBanner(){
+  const noClaude = claudeOff(), local = S.store==='local';
+  if (!noClaude && !local) return '';
+  const old = !S.prefs.dataSavedAt || Date.now() - S.prefs.dataSavedAt > 7*86400000;
+  const showClaude = noClaude && !(S.prefs.friendSeen > 0), showLocal = local && S.decks.length && old && !(S.prefs.friendLater > Date.now());
+  if (!showClaude && !showLocal) return '';
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent||'') || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+  return `<div class="banner friend" role="note"><div style="flex:1;min-width:240px">
+    ${showClaude?`<p><b>Claude isn’t available to you on this page.</b> Analyze, Ask Claude, Claude’s written read of a deck and its check of the plan are off. Plans, grades, playtests, Roast, the card views and the to-buy list all still work: they run in your browser.</p>`:''}
+    ${showLocal?`<p${showClaude?' style="margin-top:6px"':''}><b>Your decks are saved in this browser only.</b> Clearing site data${ios?', Safari’s cleanup of sites you haven’t opened in a week,':''} or switching devices would erase them. ${S.prefs.dataSavedAt?`Your last saved copy is from ${esc(ago(S.prefs.dataSavedAt))}.`:'Save a copy now and then.'}</p>`:''}</div>
+    ${showLocal?'<button class="btn primary" data-act="data-dl">Download my data</button>':''}
+    <button class="btn" data-act="friend-ok">${showLocal?'Later':'Got it'}</button></div>`;
 }
 
 /* ---------- ownership ---------- */
@@ -3282,7 +3341,7 @@ function deckCard(d){ const st=deckStatus(d); const open=d.suggestions.filter(s=
 function renderHome(){
   const cards = (dbStatus==='ok' ? S.decks.slice().sort((a,b)=>(b.cards.cmd.length?liveRatings(b).power:0)-(a.cards.cmd.length?liveRatings(a).power:0)) : S.decks).map(deckCard).join('');
   setTimeout(()=>fillTileImages(),0);
-  $('#view').innerHTML = `${dbBanner()}
+  $('#view').innerHTML = `${dbBanner()}${friendBanner()}
     ${S.decks.length?'':landingHtml(true)}
     ${!S.decks.length?'':`<div class="apphero"><div><div class="eyebrow">Commander deck forge</div><h1>${APP_NAME}</h1><p>Tune every deck you own, playtest it, and build new ones from your collection.</p></div></div>`}
     <div class="row"><span class="spacer"></span>${S.bulk?'':`<button class="btn" data-act="analyze-all" ${claudeOff()||dbStatus!=='ok'||!S.decks.length?'disabled':''} title="${esc(claudeOff()?'Claude isn’t available here':(()=>{ const n=S.decks.filter(d=>d.cards.cmd.length).length, st=S.decks.filter(d=>d.cards.cmd.length && (!d.analysis || deckStatus(d).stale)).length; return `${st?`${st} changed since analysis · `:''}about ${Math.max(1, Math.round(anaAvg()*n/60000))} min for ${n}`; })())}">Analyze all decks</button>`}<button class="btn" data-act="go" data-v="build">Build a deck</button><button class="btn primary" data-act="new-deck">+ New deck</button></div>
@@ -4254,7 +4313,8 @@ function renderSettings(){
       ${ck('pref-open-more', !!S.prefs.openMore, 'Show every explanation open. Longer notes (how a grade is worked out, the full playtest tables, Claude’s full read) are folded away under ▸ links by default.')}</section>
     <section class="panel gsec"><h2>Your data</h2>
       <p>${S.store==='db'?'Your decks, collection and settings are saved to your account. Only you can see them.':S.readOnly?'Your decks, collection and settings are saved in this browser only, because this page was shared with you to view.':'Your decks, collection and settings are saved in this browser only.'} Card data from Scryfall, ${DATA_DATE.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})}.</p>
-      <p>Backups are made every week. <button class="linkbtn" data-act="go" data-v="health">Open the Health check</button> to restore one.</p></section>`;
+      ${S.store==='db'?`<p>Backups are made every week. <button class="linkbtn" data-act="go" data-v="health">Open the Health check</button> to restore one.</p>`:''}
+      ${dataPanel()}</section>`;
 }
 // Card tracker filters. Colors: the card's color identity must fit inside the picked colors (C alone = colorless cards only).
 function trkDefaults(tf){ for (const [k,v] of [['type','all'],['job','all'],['price','all'],['mv','all'],['deck','all'],['colors',[]],['gc',false],['recent',false]]) if (tf[k]===undefined) tf[k] = Array.isArray(v) ? [] : v;
@@ -7581,6 +7641,12 @@ document.addEventListener('click', e => {
       if (doSwap(d,s,rn)){ saveDeck(d); S.planBump=d.id; render(); setTimeout(()=>{ S.planBump=null; }, 900); toast(`Swapped out ${s.swapped} for ${s.card}`); } break; }
     case 'hgo': S.view='deck:'+b.dataset.v; S.tab=b.dataset.tab||'status'; render(); window.scrollTo(0,0); break;
     case 'hask': S.view='deck:'+b.dataset.v; S.tab='status'; S.chatDraft=b.dataset.msg; render(); { const ci=$('#chat-in'); if (ci){ ci.focus(); ci.scrollIntoView({block:'center'}); } } toast('Question ready in the chat. Press Send.'); break;
+    case 'data-dl': downloadData(); break;
+    case 'data-paste-open': S.dataPaste = !S.dataPaste; render(); break;
+    case 'data-paste': { const t = $('#data-paste'); const v = readDataFile(t ? t.value : ''); S.restoreFile = v ? {v} : {bad:true}; S.dataPaste = !v; render(); break; }
+    case 'data-restore': if (S.restoreFile && S.restoreFile.v) restoreData(S.restoreFile.v); break;
+    case 'data-restore-no': S.restoreFile = null; render(); break;
+    case 'friend-ok': if (claudeOff()) S.prefs.friendSeen = Date.now(); if (S.store==='local') S.prefs.friendLater = Date.now() + 3*86400000; savePrefs(); render(); break;
     case 'bak-restore': if (b.dataset.v==='yes') restoreBackup(); else { S.restoreAsk = true; render(); } break;
     case 'hview': S.view=b.dataset.v; render(); window.scrollTo(0,0); break;
     case 'hanalyze': { const dd=S.decks.find(x=>x.id===b.dataset.v); if (dd){ S.view='deck:'+dd.id; S.tab='status'; fullAnalyze(dd); } break; }
@@ -7822,6 +7888,7 @@ document.addEventListener('change', e => {
   if (e.target.id==='chat-plan'){ S.prefs.chatPlan = e.target.checked ? 'auto' : 'ask'; savePrefs(); toast(e.target.checked?'Claude changes the plan from the chat; each change has Undo':'Claude’s plan changes now wait for your Apply'); return; }
   if (e.target.id==='auto-ana'){ S.prefs.autoAna = e.target.checked; savePrefs(); toast(e.target.checked?'Decks re-analyze on their own after bigger changes':'Auto re-analyze is off: use Re-analyze when you want a fresh read'); for (const d of S.decks) if (e.target.checked) scheduleAuto(d); else clearTimeout(AUTO_T[d.id]); return; }
   const t=e.target, d=curDeck();
+  if (t.id==='data-file' && t.files && t.files[0]){ const r=new FileReader(); r.onload=()=>{ const v = readDataFile(r.result); S.restoreFile = v ? {v} : {bad:true}; render(); }; r.readAsText(t.files[0]); t.value=''; return; }
   if (t.id==='coll-file' && t.files && t.files[0]){ const r=new FileReader(); r.onload=()=>importColl(String(r.result), !S.collection.size); r.readAsText(t.files[0]); t.value=''; return; }
   if (t.id==='cons-cut' && d && S.cons[d.id]){ S.cons[d.id].cut = t.value || null; render(); return; }
   if (t.id==='pref-rec'){ S.prefs.recFrom = t.value || undefined; savePrefs(); render(); return; }
