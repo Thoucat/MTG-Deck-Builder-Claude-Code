@@ -6007,7 +6007,7 @@ function simCover(names, cmdName){
   const finMiss = unread.filter(nm=>podCard(nm).finisher).length;
   const share = n ? (read + 0.5*part)/(n + 2*finMiss) : 1;
   const c = cmdName ? podCard(cmdName) : null, h = cmdName ? cmdHooks(cmdName) : {}, e = cmdName ? cmdEngine(cmdName, h) : {};
-  const cmdRead = !c || !c.abil || !!(c.eff || h.cmdOutlet || h.landDrain || h.lifeCounters || h.tribe || h.evokeType || e.drawEngine || e.tokenEngine || e.drainEngine || e.cast || e.drawTok || e.anthem);
+  const cmdRead = !c || !c.abil || !!((h.atk && h.atk.length) || h.copyType || c.eff || h.cmdOutlet || h.landDrain || h.lifeCounters || h.tribe || h.evokeType || e.drawEngine || e.tokenEngine || e.drainEngine || e.cast || e.drawTok || e.anthem);
   // a commander whose engine is only roughly modeled (Ashling's evoke copies) caps it at mid: its win rates are an estimate
   const level = share >= 0.85 && cmdRead && !h.sacCopy ? 'high' : share >= 0.7 ? 'mid' : 'low';
   return {share, n, unread, partial, cmdRead, level};
@@ -6069,13 +6069,55 @@ function podCard(name, txt){
       || o.pump || o.anthem || o.comboA || o.comboB || o.gyHate || o.sacOutlet || o.cast || o.drawTok || o.etbDmg || o.poly || o.tutor || o.landSacOutlet || o.artEnch || o.drawDmg || o.cascade || o.dbl || o.costRed || o.hasteGive || o.trampleAll || o.grow); }
   if (TEXTS && txt==null) PODCARD.set(name, o); return o;
 }
+// A commander's attack and combat-damage triggers (Kaalia, Yuriko, Gishath, Tifa…): what each does, and when it fires.
+// on: 'cmd' when the commander attacks, 'any' whenever you attack, 'cmdHit' when the commander connects, 'hit' when any of your creatures connects
+function cmdAttack(name, t){
+  const short = name.split(/[ ,]/)[0].toLowerCase(); const out = [];
+  for (const raw of t.replace(/\([^)]*\)/g, '').split('\n')){
+    const l = raw.replace(/^[^—\n]{0,40}— /, '');
+    let on = '', fx = '', mt;
+    const isSelf = who => who===short || who.startsWith(short+' ') || who===name.toLowerCase() || /^(this creature|it)$/.test(who);
+    if ((mt = l.match(/^whenever ([^,]{1,60}?) (enters or attacks|attacks?|deals? combat damage to [^,]{1,40})(?: [^,]{0,40})?, (.+)$/))){
+      const who = mt[1], what = mt[2]; fx = mt[3];
+      on = /attack/.test(what) ? (isSelf(who) ? 'cmd' : /^you$/.test(who) || /(creatures?|[a-z]+s?) you control/.test(who) ? 'any' : '') : (isSelf(who) ? 'cmdHit' : /you control/.test(who) ? 'hit' : ''); }
+    // once a turn while it's out: end step and upkeep triggers the rest of the playtest doesn't read (proliferate, Treasure, copies, sacrifice for damage)
+    else if ((mt = l.match(/^at the beginning of (your end step|your upkeep|combat on your turn|each end step), (.+)$/))){ on = 'turn'; fx = mt[2]; }
+    // Kona: a permanent from your hand after it attacked
+    else if ((mt = l.match(/^at the beginning of your second main phase, if [^,]{1,40} is tapped, (.+)$/))){ on = 'cmd'; fx = mt[1]; }
+    if (!on) continue;
+    const num = x => x==null ? 1 : NUMW[x] || +x || (x==='x'||x==='that many' ? 3 : 1);
+    const e = {on, text:l.slice(0, 120)};
+    let mm;
+    if ((mm = fx.match(/\bdraws? (a|one|two|three|x|that many|\d+) cards?/))) e.draw = Math.min(3, num(mm[1]));
+    if ((mm = fx.match(/create (a|an|one|two|three|four|x|that many|\d+) [^.]{0,60}?(\d+)\/(\d+)/))) { e.tokens = Math.min(8, num(mm[1])*Math.max(1, +mm[2])); e.tokMany = mm[1]==='that many' && on==='cmdHit'; e.tokAtt = /tapped and attacking/.test(fx); }
+    if ((mm = fx.match(/create (a|an|one|two|three|x|that many|\d+) (tapped )?treasure/))) e.treasure = Math.min(4, num(mm[1]));
+    if ((mm = fx.match(/each opponent loses (\d+|x) life|(each opponent|that player|defending player) loses life equal to/))) e.drain = mm[1] ? (mm[1]==='x' ? 3 : +mm[1]) : 3;
+    if ((mm = fx.match(/deals? (\d+|x) damage to (each opponent|that player|defending player)/))) e.drain = (e.drain||0) + (mm[1]==='x' ? 3 : +mm[1]);
+    if (/(destroy|exile) (up to one )?target [^.]{0,50}(creature|permanent|artifact|enchantment)|deals? (\d+|x) damage to (any target|target creature)|fights? (up to one )?target/.test(fx)) e.removal = true;
+    if (/put (a|an|up to one|any number of) [^.]{0,80}creature cards? [^.]{0,30}from your hand onto the battlefield/.test(fx)) e.cheat = 'hand';
+    else if (/(reveal|look at) .{0,60}top .{0,140}put .{0,60}(creature|permanent) cards? .{0,60}onto the battlefield/.test(fx)) e.cheat = 'deck';
+    else if (/put (a|an) permanent card from your hand onto the battlefield/.test(fx)) e.cheat = 'hand';
+    if (!e.draw && (/exile the top .{0,60}you may (cast|play)/.test(fx) || /\bconnives?\b|put one of them into your hand/.test(fx))) e.draw = /exile the top/.test(fx) ? 2 : 1;
+    if (/\bproliferate\b/.test(fx)) e.grow = 0.5;   // only what already has counters grows: count it as one creature a turn
+    if (/gets? (two|\d+) poison counters?/.test(fx)) e.drain = (e.drain||0) + 6;   // poison: ten counters kill, so each hit is worth more than life
+    if (/sacrifice another creature\. when you do, [^.]*deals damage equal to that creature's power/.test(fx)){ e.sac = true; e.drain = (e.drain||0) + 3; }
+    if (/create a token that's a copy of target (token|creature) you control/.test(fx)) e.tokens = (e.tokens||0) + 2;
+    if (on==='turn' && !(e.grow || e.treasure || e.cheat || e.removal || e.sac || /copy of target/.test(fx))) continue;   // draw, tokens and drain on a schedule are already engines (cmdEngine)
+    if (/return target [^.]{0,40}creature card from your graveyard to the battlefield/.test(fx)) e.reanimate = true;
+    if (/put (a|one|two|x|\d+) \+1\/\+1 counters? on (each|target) (attacking )?creature/.test(fx)) e.grow = /each/.test(fx) ? 1 : 0.5;
+    if (/untap all creatures you control[^.]*additional combat/.test(fx) || /additional combat phase/.test(fx)) e.extraCombat = true;
+    if (e.draw || e.tokens || e.treasure || e.drain || e.removal || e.cheat || e.reanimate || e.grow || e.extraCombat) out.push(e);
+  }
+  return out;
+}
 function cmdHooks(name){
   const t = ((TEXTS && TEXTS.get(norm(name))) || '').toLowerCase();
   const ld = t.match(/whenever you sacrifice a land, each opponent loses (\d+) life/);
   const lc = t.match(/whenever you gain life, put (a|one|two|three|\d+) \+1\/\+1 counters?/);
   const tr = t.match(/each other (\w+) you control enters with/);
   const ev = t.match(/(\w+) (permanent |creature )?spells you cast( from your hand)? (gain|have) evoke \{(\d+)\}/);   // Ashling, the Limitless
-  return {cmdOutlet: /sacrifice a land:/.test(t), landDrain: ld ? +ld[1] : 0, lifeCounters: lc ? (NUMW[lc[1]] || +lc[1] || 1) : 0, tribe: tr ? tr[1].replace(/s$/,'') : '',
+  const cp = t.match(/whenever another nontoken (\w+) you control enters, create a token that's a copy of it/);
+  return {atk: cmdAttack(name, t), copyType: cp ? cp[1] : '', cmdOutlet: /sacrifice a land:/.test(t), landDrain: ld ? +ld[1] : 0, lifeCounters: lc ? (NUMW[lc[1]] || +lc[1] || 1) : 0, tribe: tr ? tr[1].replace(/s$/,'') : '',
     evokeType: ev ? ev[1].replace(/s$/,'') : '', evokeCost: ev ? +ev[5] : 0, sacCopy: /whenever you sacrifice a nontoken (\w+), create a token that's a copy of it/.test(t)};
 }
 // what your commander's own abilities do every turn while it's out: abilities that need an attack, combat damage or a big board
@@ -6102,6 +6144,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   const opps = oppTypes.map((k,i)=>oppSetup(k, i < mySeat ? i : i+1, s, rnd));
   if (nOpp===1) opps[0].q *= DUEL_SCALE;
   if (log) for (const o of opps) if (o.lag) L(1, o.lag>0 ? `${o.T.name} keeps a slow hand and stumbles on mana` : `${o.T.name} has a fast start`);
+  let treasure = 0;   // one-shot mana from Treasure made in combat, spent next turn
   let life = 40, lands = 0, rocks = 0, rocksNext = 0, tax = 0, cmdOnBoard = false, cmdPow = 0, shield = false, cmdTurn = 0, cmdRemoved = 0;
   const board = []; const gy = []; const perms = []; let entered = 0;
   board.push = function(...xs){ entered += xs.length; return Array.prototype.push.apply(this, xs); };   // creatures entering, for Impact Tremors and the like
@@ -6123,6 +6166,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   const blockers = o => Math.floor(o.pow/(3*s)*0.6);   // their untapped creatures each chump the biggest ground attacker left
   const hitOpp = (o, n, src, t) => { if (!o.alive || n<=0) return; o.life -= n; o.took += n; dmg[src] += n; if (o.life<=0 || o.cmdDmg>=21){ o.alive=false; L(t, `${o.T.name} is out${o.cmdDmg>=21?' to commander damage':''}`); } };
   const enter = (c, t) => { castSet.add(norm(c.name)); F.casts++; tc++; if (t<=6 && !c.land) early.add(c.name); if (log && (c.creature && c.p>=4 || c.drawEngine || c.drainEngine || c.anthem || c.comboA || c.comboB || c.tokenEngine || c.landSacOutlet || c.lifeEngine && t<=4)) L(t, `casts ${c.name}`);
+    if (c.creature && hooks.copyType && cmdOnBoard && c.types.toLowerCase().includes(hooks.copyType)){ board.push({name:c.name, p:c.p, evasive:c.evasive, sick:!c.haste, token:true}); F.trig++; }   // Miirym: a token copy
     if (c.creature){ const x = {name:c.name, p:c.p + (hooks.tribe && c.types.includes(hooks.tribe[0].toUpperCase()+hooks.tribe.slice(1)) ? tribeN() : 0), evasive:c.evasive, sick:!c.haste && !eng().some(e=>e.hasteGive==='all'), tribe: hooks.tribe && c.types.toLowerCase().includes(hooks.tribe), grow:c.grow||0}; board.push(x); }
     if (c.perm && (c.landDrop || c.anthem || c.drawEngine || c.tokenEngine || c.drainEngine || c.lifeEngine || c.landSacOutlet || c.comboA || c.comboB || c.protPerm || c.gyHate || c.sacOutlet || c.cast || c.drawTok || c.drawDmg || c.polyEngine || c.etbDmg || c.dbl || c.costRed || c.hasteGive || c.trampleAll)) perms.push(c);
     if (c.tokens) board.push({name:'tokens', p:c.tokens, evasive:false, sick:true, token:true});
@@ -6161,6 +6205,21 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
   // the effects a creature has as it enters, used again when Ashling copies a sacrificed Elemental
   const etb = (c, t) => { if (c.etbAny && !(c.draw || c.tokens || c.drain || c.removal || c.recursion)) drawN(1, t); if (c.draw) drawN(c.draw, t); if (c.tokens) board.push({name:'tokens', p:c.tokens, evasive:false, sick:true, token:true}); if (c.drain) for (const o of alive()) hitOpp(o, c.drain, 'drain', t);
     if (c.removal) hitWith(c, t); if (c.recursion && gy.length){ gy.sort((a,b)=>b.p-a.p); const x = gy.shift(); x.sick = true; board.push(x); } };
+  // the commander's attack and combat-damage triggers (cmdAttack): returns true for an extra combat
+  const atkDo = (e, t) => { F.trig++;
+    if (e.draw) drawN(e.draw, t);
+    if (e.tokens){ const n = e.tokMany ? Math.min(8, Math.round(cmdPow)) : e.tokens; if (n>0) board.push({name:'tokens', p:n, evasive:false, sick:!e.tokAtt, token:true}); }
+    if (e.treasure) treasure += e.treasure;
+    if (e.drain) for (const o of alive()) hitOpp(o, e.drain, 'drain', t);
+    if (e.removal) hitWith({name:cmd.name, anyPerm:true}, t);
+    if (e.cheat){ let x = null;
+      if (e.cheat==='hand'){ let bi = -1; hand.forEach((c,j)=>{ if (c.creature && (bi<0 || c.p>hand[bi].p)) bi = j; }); if (bi>=0) x = hand.splice(bi,1)[0]; }
+      else { const i = deck.slice(0, 7).findIndex(c=>c.creature); if (i>=0) x = deck.splice(i,1)[0]; }
+      if (x){ enter(x, t); const y = board[board.length-1]; if (y && y.name===x.name) y.sick = false; if (x.removal) hitWith(x, t); if (x.p>=4) L(t, `${cmd.name} puts ${x.name} onto the battlefield attacking`); } }
+    if (e.reanimate && gy.length){ gy.sort((a,b)=>b.p-a.p); const x = gy.shift(); x.sick = false; board.push(x); }
+    if (e.sac){ const i = board.findIndex(x=>x.token); if (i>=0) board.splice(i, 1); }
+    if (e.grow===1){ for (const x of board) x.p += 1; if (cmdOnBoard) cmdPow += 1; } else if (e.grow){ if (cmdOnBoard) cmdPow += 1; else { const x = board.slice().sort((a,b)=>b.p-a.p)[0]; if (x) x.p += 1; } }
+    return !!e.extraCombat; };
   const counter = (c) => c.cmc>=4 && alive().some(o=>o.ctr && rnd()<o.ctr);
   // a removal spell (or a creature or ramp spell that removes something as it enters) resolves
   const hitWith = (c, t, comboSoon, ultSoon) => { F.inter++;
@@ -6183,7 +6242,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     const lp = hand.filter(c=>c.land).sort((a,b)=>a.tapped-b.tapped)[0];
     if (lp){ hand.splice(hand.indexOf(lp),1); lands++; if (lp.fetchSac) landSacs++; }
     for (let k=0;k<sum(perms.map(p=>p.landDrop||0));k++){ const x = hand.find(c=>c.land); if (!x) break; hand.splice(hand.indexOf(x),1); lands++; }   // extra land drops (Exploration, Azusa)
-    let mana = lands - (lp && lp.tapped ? 1 : 0) + rocks;
+    let mana = lands - (lp && lp.tapped ? 1 : 0) + rocks + treasure; treasure = 0;
     const staxOn = alive().filter(o=>o.T.tax && t>=o.T.taxFrom && !o.broken);
     mana -= Math.min(2, staxOn.length);   // stax: taxes and lock pieces
     let castLeft = staxOn.some(o=>o.lock) ? 2 : 99;   // a lock piece: two spells a turn
@@ -6260,7 +6319,10 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
     // Surrak: a creature (or your commander) that just came down attacks anyway
     const hg = eng().filter(e=>e.hasteGive);
     if (hg.length && boardPow() >= 8){ if (cmdOnBoard && cmdTurn===t && cmdPow>0) cmdTurn = t - 1; else { const x = board.filter(y=>y.sick).sort((a,b)=>b.p-a.p)[0]; if (x) x.sick = false; } }
-    const mult = eng().some(e=>e.dbl) ? 2 : 1, trAll = trT || eng().some(e=>e.trampleAll), cmdEv = cmd.evasive || trAll;
+    let extraC = false;
+    { const cw = cmdOnBoard && cmdPow>0 && t>cmdTurn, any = cw || board.some(x=>!x.sick);
+      for (const e of hooks.atk||[]) if ((e.on==='cmd' && cw) || (e.on==='any' && any)) extraC = atkDo(e, t) || extraC; }
+    const mult = eng().some(e=>e.dbl) || extraC ? 2 : 1, trAll = trT || eng().some(e=>e.trampleAll), cmdEv = cmd.evasive || trAll;
     if (mult>1 || trAll) for (const x of board){ if (mult>1){ const d = x.p + anth; x.p += d; x.pumped = (x.pumped||0) + d; } if (trAll && !x.evasive) x.evasive = 'turn'; }
     if (mult>1 && cmdOnBoard){ cmdPumped += cmdPow; cmdPow *= 2; }
     const att = board.filter(x=>!x.sick); const cmdAtt = cmdOnBoard && cmdPow>0 && t>cmdTurn;
@@ -6273,9 +6335,11 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
       const cmdShare = cmdIn ? cmdPow : 0;
       o.pow = Math.max(0, o.pow - Math.min(blockers(o), ground.length)*1.5*s);   // chump blockers die
       o.cmdDmg += cmdShare; dmg.cmd += cmdShare; hitOpp(o, thru-cmdShare, 'combat', t);
+      for (const e of hooks.atk||[]) if ((e.on==='cmdHit' && cmdIn) || e.on==='hit') atkDo(e, t);
       if (thru>=15) bigNow = true; F.maxHit = Math.max(F.maxHit, thru);
       if (thru>=10) L(t, `attacks ${o.T.name} for ${Math.round(thru)}${cmdShare>=5?` (${Math.round(cmdShare)} from ${cmd.name})`:''}`); }
     for (const x of board){ if (x.pumped){ x.p -= x.pumped; x.pumped = 0; } if (x.evasive==='turn') x.evasive = false; }
+    if (cmdOnBoard) for (const e of hooks.atk||[]) if (e.on==='turn') atkDo(e, t);
     if (cmdPumped){ cmdPow = Math.max(0, cmdPow - cmdPumped); cmdPumped = 0; }
     for (let i=board.length-1;i>=0;i--) if (board[i].temp){ if (mana>=5){ mana -= 5; board[i].temp = false; } else board.splice(i,1); }   // Ashling's copies: pay {W}{U}{B}{R}{G} or sacrifice them
     if (tc + F.trig - trig0 >= 9) F.long++;   // a long turn: many spells and triggers while the table waits
@@ -6364,7 +6428,7 @@ function podGame(lib, cmd, hooks, nOpp, oppTypes, s, rnd, wantLog){
 async function podSim(names, cmdName, s, perSize, onProgress, opts){
   opts = opts || {};
   const lib = names.map(n=>podCard(n)); const cmd = podCard(cmdName); const hooks = cmdHooks(cmdName);
-  if (opts.partner){ const ph = cmdHooks(opts.partner); for (const k in ph) if (!hooks[k]) hooks[k] = ph[k]; hooks.partner = podCard(opts.partner); }   // the second commander is always available
+  if (opts.partner){ const ph = cmdHooks(opts.partner); for (const k in ph) if (!hooks[k]) hooks[k] = ph[k]; hooks.atk = [...hooks.atk, ...ph.atk]; hooks.partner = podCard(opts.partner); }   // the second commander is always available
   // known combos (Commander Spellbook) whose pieces are all in the list: assembling them can win on the spot
   const inList = new Set([...names, cmdName, ...(opts.partner ? [opts.partner] : [])].map(norm));
   hooks.combos = ((EDH && [cmdName, ...(opts.partner ? [opts.partner] : [])].flatMap(n=>EDH.combos[n.toLowerCase()] || [])) || []).filter(c=>c.makes.some(m=>/infinite|win the game|wins? the game/i.test(m)) && c.cards.every(n=>inList.has(norm(n)))).map(c=>c.cards.map(norm));
@@ -7973,7 +8037,7 @@ document.addEventListener('keydown', e => {
 });
 
 render();
-if (location.hostname==='localhost') window.__lab = {S, weaknessOf, weaknessPanel, wkChip, benchmarks, simFresh, shareCode, readShareCode, shareData, deckArch, runPod, podDecks, powerParts, dualGrade, optFor, patternHtml, sameness, synergyScore, listRules, planVerdict, chatVerdicts, avgOf, avgPanel, rulesPanel, COMPANIONS, curDeck, cvBoard, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
+if (location.hostname==='localhost') window.__lab = {S, weaknessOf, weaknessPanel, wkChip, benchmarks, simFresh, shareCode, readShareCode, shareData, deckArch, runPod, podDecks, powerParts, dualGrade, optFor, patternHtml, sameness, synergyScore, listRules, planVerdict, chatVerdicts, avgOf, avgPanel, rulesPanel, COMPANIONS, curDeck, cvBoard, planRatings, winPower, simCover, cmdEngine, deckRules, noteBreaks, noteCore, deckPX, playExperience, feelStats, playFeel, render, ndCheck, cmdSearch, roastOf, roastLine, projectPaths, pathProjFresh, recPath, pathOf, cardImages, deckContext, planRows, declinedVerdicts, applyAnalysis, recoverDeclines, simPlanFresh, swapsDone, considerEval, serialDeck, newDeck, buildText, splurgePicks, partnerKind, partnerOptions, edhOf, comboStatus, cmdFits, loadTops, startBuild, colorFixes, cardsAfterPlan, cutBlock, bestCut, targetsFor, deckStatus, planCtx, cardWorth, newsFits, trimList, smartRun, planRows, reviewKeeps, reviewConflicts, reviewSync, planSigOf, candidates, ownInfo, ownLabel, spareOf, card, otherClaims, pickReplacement, nextMove, rankSwaps, swapsFresh, comboStatus, edhOf, greatFits, podSim, podCard, cmdHooks, cmdAttack, liveRatings, localScores, colorNeeds, colorFixes, impactOf, saveDeck, loadTexts, loadEdh, edhReady, swapImpact, swapMatchups, simNeeds, goalBr, setGoal, overTarget, bracketBreaks, comboBreaks, powerGoal, fixDeck, undoLast, assemble, estimateList, cmdProfile, themeInfo, bfPlaytest, playtestBuilds, bfMatch};   // test hook, local only
 loadEdh().then(()=>{ if (!S.loading) render(); });
 Promise.all([loadCards(), initStore()]).catch(e=>{ console.warn('load', e); }).then(()=>{
   // each deck's tidy-up runs on its own: one that fails leaves that deck as saved and the rest still open
