@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Weekly data refresh: card data from Scryfall, EDHREC pages and Commander Spellbook combos for the
+# Monthly data refresh (MAINTENANCE.md, "Monthly data refresh"): card data from Scryfall, EDHREC pages and Commander Spellbook combos for the
 # most popular commanders, and images for newly recommended cards. Run from the repository root.
 # Needs network access to api.scryfall.com, data.scryfall.io, cards.scryfall.io, json.edhrec.com
 # and backend.commanderspellbook.com, plus Python 3 with Pillow, and Node with Playwright for the smoke test.
@@ -13,7 +13,7 @@ curl -sf -A "DeckLab/1.0" -o "$WORK/oracle.json" "$URI"
 python3 tools/build_db.py "$WORK/oracle.json" .
 
 echo "== EDHREC + Commander Spellbook (top ${EDH_COUNT:-1000} commanders)"
-rm -rf .edh_cache   # always fetch fresh pages on a weekly run
+rm -rf .edh_cache   # always fetch fresh pages on a refresh
 python3 tools/edh_top.py "${EDH_COUNT:-1000}"
 python3 tools/edh_toplist.py
 
@@ -27,6 +27,15 @@ echo "== Data date"
 TODAY=$(date -u +%F)
 sed -i -E "s/const DATA_DATE = new Date\('[0-9-]+T00:00:00Z'\);/const DATA_DATE = new Date('${TODAY}T00:00:00Z');/" index.html
 grep -q "DATA_DATE = new Date('${TODAY}" index.html
+
+echo "== Card roles"
+# build_db.py keeps the Claude-read roles (tools/roles_claude*.json, flag K); this shows how far the patterns drift from them
+python3 tools/retag.py --check | tail -12
+
+echo "== Artifact limits (512 files, 250 MB)"
+N=$( (ls index.html changelog.json cards.json texts.json; ls edh img) | wc -l )
+echo "about $N published files"; [ "$N" -lt 500 ] || { echo "too many files for one artifact version"; exit 1; }
+du -ch index.html *.json edh img | tail -1
 
 echo "== Smoke test"
 node -r ./tests/serve-hook.js tests/smoke.js

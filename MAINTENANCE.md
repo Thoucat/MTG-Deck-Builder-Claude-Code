@@ -40,3 +40,14 @@ If anything fails and can't be fixed in the session, stop: don't merge or publis
 4. Read the artifact (https://claude.ai/artifact/NV1i7PKTS83QuqGPqnhymb), then publish `index.html` with `url` set to
    it and `files` for anything else that changed (`changelog.json` always). Never pass `capabilities`.
 5. Report: what changed, the test results, and anything left for next week.
+
+## Monthly data refresh
+A scheduled session runs this on the 2nd of each month, so friends don't get stale prices, missing new cards
+or old EDHREC picks. It never merges or publishes on its own.
+1. Branch `refresh/YYYY-MM`, then run `bash tools/refresh.sh` (Scryfall cards, EDHREC + average decks, combos,
+   new-card images, DATA_DATE, role drift report, file-count check, smoke test).
+2. Run the three checks in section 3, plus `tests/estimate1.js` and `tests/cmdatk1.js`.
+3. New cards get roles from the patterns only. If a popular new card (in an EDHREC average deck) reads wrong,
+   add Claude's reading to `tools/roles_claude_core.json` and re-run `python3 tools/retag.py`.
+4. Add a changelog entry ("Card data refreshed to <date>"), push the branch, open a PR, and report the
+   numbers (cards, commanders, new images, file count). The owner approves the merge and the publish.
