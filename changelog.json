@@ -1,5 +1,15 @@
 [
  {
+  "date": "2026-12-21",
+  "title": "Card data refreshed to December 21",
+  "items": [
+   "Card text, legality and prices come fresh from Scryfall (32,735 cards, 524 price changes), including the 9 newest cards.",
+   "Popular cards and combos refreshed from EDHREC and Commander Spellbook for 3,394 commanders.",
+   "400 more card images for recently recommended cards.",
+   "The monthly refresh works again after Scryfall changed how it hands out its card file."
+  ]
+ },
+ {
   "date": "2026-12-18",
   "title": "Better recommendations for more commanders",
   "items": [

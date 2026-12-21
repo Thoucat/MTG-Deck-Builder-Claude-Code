@@ -3363,7 +3363,7 @@ function renderHome(){
 }
 
 /* ---------- health check ---------- */
-const DATA_DATE = new Date('2026-12-01T00:00:00Z');
+const DATA_DATE = new Date('2026-12-21T00:00:00Z');
 let IMG_INDEX = null, IMG_BACK = new Set(), IMG_LOC = new Map();
 const imgIndexP = fetch('img/index.json').then(r=>r.ok?r.json():null).then(a=>{ if (a && Array.isArray(a.cards) && Array.isArray(a.loc)){ a.cards.forEach((k,i)=>{ IMG_LOC.set(k, a.loc[i]); if (a.loc[i].length>3) IMG_BACK.add(k); }); IMG_INDEX=new Set(a.cards); if (S.view==='health') render(); } }).catch(()=>{});
 const daysSince = t => Math.floor((Date.now()-t)/86400000);
