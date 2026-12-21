@@ -8,9 +8,17 @@ cd "$(dirname "$0")/.."
 WORK="${TMPDIR:-/tmp}/decklab-refresh"; mkdir -p "$WORK"
 
 echo "== Scryfall oracle cards"
-URI=$(curl -sf -A "DeckLab/1.0" https://api.scryfall.com/bulk-data/oracle-cards | python3 -c 'import json,sys; print(json.load(sys.stdin)["download_uri"])')
-curl -sf -A "DeckLab/1.0" -o "$WORK/oracle.json" "$URI"
-python3 tools/build_db.py "$WORK/oracle.json" .
+# Scryfall's bulk-data object now gives jsonl_download_uri (gzipped JSON Lines, one card per line) and no longer
+# download_uri (one JSON array). Take the new field, fall back to the old one; every reader below accepts both forms.
+read -r URI EXT < <(curl -sf -A "DeckLab/1.0" -H "Accept: application/json" https://api.scryfall.com/bulk-data/oracle-cards | python3 -c '
+import json, sys
+j = json.load(sys.stdin)
+if j.get("jsonl_download_uri"): print(j["jsonl_download_uri"], "jsonl.gz")
+elif j.get("download_uri"): print(j["download_uri"], "json")
+else: sys.exit("Scryfall bulk-data answer has no download link: " + ", ".join(sorted(j)))')
+ORACLE="$WORK/oracle.$EXT"
+curl -sf -A "DeckLab/1.0" -o "$ORACLE" "$URI"
+python3 tools/build_db.py "$ORACLE" .
 
 echo "== EDHREC + Commander Spellbook (up to ${EDH_COUNT:-3700} commanders with ${EDH_MIN_DECKS:-20}+ decks; about 50 minutes)"
 rm -rf .edh_cache   # always fetch fresh pages on a refresh
@@ -19,10 +27,10 @@ python3 tools/edh_trim.py   # smaller lists for commanders outside the top 1,000
 python3 tools/edh_toplist.py
 
 echo "== New cards (last 90 days)"
-python3 tools/news.py "$WORK/oracle.json"
+python3 tools/news.py "$ORACLE"
 
 echo "== Images for newly recommended cards"
-python3 tools/images_new.py "$WORK/oracle.json" "${IMG_MAX:-400}"
+python3 tools/images_new.py "$ORACLE" "${IMG_MAX:-400}"
 
 echo "== Data date"
 TODAY=$(date -u +%F)
